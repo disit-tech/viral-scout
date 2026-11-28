@@ -8,7 +8,8 @@
 Once (by hand, Meta has no API for it): a Meta for Developers app with the "Facebook Login for Business" (or
 "Facebook Login") product (in Development mode Meta allows localhost redirects on its own; in Live mode add
 http://localhost:8765/ to its Valid OAuth Redirect URIs), and its id and secret saved as META_APP_ID / META_APP_SECRET. The app can stay in Development mode: people with a role on the app (you) get every
-permission without App Review. If the login product asks for a configuration, put its id in META_LOGIN_CONFIG_ID.
+permission without App Review. The app needs the use cases that hold the permissions (docs/setup.md#connect-meta);
+with Facebook Login for Business, a login configuration (User access token) lists them: its id goes in META_LOGIN_CONFIG_ID.
 
 What the sign-in does:
   1. Facebook's OAuth dialog on a loopback redirect; code → short-lived user token → long-lived user token (~60 days),

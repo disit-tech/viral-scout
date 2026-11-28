@@ -27,7 +27,7 @@ KEYS = [
                 "that doesn't expire, ad account, ads token, Ad Library token).",
      "get": "Once: Meta for Developers → Create app (Business) → add Facebook Login for Business (in Development "
             "mode localhost redirects are allowed on their own; in Live mode add http://localhost:8765/ to Valid OAuth "
-            "Redirect URIs) → App settings → Basic → App ID. Then press Sign in with Facebook "
+            "Redirect URIs) → add the use cases and a login configuration (META_LOGIN_CONFIG_ID) → App settings → Basic → App ID. Then press Sign in with Facebook "
             "at the top of this page, or run: python -m viral_scout keys connect meta",
      "docs": "https://developers.facebook.com/docs/facebook-login/guides/advanced/manual-flow"},
     {"name": "META_APP_SECRET", "group": "Connect Meta (Facebook sign-in)", "cost": "",
@@ -35,9 +35,12 @@ KEYS = [
      "get": "Same app → App settings → Basic → App secret (Show).",
      "docs": "https://developers.facebook.com/docs/facebook-login/guides/access-tokens/get-long-lived"},
     {"name": "META_LOGIN_CONFIG_ID", "group": "Connect Meta (Facebook sign-in)", "cost": "", "secret": False,
-     "unlocks": "Only if your app's Facebook Login for Business uses a configuration: its id (the configuration holds "
-                "the permissions). Empty: the sign-in asks for the permissions itself.",
-     "get": "App → Facebook Login for Business → Configurations → the configuration's id.",
+     "unlocks": "Needed when the app uses Facebook Login for Business (Business-type apps): the configuration holds the "
+                "permissions, and the sign-in ignores a permission list without it. Empty: plain Facebook Login, which "
+                "asks for the permissions itself.",
+     "get": "First add the app's use cases (Instagram via Facebook login, Manage everything on your Page, Create & manage "
+            "ads with Marketing API) and their permissions; then Facebook Login for Business → Configurations → Create: "
+            "User access token, tick every permission → copy the Configuration ID. Details: docs/setup.md#connect-meta",
      "docs": "https://developers.facebook.com/docs/facebook-login/facebook-login-for-business"},
     {"name": "META_USER_TOKEN", "group": "Connect Meta (Facebook sign-in)", "cost": "",
      "unlocks": "The long-lived token from the Facebook sign-in (about 60 days). The other Meta keys are made from it; "

@@ -64,7 +64,18 @@ Once, by hand (Meta has no API for creating apps):
 1. [Meta for Developers](https://developers.facebook.com/apps) → **Create app** → type **Business**. An existing app works too.
 2. Add the product **Facebook Login for Business** (or **Facebook Login**). While the app is in Development mode, Meta allows `http://localhost` redirects on its own, so there's nothing to add under **Valid OAuth Redirect URIs**. In Live mode, add `http://localhost:8765/` there.
 3. **App settings → Basic**: save the App ID as `META_APP_ID` and the App secret as `META_APP_SECRET` (Setup page, or `keys set`).
-4. Leave the app in **Development** mode. People with a role on the app (you) get every permission without App Review. If the login product makes you create a configuration, put its id in `META_LOGIN_CONFIG_ID`.
+4. Leave the app in **Development** mode. People with a role on the app (you) get every permission without App Review.
+5. **Use cases.** A permission can only be granted if one of the app's use cases contains it. **Use cases → Add use cases**, then add these four:
+
+   | Use case | Permissions to add (its **Customize → Permissions and features**) |
+   |---|---|
+   | **Manage messaging & content on Instagram**, setup **API setup with Facebook login** (not "with Instagram login") | `instagram_basic`, `instagram_content_publish`, `instagram_manage_insights`, `instagram_manage_comments`, `instagram_manage_messages` |
+   | **Manage everything on your Page** (filter *Content management*) | `pages_show_list`, `pages_read_engagement`, `pages_read_user_content`, `pages_manage_posts`, `pages_manage_engagement`, `business_management` |
+   | **Create & manage ads with Marketing API** (filter *Ads and monetization*) | `ads_read`, `ads_management`. "Marketing API Access Tier: Limited access" is fine for your own ad accounts |
+   | **Access the Threads API** | only for Threads posting ([publish-and-jobs.md](publish-and-jobs.md)) |
+
+   Pick **Create & manage ads with Marketing API**, not *Create & manage app ads with Meta Ads Manager*: that one is for mobile app installs (it asks for iOS/Android store ids) and says "Does not include access to Marketing API". Remove it if you added it by mistake. Skip the `instagram_business_*` permissions (the Instagram-login API) and *Instagram Public Content Access* (needs App Review). `pages_messaging` (a private DM answering a Facebook comment) sits in the Messenger use case; without it, public comment replies still work.
+6. **Login configuration** (Facebook Login for Business only). **Facebook Login for Business → Configurations → Create configuration**: token type **User access token** (it can't be changed later; there's no expiry choice and no asset step for it: you pick the Page, Instagram account and ad account in the sign-in window). Under **Permissions**, tick all of the permissions from step 5; a permission only shows there once its use case is added. Save its **Configuration ID** as `META_LOGIN_CONFIG_ID`. Later changes: **Configurations → the configuration → Edit**, then sign in again.
 
 Then press **Sign in with Facebook** on the dashboard's Setup page, or run:
 
