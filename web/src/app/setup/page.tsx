@@ -19,13 +19,14 @@ export default async function Setup() {
       </p>
       {isLocal && (
         <nav className="mt-4 flex gap-4 text-sm">
-          <a href="#general" className="text-accent hover:underline">General (all businesses)</a>
           <a href="#per-business" className="text-accent hover:underline">Per business</a>
+          <a href="#general" className="text-accent hover:underline">General (all businesses)</a>
         </nav>
       )}
       {isLocal ? (
-        <div className="space-y-12">
-          <section id="general" className="mt-6">
+        <div className="mt-6 space-y-12">
+          <BusinessKeys />
+          <section id="general">
             <h2 className="text-xl font-semibold">General: shared by every business</h2>
             <p className="mt-1 text-sm text-muted">
               The developer apps (Meta, Google, TikTok, LinkedIn), the services (Apify, Google Places, the YouTube Data API key, the ideas
@@ -34,7 +35,6 @@ export default async function Setup() {
             </p>
             <SetupKeys />
           </section>
-          <BusinessKeys />
         </div>
       ) : catalog.length ? (
         <KeyCatalog keys={catalog} />

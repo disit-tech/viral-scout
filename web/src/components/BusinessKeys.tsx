@@ -49,7 +49,7 @@ export default function BusinessKeys() {
           app has no App Review. Google: any account can sign in (the app is published). TikTok: add the account as a sandbox target user
           until TikTok approves the app.
         </p>
-        <p className="mt-1 text-xs text-muted">✅ own sign-in · ↪ shared default (the accounts of the Connect cards below; right only for the business they belong to) · ⚪ not connected</p>
+        <p className="mt-1 text-xs text-muted">✅ own sign-in · ↪ shared default (the accounts of the Connect cards in General, below; right only for the business they belong to) · ⚪ not connected</p>
       </div>
       {err && <p className="text-sm text-mega">{err}</p>}
       {!rows && !err && <p className="text-sm text-muted">Loading…</p>}
