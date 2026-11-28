@@ -37,6 +37,21 @@ function Card({ id, title, badge, children }: { id: string; title: string; badge
   );
 }
 
+/** "Needs X first": each key links to its row on the Setup page (it scrolls there and flashes), plus how to make the app. */
+function Need({ keys, how }: { keys: string[]; how: string }) {
+  return (
+    <p className="text-xs text-mega">
+      Needs{" "}
+      {keys.map((k, i) => (
+        <span key={k}>{i ? " and " : ""}<Link href={`/setup#key-${k}`} className="underline hover:text-text">{k}</Link></span>
+      ))}{" "}
+      on Setup → General first.{" "}
+      <Link href={`/setup#key-${keys[0]}`} className="rounded border border-mega/50 px-1.5 py-0.5 no-underline hover:bg-mega/10">Go to Setup →</Link>{" "}
+      <Link href={how} className="text-accent underline">How to make the app</Link>
+    </p>
+  );
+}
+
 const posting = (body: object) =>
   fetch("/api/posting", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) })
     .then((r) => r.json()).catch(() => ({ ok: false, output: "request failed" }));
@@ -130,7 +145,7 @@ export default function BusinessSetup({ profile }: { profile: string }) {
         <button className={btn} disabled={!!busy || !st.prereqs.META_APP_ID} onClick={() => act("metalogin", { action: "connect-meta-login" })}>
           {busy === "metalogin" ? "Opening…" : metaSrc === "own" ? "Sign in again with this business's Facebook account" : "Sign in with another Facebook account"}
         </button>
-        {!st.prereqs.META_APP_ID && <p className="text-xs text-mega">Needs META_APP_ID / META_APP_SECRET on Setup → General first.</p>}
+        {!st.prereqs.META_APP_ID && <Need keys={["META_APP_ID", "META_APP_SECRET"]} how="/docs/setup#connect-meta" />}
       </Card>
 
       <Card id="meta-page" title="2. Instagram + Facebook Page" badge={<Badge s={on("facebook") ? "own" : "none"} own="connected" />}>
@@ -150,7 +165,7 @@ export default function BusinessSetup({ profile }: { profile: string }) {
         <p className="text-muted">Upload + comments + this channel&apos;s analytics. Sign in with the Google account that owns the channel; if it asks which channel (Brand Account), pick the business&apos;s.</p>
         <button className={btn} disabled={!!busy || !st.prereqs.GOOGLE_CLIENT} onClick={() => act("google", { action: "connect-google" })}>
           {busy === "google" ? "Opening…" : on("youtube") ? "Sign in again" : "Connect YouTube"}</button>
-        {!st.prereqs.GOOGLE_CLIENT && <p className="text-xs text-mega">Needs YT_OAUTH_CLIENT_ID / SECRET on Setup → General first.</p>}
+        {!st.prereqs.GOOGLE_CLIENT && <Need keys={["YT_OAUTH_CLIENT_ID", "YT_OAUTH_CLIENT_SECRET"]} how="/docs/setup#connect-google" />}
       </Card>
 
       <Card id="linkedin" title="4. LinkedIn" badge={<Badge s={on("linkedin") ? "own" : "none"} own={`connected${st.keys.linkedin?.expires ? ` · renew by ${st.keys.linkedin.expires}` : ""}`} />}>
@@ -160,7 +175,7 @@ export default function BusinessSetup({ profile }: { profile: string }) {
           <button className={btn} disabled={!!busy || !st.prereqs.LINKEDIN_CLIENT_ID} onClick={() => act("li", { action: "connect-linkedin", org })}>
             {busy === "li" ? "Opening…" : "Connect LinkedIn"}</button>
         </div>
-        {!st.prereqs.LINKEDIN_CLIENT_ID && <p className="text-xs text-mega">Needs LINKEDIN_CLIENT_ID / SECRET on Setup → General first.</p>}
+        {!st.prereqs.LINKEDIN_CLIENT_ID && <Need keys={["LINKEDIN_CLIENT_ID", "LINKEDIN_CLIENT_SECRET"]} how="/docs/publish-and-jobs#auto-mode" />}
       </Card>
 
       <Card id="threads" title="5. Threads" badge={<Badge s={on("threads") ? "own" : "none"} own="connected" />}>
@@ -176,7 +191,7 @@ export default function BusinessSetup({ profile }: { profile: string }) {
         <p className="text-muted">Films land as drafts in this business&apos;s TikTok app. Log in with the business&apos;s TikTok account{st.handles.tiktok ? ` (${st.handles.tiktok})` : ""}; until TikTok approves the app, add it as a sandbox target user.</p>
         <button className={btn} disabled={!!busy || !st.prereqs.TIKTOK_POST_CLIENT_KEY} onClick={() => act("tt", { action: "connect-tiktok" })}>
           {busy === "tt" ? "Opening…" : "Connect TikTok"}</button>
-        {!st.prereqs.TIKTOK_POST_CLIENT_KEY && <p className="text-xs text-mega">Needs TIKTOK_POST_CLIENT_KEY / SECRET on Setup → General first.</p>}
+        {!st.prereqs.TIKTOK_POST_CLIENT_KEY && <Need keys={["TIKTOK_POST_CLIENT_KEY", "TIKTOK_POST_CLIENT_SECRET"]} how="/docs/publish-and-jobs#auto-mode" />}
       </Card>
 
       <Card id="ad-accounts" title="7. Ad accounts">
