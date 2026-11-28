@@ -22,8 +22,9 @@ KEYS = [
      "get": "Google Cloud console → APIs & Services → enable YouTube Data API v3 → Credentials → API key.",
      "docs": "https://developers.google.com/youtube/v3/getting-started"},
     {"name": "META_APP_ID", "group": "Connect Meta (Facebook sign-in)", "cost": "free", "secret": False,
-     "unlocks": "Sign in with Facebook once and the Meta keys are filled for you: Instagram token and account id "
-                "(a Page token that doesn't expire), ad account, ads token, Ad Library token.",
+     "unlocks": "Your Meta app's id. Save it and META_APP_SECRET first: that turns on Sign in with Facebook at the "
+                "top of this page, which fills the Meta keys for you (Instagram token and account id as a Page token "
+                "that doesn't expire, ad account, ads token, Ad Library token).",
      "get": "Once: Meta for Developers → Create app (Business) → add Facebook Login for Business → Valid OAuth "
             "Redirect URIs: http://localhost:8765/ → App settings → Basic → App ID. Then press Sign in with Facebook "
             "at the top of this page, or run: python -m viral_scout keys connect meta",
@@ -167,8 +168,9 @@ KEYS = [
      "docs": "https://developers.facebook.com/documentation/ads-commerce/marketing-api/insights"},
     {"name": "TIKTOK_APP_ID", "group": "Connect TikTok (advertiser sign-in)", "cost": "free (after TikTok approves the app)",
      "secret": False,
-     "unlocks": "Authorize your TikTok advertiser accounts once and TIKTOK_ADS_TOKEN (no expiry) and TIKTOK_ADVERTISER_ID "
-                "are filled for you.",
+     "unlocks": "Your TikTok for Business app's id (after TikTok approves the app). Save it and TIKTOK_APP_SECRET "
+                "first: that turns on Sign in with TikTok at the top of this page, which fills TIKTOK_ADS_TOKEN "
+                "(no expiry) and TIKTOK_ADVERTISER_ID.",
      "get": "Once: TikTok API for Business → My apps → create an app with Ad Account Management, Campaign Management "
             "and Reporting → Advertiser redirect URL http://localhost:8766/ → wait for approval → App ID. Then press "
             "Sign in with TikTok at the top of this page, or run: python -m viral_scout keys connect tiktok",
