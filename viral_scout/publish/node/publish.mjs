@@ -142,11 +142,21 @@ async function instagram() {
       const tokenIssue = /OAuth|access token|session/i.test(e.message);
       throw new Error(tokenIssue ? e.message : `${e.message}. Local upload may not be accepted with Instagram Login: put the file at a public https URL and pass --video-url <url>.`);
     }
-    await json(`https://rupload.facebook.com/ig-api-upload/${V}/${container}`, {
-      method: "POST",
-      headers: { Authorization: `OAuth ${token}`, offset: "0", file_size: String(size), "Content-Type": "application/octet-stream" },
-      body: bytes(),
-    });
+    // rupload sometimes answers 400 ProcessingFailedError ("retriable": false) and then takes the same file a minute
+    // later (seen 2026-11-28). Upload again from offset 0 into the same container, 3 tries.
+    for (let t = 1; ; t++) {
+      try {
+        await json(`https://rupload.facebook.com/ig-api-upload/${V}/${container}`, {
+          method: "POST",
+          headers: { Authorization: `OAuth ${token}`, offset: "0", file_size: String(size), "Content-Type": "application/octet-stream" },
+          body: bytes(),
+        });
+        break;
+      } catch (e) {
+        if (t >= 3 || !/ProcessingFailed|HTTP 5\d\d|ECONNRESET|fetch failed/i.test(e.message)) throw e;
+        await sleep(30_000 * t);
+      }
+    }
   }
   // Meta: check about once a minute, no longer than 5 minutes.
   for (let i = 0; ; i++) {
