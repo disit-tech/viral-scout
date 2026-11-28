@@ -41,7 +41,9 @@ SCOPES = ["instagram_basic", "instagram_manage_insights", "instagram_manage_comm
           "instagram_content_publish", "pages_manage_posts", "pages_read_user_content", "pages_manage_engagement",
           # Private replies (a DM answering a challenge comment): Instagram and Facebook. Same list as
           # publish.connect.META_PUBLISH_SCOPES, so the sign-in passes `publish <p> connect meta`.
-          "instagram_manage_messages", "pages_messaging"]
+          "instagram_manage_messages", "pages_messaging",
+          # Facebook Page reel views, watch time, reach and retention (perf facebook source).
+          "read_insights"]
 
 
 class MetaError(RuntimeError):

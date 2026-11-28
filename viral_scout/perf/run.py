@@ -11,6 +11,8 @@ from .store import PerfStore
 SOURCES = [
     # name, module, label, keys
     ("instagram", "instagram", "Instagram media insights (your reels)", "IG_GRAPH_TOKEN + IG_GRAPH_USER_ID"),
+    ("facebook", "facebook", "Facebook Page reels (your Page)",
+     "FB_PAGE_TOKEN + FB_PAGE_ID (publish <profile> connect meta)"),
     ("youtube", "youtube", "YouTube Analytics (your channel)",
      "YT_OAUTH_CLIENT_ID + YT_OAUTH_CLIENT_SECRET + YT_OAUTH_REFRESH_TOKEN (python -m viral_scout perf auth youtube)"),
     ("meta_ads", "meta_ads", "Meta ad account insights", "META_ADS_TOKEN + META_AD_ACCOUNT_ID"),
@@ -38,7 +40,8 @@ def settings(cfg):
 
 OWN = {"IG_GRAPH_TOKEN": "INSTAGRAM_ACCESS_TOKEN", "IG_GRAPH_USER_ID": "INSTAGRAM_USER_ID",
        "YT_OAUTH_CLIENT_ID": "YOUTUBE_CLIENT_ID", "YT_OAUTH_CLIENT_SECRET": "YOUTUBE_CLIENT_SECRET",
-       "YT_OAUTH_REFRESH_TOKEN": "YOUTUBE_REFRESH_TOKEN"}
+       "YT_OAUTH_REFRESH_TOKEN": "YOUTUBE_REFRESH_TOKEN",
+       "FB_PAGE_TOKEN": "FACEBOOK_PAGE_TOKEN", "FB_PAGE_ID": "FACEBOOK_PAGE_ID"}
 
 
 def own_keys(cfg):
@@ -48,6 +51,8 @@ def own_keys(cfg):
     out = {}
     if env.get("INSTAGRAM_ACCESS_TOKEN") and env.get("INSTAGRAM_USER_ID"):
         out |= {k: env[v] for k, v in OWN.items() if k.startswith("IG_")}
+    if env.get("FACEBOOK_PAGE_TOKEN") and env.get("FACEBOOK_PAGE_ID"):
+        out |= {k: env[v] for k, v in OWN.items() if k.startswith("FB_")}
     if all(env.get(v) for k, v in OWN.items() if k.startswith("YT_")):
         out |= {k: env[v] for k, v in OWN.items() if k.startswith("YT_")}
     return out

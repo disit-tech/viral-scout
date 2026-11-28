@@ -332,7 +332,7 @@ def test_cli_without_keys_lists_skipped_sources():
         ex.WEB_DATA = Path(tmp) / "web"
         try:
             data, (md, js) = build(cfg)
-            assert len(data["sources"]["skipped"]) == 4
+            assert len(data["sources"]["skipped"]) == 5
             text = Path(md).read_text(encoding="utf-8")
             assert "## Skipped sources" in text and "META_ADS_TOKEN" in text and "perf auth youtube" in text
             import_csv(cfg, str(FIX / "meta_ads_export.csv"), "meta")
@@ -344,6 +344,17 @@ def test_cli_without_keys_lists_skipped_sources():
             assert json.loads(Path(js).read_text(encoding="utf-8"))["unit_economics"]["break_even_roas"]
         finally:
             ex.WEB_DATA = old
+
+
+def test_facebook_title_and_retention():
+    from viral_scout.perf import facebook as F
+    assert F.title_of("AI voice. Script written by Us.\nWhy grout turns black") == "Why grout turns black"
+    assert F.title_of("Just one line") == "Just one line"
+    assert F.title_of("") == ""
+    curve = F.retention({"0": 1.0, "1": 0.8, "2": 0.5, "3": 0.25})
+    assert curve[0] == [0.0, 1.0, None] and curve[-1] == [1.0, 0.25, None]
+    assert approx(curve[1][0], 1 / 3)
+    assert F.retention({"0": 1.0}) is None and F.retention(None) is None
 
 
 if __name__ == "__main__":

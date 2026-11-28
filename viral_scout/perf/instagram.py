@@ -17,6 +17,7 @@ import os
 import requests
 
 from .. import usage
+from .facebook import title_of
 from .schema import blank
 
 API = "https://graph.facebook.com/v26.0"
@@ -98,7 +99,7 @@ def pull(cfg, errors):
             sets = [used] + [s for s in FALLBACKS if len(s) < len(used)]     # don't retry the bigger set every time
         missing |= set(FULL) - set(used)
         r = blank("instagram", "organic", m["id"], platform="instagram",
-                  title=(m.get("caption") or "").split("\n")[0][:140], url=m.get("permalink"),
+                  title=title_of(m.get("caption")), url=m.get("permalink"),
                   thumbnail=m.get("thumbnail_url"), published=m.get("timestamp"))
         ms = lambda k: vals[k] / 1000 if vals.get(k) is not None else None      # ms → s
         r.update(views=vals.get("views"), reach=vals.get("reach"),

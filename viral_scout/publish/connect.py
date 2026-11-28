@@ -29,7 +29,7 @@ from .. import config, loopback
 from . import core, pack
 
 META_PUBLISH_SCOPES = ["instagram_content_publish", "pages_manage_posts", "pages_read_user_content",
-                       "pages_manage_engagement", "instagram_manage_messages", "pages_messaging"]
+                       "pages_manage_engagement", "instagram_manage_messages", "pages_messaging", "read_insights"]
 YT_SCOPES = ["https://www.googleapis.com/auth/youtube.upload", "https://www.googleapis.com/auth/youtube.force-ssl",
              # read-only analytics, so `perf` measures this channel's own videos with the same sign-in
              "https://www.googleapis.com/auth/yt-analytics.readonly", "https://www.googleapis.com/auth/youtube.readonly"]
@@ -145,7 +145,8 @@ def meta(cfg, page=None):
     if miss:
         lines.append("Not granted yet: " + ", ".join(miss) + ". Posting needs instagram_content_publish and "
                      "pages_manage_posts; comment replies need pages_manage_engagement / pages_read_user_content; DMs "
-                     "need the messaging ones (App Review for people without a role in the app). Sign in again on the "
+                     "need the messaging ones (App Review for people without a role in the app); Facebook reel views and "
+                     "watch time (perf) need read_insights. Sign in again on the "
                      "Setup page and allow them.")
     return lines
 
