@@ -70,6 +70,17 @@ export default function ScheduleManager() {
     try { localStorage.setItem("schedule-show", v); } catch { /* no storage */ }
   };
 
+  // Type filter: none selected = every type; remembered like the grouping.
+  const [types, setTypesState] = useState<string[]>([]);
+  useEffect(() => {
+    try { const v = JSON.parse(localStorage.getItem("schedule-types") || "[]"); if (Array.isArray(v)) setTypesState(v.filter((x) => typeof x === "string")); } catch { /* no storage */ }
+  }, []);
+  const toggleType = (ty: string) => setTypesState((cur) => {
+    const next = ty === "" ? [] : cur.includes(ty) ? cur.filter((x) => x !== ty) : [...cur, ty];
+    try { localStorage.setItem("schedule-types", JSON.stringify(next)); } catch { /* no storage */ }
+    return next;
+  });
+
   const load = useCallback(async () => {
     const r: Data = await fetch("/api/schedule").then((x) => x.json()).catch(() => ({ ok: false, output: "Could not reach the dashboard server" }));
     setData(r);
@@ -95,9 +106,6 @@ export default function ScheduleManager() {
   const on = tasks.filter((t) => t.state !== "Disabled").length;
   const all = data.ideas ?? [];                          // every profile (folders), with ideas settings where it has ideas:
   const ideas = all.filter((p) => p.has_ideas !== false && !p.error);
-  const legacy = tasks.filter((t) => t.kind === "legacy");
-  const studio = tasks.filter((t) => t.kind === "studio" && t.job !== "ideas");
-  const scout = tasks.filter((t) => t.kind !== "studio" && t.kind !== "legacy");
   const missing = [...(data.profiles ?? []), "publish"].filter((p) => !tasks.some((t) => t.name === `viral-scout ${p}`));
   const ideaTask = (p: string) => tasks.find((t) => t.name === `viral-scout ${p}.ideas`);
   const pauseAll = async (list: Task[]) => { for (const t of list.filter((t) => t.state !== "Disabled")) await act("all", { op: "disable", name: t.name }); };
@@ -105,8 +113,11 @@ export default function ScheduleManager() {
   // An idea generator without a task counts as paused (it isn't set up, so it doesn't run).
   const isOn = (state?: string) => Boolean(state) && state !== "Disabled";
   const pass = (state?: string) => show === "all" || (show === "on" ? isOn(state) : !isOn(state));
-  const vis = (list: Task[]) => list.filter((t) => pass(t.state));
-  const ideaShown = (p: IdeaProfile) => pass(ideaTask(p.profile)?.state);
+  const typeOk = (ty: string) => !types.length || types.includes(ty);
+  const vis = (list: Task[]) => list.filter((t) => pass(t.state) && typeOk(typeOf(t)));
+  const ideaShown = (p: IdeaProfile) => pass(ideaTask(p.profile)?.state) && typeOk("ideas");
+  const present = TYPE_ORDER.filter((ty) => (ty === "ideas" ? ideas.length > 0 : tasks.some((t) => typeOf(t) === ty)));
+  const typeCount = (ty: string) => ty === "ideas" ? ideas.length : tasks.filter((t) => typeOf(t) === ty).length;
   const countOn = tasks.filter((t) => isOn(t.state)).length;
   const counts = { all: tasks.length + ideas.filter((p) => !ideaTask(p.profile)).length, on: countOn,
     paused: tasks.length - countOn + ideas.filter((p) => !ideaTask(p.profile)).length };
@@ -161,6 +172,19 @@ export default function ScheduleManager() {
         </div>
         <span className="text-xs text-muted">Live runs and their logs: <Link href="/activity" className="text-rise underline">Activity</Link></span>
       </div>
+      {present.length > 1 && (
+        <div className="flex flex-wrap items-center gap-1 text-xs" role="group" aria-label="Type">
+          <span className="text-muted">Type</span>
+          <button onClick={() => toggleType("")} aria-pressed={!types.length}
+            className={`rounded-md border px-2 py-0.5 ${!types.length ? "border-accent/60 text-accent" : "border-line text-muted hover:text-text"}`}>All</button>
+          {present.map((ty) => (
+            <button key={ty} onClick={() => toggleType(ty)} aria-pressed={types.includes(ty)} title={TYPE_HINT[ty]}
+              className={`rounded-md border px-2 py-0.5 ${types.includes(ty) ? "border-accent/60 text-accent" : "border-line text-muted hover:text-text"}`}>
+              {TYPE_LABEL[ty]} <span className="opacity-70">{typeCount(ty)}</span>
+            </button>
+          ))}
+        </div>
+      )}
 
       {msg && <p className={`text-sm ${msg.ok ? "text-above" : "text-mega"}`}>{msg.text}</p>}
 
@@ -169,7 +193,7 @@ export default function ScheduleManager() {
           {businesses.map(({ p, own, scout, studio, legacy }) => {
             const onHere = own.filter((t) => t.state !== "Disabled").length;
             const ideaHere = p.has_ideas !== false && ideaShown(p);
-            if (show !== "all" && !vis(own.filter((t) => !(t.kind === "studio" && t.job === "ideas"))).length && !ideaHere) return null;
+            if ((show !== "all" || types.length) && !vis(own.filter((t) => !(t.kind === "studio" && t.job === "ideas"))).length && !ideaHere) return null;
             return (
               <section key={p.profile} className="space-y-2 rounded-2xl border border-line/60 p-3 sm:p-4">
                 <div className="flex flex-wrap items-center gap-2">
@@ -201,32 +225,22 @@ export default function ScheduleManager() {
         </>
       ) : (
         <>
-          {scout.length === 0 ? <Empty /> : vis(scout).length > 0 && <Sub label="Weekly scouting runs">{vis(scout).map(card)}</Sub>}
-
-          {ideas.filter(ideaShown).length > 0 && (
-            <Sub label="Idea generator" intro={<>
-              The <code className="text-text">/studio-ideas</code> job per business: it reads your ratings and the latest viral-scout data,
-              writes new scored ideas and sends them for rating. It runs the Claude CLI (your subscription, no Apify) at most once per
-              run day, retrying hourly until {ideas.find((i) => i.retry_until)?.retry_until ?? "20:00"} if the PC was asleep. Settings are
-              saved in the profile (<code className="text-text">jobs.ideas</code>). New ones start paused.
-            </>}>{ideas.filter(ideaShown).map(ideaCard)}</Sub>
-          )}
-
-          {vis(studio).length > 0 && (
-            <Sub label="Studio jobs" intro={<>
-              Unattended Claude jobs per business (script, notes, film, blog) and the morning post pack. Their times come from the
-              profile&apos;s <code className="text-text">jobs:</code> block; to change them, edit the profile and run{" "}
-              <code className="text-text">scripts/schedule-studio.ps1 -Profile &lt;name&gt;</code> again. None of them posts anything.
-            </>}>{vis(studio).map(card)}</Sub>
-          )}
-
-          {vis(legacy).length > 0 && (
-            <Sub label="Older idea and content tasks (other folders)" intro={<>
-              Registered by the business sites before the idea generator moved here. They run scripts outside viral-scout, so they
-              can be paused, run or removed here but not rescheduled. Once a business&apos;s idea generator is set up, pause or
-              remove its older task so ideas aren&apos;t made twice.
-            </>}>{vis(legacy).map(card)}</Sub>
-          )}
+          {tasks.length === 0 && !ideas.length && <Empty />}
+          {TYPE_ORDER.map((ty) => {
+            if (ty === "ideas") {
+              const list = ideas.filter(ideaShown);
+              return list.length > 0 && (
+                <Sub key={ty} label={TYPE_LABEL[ty]} intro={<>
+                  The <code className="text-text">/studio-ideas</code> job per business: it reads your ratings and the latest viral-scout data,
+                  writes new scored ideas and sends them for rating. It runs the Claude CLI (your subscription, no Apify) at most once per
+                  run day, retrying hourly until {ideas.find((i) => i.retry_until)?.retry_until ?? "20:00"} if the PC was asleep. Settings are
+                  saved in the profile (<code className="text-text">jobs.ideas</code>). New ones start paused.
+                </>}>{list.map(ideaCard)}</Sub>
+              );
+            }
+            const list = vis(tasks.filter((t) => typeOf(t) === ty && !(t.kind === "studio" && t.job === "ideas")));
+            return list.length > 0 && <Sub key={ty} label={TYPE_LABEL[ty]} intro={TYPE_HINT[ty]}>{list.map(card)}</Sub>;
+          })}
         </>
       )}
 
@@ -239,6 +253,32 @@ export default function ScheduleManager() {
       </p>
     </div>
   );
+}
+
+/** One type per task, for the Type filter and Group by Type. */
+const TYPE_ORDER = ["scout", "ideas", "script", "notes", "film", "blog", "posts", "post", "autopost", "paid", "publish", "older", "other"];
+const TYPE_LABEL: Record<string, string> = {
+  scout: "Weekly scouting", ideas: "Idea generator", script: "Scripts", notes: "Notes", film: "Films", blog: "Blog",
+  posts: "Text posts", post: "Morning post pack", autopost: "Autopost", paid: "Paid ads", publish: "Publish dashboard",
+  older: "Older tasks (other folders)", other: "Other",
+};
+const TYPE_HINT: Record<string, string> = {
+  scout: "Finds viral posts and competitors' ads (Apify, paid per result).",
+  script: "Claude writes video scripts.", notes: "Claude answers notes left in the bot (every 15 min, only when one waits).",
+  film: "Claude renders films.", blog: "Claude writes blog posts.", posts: "Claude writes text/photo posts for the queue.",
+  post: "The morning post pack to the bot (no Claude).",
+  autopost: "Every 30 min: posts approved films and posts through the official APIs (no Claude).",
+  paid: "Daily paid-ads autopilot: report, or pause / scale / A/B tests within the monthly cap.",
+  publish: "Rebuilds the dashboard data for all businesses.",
+  older: "Registered by the business sites before the idea generator moved here; they run scripts outside viral-scout.",
+  other: "",
+};
+function typeOf(t: Task): string {
+  if (t.kind === "legacy") return "older";
+  if (t.kind === "publish") return "publish";
+  if (t.kind === "profile") return "scout";
+  if (t.kind === "studio") return t.job && TYPE_LABEL[t.job] ? t.job : "other";
+  return "other";
 }
 
 function Sub({ label, intro, children }: { label: string; intro?: React.ReactNode; children: React.ReactNode }) {
