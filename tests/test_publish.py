@@ -101,6 +101,10 @@ class PlanTest(Base):
         cfg = self.profile()
         self.assertEqual(core.free_dates(cfg, date(2026, 11, 16), 5), ["2026-11-18", "2026-11-20"])
 
+    def test_free_dates_every_days(self):
+        cfg = self.profile(publish={"every_days": 3})   # queue holds 11-16, 11-17, 11-19
+        self.assertEqual(core.free_dates(cfg, date(2026, 11, 16), 12), ["2026-11-22", "2026-11-25"])
+
 
 class PostPlanTest(Base):
     def test_default_is_manual_only(self):

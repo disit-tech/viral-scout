@@ -30,6 +30,8 @@ DEFAULTS = {
     # Films per post date and the time the n-th film of a date goes out on every auto platform (profile timezone).
     "per_day": 1,
     "times": ["18:30", "12:00", "08:00"],
+    # Post films only every N days (3 = a film day, then two days off). The film job gets only those dates as free.
+    "every_days": 1,
     # owner: nothing is posted before the owner's ✅. auto: every finished film and post is approved when queued; the
     # owner can still stop one (🛑 in the queue row, or a 🛑 reply in the bot) until its time.
     "approval": "owner",
@@ -228,14 +230,27 @@ def plan(cfg, start=None, days=7):
 
 
 def free_dates(cfg, start=None, horizon=14):
-    """Dates from `start` (default tomorrow) on with no queued film: where the film job puts the next one."""
+    """Dates from `start` (default tomorrow) on with room for a film: where the film job puts the next one.
+    With every_days N > 1 a date is free only when no other film date lies within N-1 days of it (queued films and the
+    free dates listed before it), so the list itself is spaced N days apart."""
     s = settings(cfg)
     count = {}
     for r in read_queue(s["queue"]):
         count[r["date"]] = count.get(r["date"], 0) + 1
     d = start or (date.today() + timedelta(days=1))
-    per = max(1, int(s["per_day"]))
-    return [str(d + timedelta(days=i)) for i in range(horizon) if count.get(str(d + timedelta(days=i)), 0) < per]
+    per, gap = max(1, int(s["per_day"])), max(1, int(s.get("every_days") or 1))
+    taken = {date.fromisoformat(k) for k in count if re.match(r"^\d{4}-\d{2}-\d{2}$", k)}
+    out = []
+    for i in range(horizon):
+        day = d + timedelta(days=i)
+        if count.get(str(day), 0) >= per:
+            continue
+        if gap > 1 and any(0 < abs((day - t).days) < gap for t in taken):
+            continue
+        out.append(str(day))
+        if gap > 1:
+            taken.add(day)
+    return out
 
 
 # ───────────── Text / photo posts: <vault>/05 Marketing/Social/post-queue.md ─────────────

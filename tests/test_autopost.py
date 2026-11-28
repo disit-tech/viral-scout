@@ -375,6 +375,9 @@ class AlertTest(Base):
         self.assertEqual(auto.short_day(cfg, s, datetime(2026, 11, 18, 11, 0)), [])          # before the first time
         self.assertEqual(auto.short_day(cfg, s, datetime(2026, 11, 18, 12, 1)), [])          # 2 queued, 2 wanted
         self.assertIn("only 0 of 2", auto.short_day(cfg, s, datetime(2026, 11, 19, 12, 1))[0])
+        s3 = {**s, "every_days": 3}                                                          # films every 3 days
+        self.assertEqual(auto.short_day(cfg, s3, datetime(2026, 11, 20, 12, 1)), [])         # 11-18 is within 3 days
+        self.assertIn("last 3 days", auto.short_day(cfg, s3, datetime(2026, 11, 21, 12, 1))[0])
         out = auto.films(cfg, datetime(2026, 11, 20, 9, 0))            # 11-18 rows: late_days 1 → missed on 11-20
         self.assertTrue(any("missed, never posted" in l for l in out))
 

@@ -298,7 +298,14 @@ def short_day(cfg, s, now):
     first = (s["times"] or ["18:30"])[0]
     if now.strftime("%H:%M") < first:
         return []
-    n = len([r for r in core.read_queue(s["queue"]) if r["date"] == str(now.date())])
+    rows = core.read_queue(s["queue"])
+    gap = max(1, int(s.get("every_days") or 1))
+    if gap > 1:  # films every N days: behind only when none was queued on any of the last N days
+        days = {str(now.date() - timedelta(days=i)) for i in range(gap)}
+        if any(r["date"] in days for r in rows):
+            return []
+        return [f"no film queued in the last {gap} days (publish.every_days {gap}): the film job is behind (check its log)"]
+    n = len([r for r in rows if r["date"] == str(now.date())])
     want = max(1, int(s["per_day"]))
     return [f"only {n} of {want} films queued for today {now:%Y-%m-%d}: the film job is behind (check its log)"] if n < want else []
 

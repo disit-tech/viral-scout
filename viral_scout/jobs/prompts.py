@@ -37,7 +37,8 @@ def values(cfg, job, now=None, done_file=""):
         "queue_status": "✅ auto" if ps["approval"] == "auto" else f"waiting for {s['owner']}",
         "review_line": (f"Posts automatically on {auto_list} at its time. Reply 🛑 to stop it, or with changes."
                         if ps["approval"] == "auto" else "Watch with sound. Reply with changes or ✅."),
-        "auto_platforms": auto_list, "per_day": str(ps["per_day"]), "times": ", ".join(ps["times"][: max(1, int(ps["per_day"]))]),
+        "auto_platforms": auto_list, "per_day": str(ps["per_day"]),
+        "every_days_line": (f", on one date every {int(ps['every_days'])} days" if int(ps.get("every_days") or 1) > 1 else ""), "times": ", ".join(ps["times"][: max(1, int(ps["per_day"]))]),
         "posts_queue": ps["posts_queue"] or "(no posts queue: set studio.vault_dir)", "posts_per_day": str(ps["posts"].get("per_day", 1)),
         "posts_platforms": ", ".join(ps["posts"].get("platforms") or []),
         "challenges": ("on: a post or film may end with a comment challenge (rules in the posts job)" if ps["challenges"].get("enabled") else "off"),
