@@ -37,7 +37,10 @@ PORT = 8765
 SCOPES = ["instagram_basic", "instagram_manage_insights", "instagram_manage_comments", "pages_show_list",
           "pages_read_engagement", "business_management", "ads_read", "ads_management",
           # Posting and comment challenges (publish <profile> autopost): Reels, Page posts, replies under comments.
-          "instagram_content_publish", "pages_manage_posts", "pages_read_user_content", "pages_manage_engagement"]
+          "instagram_content_publish", "pages_manage_posts", "pages_read_user_content", "pages_manage_engagement",
+          # Private replies (a DM answering a challenge comment): Instagram and Facebook. Same list as
+          # publish.connect.META_PUBLISH_SCOPES, so the sign-in passes `publish <p> connect meta`.
+          "instagram_manage_messages", "pages_messaging"]
 
 
 class MetaError(RuntimeError):
