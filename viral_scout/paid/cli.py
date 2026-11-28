@@ -173,6 +173,10 @@ def main(argv):
     if cmd == "pull":
         pull(cfg)
         return 0
+    if cmd == "autopilot":                          # the daily job (paid.autopilot): pause losers, scale winners, A/B tests
+        from . import autopilot
+        print(chr(10).join(autopilot.run(cfg, dry="--dry-run" in args)))
+        return 0
     if cmd == "status":
         snap = core.load(cfg)
         d = export(cfg)

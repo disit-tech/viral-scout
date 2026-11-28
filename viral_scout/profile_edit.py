@@ -45,6 +45,10 @@ FIELDS = {
     "paid.accounts.meta": "str", "paid.accounts.google": "str", "paid.accounts.tiktok": "str",
     "paid.brief.goal": "paid_goal", "paid.brief.daily_budget_usd": "money", "paid.brief.geo": "str",
     "paid.brief.audience": "text", "paid.brief.offer": "str", "paid.brief.landing": "str", "paid.brief.notes": "text",
+    # Paid ads autopilot (the daily job, viral_scout/paid/autopilot.py)
+    "paid.autopilot.enabled": "bool", "paid.autopilot.at": "hhmm", "paid.autopilot.target_cost_usd": "money",
+    "paid.autopilot.min_spend_usd": "money", "paid.autopilot.max_daily_usd": "money", "paid.autopilot.tests": "bool",
+    "paid.autopilot.test_daily_usd": "money", "paid.autopilot.test_every_days": "int",
     # Idea generator schedule (dashboard Schedule page → the studio ideas job, docs/publish-and-jobs.md)
     "jobs.ideas.enabled": "bool", "jobs.ideas.at": "hhmm", "jobs.ideas.days": "jobdays", "jobs.ideas.count": "int",
     # Posting / auto mode (business → Posting page, docs/publish-and-jobs.md#auto-mode)

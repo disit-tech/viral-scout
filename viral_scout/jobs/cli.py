@@ -106,6 +106,10 @@ def main(argv):
             from ..publish import auto
             print(auto.run(cfg, dry="--dry-run" in rest))
             return 0
+        if rest[0] == "paid":                         # paid ads autopilot (no Claude unless it launches an A/B test)
+            from ..paid import autopilot
+            print(chr(10).join(autopilot.run(cfg, dry="--dry-run" in rest)))
+            return 0
         if rest[0] == "post":
             from ..publish import pack
             print(pack.today(cfg, dry="--dry-run" in rest, force="--force" in rest))

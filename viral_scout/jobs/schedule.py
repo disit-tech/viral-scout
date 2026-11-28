@@ -63,6 +63,14 @@ def plan(cfg):
         tasks.append({"name": f"viral-scout {p}.autopost", "profile": p, "job": "autopost",
                       "trigger": {"type": "every", "minutes": 30}, "time_limit_hours": 1, "args": f"-Profile {p} -Job autopost",
                       "what": "every 30 min: posts due films and posts through the official APIs, answers challenge comments (no Claude)"})
+    from ..paid import autopilot
+    ap = autopilot.settings(cfg)
+    if isinstance((cfg.get("paid") or {}).get("autopilot"), dict):   # on: acts within the cap; off: daily report only
+        tasks.append({"name": f"viral-scout {p}.paid", "profile": p, "job": "paid",
+                      "trigger": {"type": "daily", "days": None, "at": ap["at"], "repeat_minutes": 0, "repeat_hours": 0},
+                      "time_limit_hours": 2, "args": f"-Profile {p} -Job paid",
+                      "what": f"paid ads autopilot daily {ap['at']}: " + ("pause losers, scale winners, A/B tests within the monthly cap"
+                              if ap["enabled"] else "report only (paid.autopilot.enabled is off)")})
     return tasks
 
 

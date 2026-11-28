@@ -1,8 +1,8 @@
 # One studio job for one profile. Task Scheduler starts this (install: scripts/schedule-studio.ps1 -Profile <p>).
-#   scripts/studio.ps1 -Profile myhomes -Job film      (ideas | script | notes | film | blog | posts | post | autopost)
+#   scripts/studio.ps1 -Profile myhomes -Job film      (ideas | script | notes | film | blog | posts | post | autopost | paid)
 # The work (lock, .done markers, tries, the claude -p call, logs in data/logs/studio/) is in
 # `python -m viral_scout jobs <profile> run <job>`. This wrapper only fixes the environment a scheduled task lacks.
-param([Parameter(Mandatory)][string]$Profile, [Parameter(Mandatory)][ValidateSet("ideas", "script", "notes", "film", "blog", "posts", "post", "autopost")][string]$Job)
+param([Parameter(Mandatory)][string]$Profile, [Parameter(Mandatory)][ValidateSet("ideas", "script", "notes", "film", "blog", "posts", "post", "autopost", "paid")][string]$Job)
 $ErrorActionPreference = "Stop"
 $repo = Split-Path $PSScriptRoot -Parent
 $logs = Join-Path $repo "data\logs\studio"

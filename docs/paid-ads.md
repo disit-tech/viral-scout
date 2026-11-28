@@ -6,7 +6,7 @@ Each business's own ad accounts on Meta (Facebook and Instagram), Google Ads and
 |---|---|
 | Dashboard | business page → **Paid ads** tile and tab (`/p/<profile>/paid`) |
 | Claude Code | `/ads <profile> [request]` (skill in `.claude/skills/ads/`) |
-| CLI | `python -m viral_scout paid <profile> pull \| status \| cap \| pause \| resume \| budget \| log \| ask \| enforce` |
+| CLI | `python -m viral_scout paid <profile> pull \| status \| cap \| pause \| resume \| budget \| log \| ask \| enforce \| autopilot` |
 | Data | `data/paid/<profile>.json` (last read), `data/paid/<profile>-log.jsonl` (every change), `web/data/paid/<profile>.json` (dashboard) |
 
 ## Two ways in
@@ -81,9 +81,33 @@ The projected month = spend so far + every running campaign's daily budget for t
 - `paid <profile> resume|budget …` and the dashboard's Resume and Budget buttons (fresh numbers each time).
 - The **backstop** after every dashboard **Build campaign with Claude** run (`paid <profile> ask`): it reads the accounts again and, if the month is over the cap or can't be totalled, pauses every campaign created during the run, newest first, and logs `auto-pause`. `paid <profile> enforce` does the same for today's campaigns by hand.
 
-It also refuses when no cap is set, when an account isn't in USD (the cap is USD), and when a listed account can't be read (its spend is unknown), for example a Google account id without the Google keys. A Google shared budget is counted once for all its campaigns. Pausing is always allowed. Scheduled jobs never spend (publish-and-jobs.md, safety rules).
+It also refuses when no cap is set, when an account isn't in USD (the cap is USD), and when a listed account can't be read (its spend is unknown), for example a Google account id without the Google keys. A Google shared budget is counted once for all its campaigns. Pausing is always allowed. Scheduled jobs never spend (publish-and-jobs.md, safety rules), except the paid autopilot of a business whose owner set `paid.autopilot.enabled`, and only within the cap.
 
 As a second backstop outside viral-scout, set an account spending limit in each platform's billing settings.
+
+## Autopilot (daily job)
+
+The owner's opt-in per business: `paid.autopilot.enabled: true`. The task `viral-scout <p>.paid` (`jobs <p> install-plan`, or the Schedule page) runs `paid <p> autopilot` daily at `paid.autopilot.at`. While `enabled` is false it only reports.
+
+```yaml
+paid:
+  monthly_cap_usd: 150
+  autopilot:
+    enabled: false          # the owner's switch
+    at: "08:30"
+    target_cost_usd: 40     # what one result may cost
+    min_spend_usd: 20       # no verdict before this spend (this month)
+    kill_multiple: 2.0      # pause above target × this, or no result after target × this spend
+    scale_pct: 20           # winners (cost < target × 0.7): daily budget +20%, cap-checked
+    max_daily_usd: 10       # never above this per campaign
+    tests: true             # one A/B test every test_every_days when the cap has room
+    test_daily_usd: 4
+    test_every_days: 7
+```
+
+Each run: read the accounts → pause losers → raise winners within the cap → resume campaigns the autopilot or the backstop paused for the cap once the month has room (not ones the owner touched since) → maybe one A/B test (`paid ask` with an A/B brief: headless Claude, the /ads skill, the backstop) → every change in the change log (by `autopilot`) → one Telegram report through the business's bot. Verdicts use this month's numbers per campaign.
+
+The cap check counts a new budget for every day left in the month, so a test's daily budget must fit `cap / 31` on the 1st (a $5/day test doesn't fit a $150 cap). An unreadable listed account blocks every check: take it out of `paid.platforms` until it works. A/B tests need the `meta-ads` connector signed in for Claude Code (`/mcp`).
 
 ## Change log
 
