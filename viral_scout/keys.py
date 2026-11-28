@@ -25,8 +25,9 @@ KEYS = [
      "unlocks": "Your Meta app's id. Save it and META_APP_SECRET first: that turns on Sign in with Facebook at the "
                 "top of this page, which fills the Meta keys for you (Instagram token and account id as a Page token "
                 "that doesn't expire, ad account, ads token, Ad Library token).",
-     "get": "Once: Meta for Developers → Create app (Business) → add Facebook Login for Business → Valid OAuth "
-            "Redirect URIs: http://localhost:8765/ → App settings → Basic → App ID. Then press Sign in with Facebook "
+     "get": "Once: Meta for Developers → Create app (Business) → add Facebook Login for Business (in Development "
+            "mode localhost redirects are allowed on their own; in Live mode add http://localhost:8765/ to Valid OAuth "
+            "Redirect URIs) → App settings → Basic → App ID. Then press Sign in with Facebook "
             "at the top of this page, or run: python -m viral_scout keys connect meta",
      "docs": "https://developers.facebook.com/docs/facebook-login/guides/advanced/manual-flow"},
     {"name": "META_APP_SECRET", "group": "Connect Meta (Facebook sign-in)", "cost": "",

@@ -6,8 +6,8 @@
   python -m viral_scout keys meta status                                what each Meta token is and when it expires
 
 Once (by hand, Meta has no API for it): a Meta for Developers app with the "Facebook Login for Business" (or
-"Facebook Login") product, http://localhost:8765/ in its Valid OAuth Redirect URIs, and its id and secret saved as
-META_APP_ID / META_APP_SECRET. The app can stay in Development mode: people with a role on the app (you) get every
+"Facebook Login") product (in Development mode Meta allows localhost redirects on its own; in Live mode add
+http://localhost:8765/ to its Valid OAuth Redirect URIs), and its id and secret saved as META_APP_ID / META_APP_SECRET. The app can stay in Development mode: people with a role on the app (you) get every
 permission without App Review. If the login product asks for a configuration, put its id in META_LOGIN_CONFIG_ID.
 
 What the sign-in does:

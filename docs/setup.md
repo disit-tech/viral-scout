@@ -62,7 +62,7 @@ One Facebook sign-in fills every Meta key: `IG_GRAPH_TOKEN` (a Page token, which
 
 Once, by hand (Meta has no API for creating apps):
 1. [Meta for Developers](https://developers.facebook.com/apps) → **Create app** → type **Business**. An existing app works too.
-2. Add the product **Facebook Login for Business** (or **Facebook Login**). Under its settings → **Valid OAuth Redirect URIs** add `http://localhost:8765/`.
+2. Add the product **Facebook Login for Business** (or **Facebook Login**). While the app is in Development mode, Meta allows `http://localhost` redirects on its own, so there's nothing to add under **Valid OAuth Redirect URIs**. In Live mode, add `http://localhost:8765/` there.
 3. **App settings → Basic**: save the App ID as `META_APP_ID` and the App secret as `META_APP_SECRET` (Setup page, or `keys set`).
 4. Leave the app in **Development** mode. People with a role on the app (you) get every permission without App Review. If the login product makes you create a configuration, put its id in `META_LOGIN_CONFIG_ID`.
 
