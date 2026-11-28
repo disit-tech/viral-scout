@@ -64,7 +64,7 @@ Once, by hand (Meta has no API for creating apps):
 1. [Meta for Developers](https://developers.facebook.com/apps) → **Create app** → type **Business**. An existing app works too.
 2. Add the product **Facebook Login for Business** (or **Facebook Login**). While the app is in Development mode, Meta allows `http://localhost` redirects on its own, so there's nothing to add under **Valid OAuth Redirect URIs**. In Live mode, add `http://localhost:8765/` there.
 3. **App settings → Basic**: save the App ID as `META_APP_ID` and the App secret as `META_APP_SECRET` (Setup page, or `keys set`).
-4. Leave the app in **Development** mode. People with a role on the app (you) get every permission without App Review.
+4. **Development or Live.** In Development mode people with a role on the app (you) get every permission without App Review, and reading (Instagram, ads, insights) works fully. Switch to **Live** before the tool posts to a Facebook Page: Page posts made by an app in Development mode may be visible only to people with a role on the app. Going Live keeps your access (you are the app's admin; no App Review for your own Pages and ad accounts). Live needs, under **App settings → Basic**: **Privacy policy URL** and **Terms of Service URL** (the business site's pages), **User data deletion → Data deletion instructions URL** (the privacy page is enough), an **App icon** (1024×1024), **Category** (Business and pages) and **App domains**; then **Publish** on the app's go-live page. In Live mode `http://localhost` is no longer allowed on its own: add `http://localhost:8765/` under **Facebook Login for Business → Settings → Valid OAuth Redirect URIs** or the next sign-in fails.
 5. **Use cases.** A permission can only be granted if one of the app's use cases contains it. **Use cases → Add use cases**, then add these four:
 
    | Use case | Permissions to add (its **Customize → Permissions and features**) |
@@ -95,7 +95,7 @@ One consent covers YouTube Analytics (your channel) and the Google Ads API. The 
 
 Once, by hand:
 1. Google Cloud console → a project → enable **YouTube Analytics API**, **YouTube Data API v3** and **Google Ads API**.
-2. **OAuth consent screen**: External, add yourself as a test user, then **Publish app**. A consent screen left in Testing makes the refresh token stop after 7 days.
+2. **Consent screen** (Google Auth Platform → **Get started**): app name, support email, **Audience: External**, contact email, agree → **Create**. Then **Audience → Test users → Add users**: the Google account that owns the channel. **Publish app** needs the **Branding** page complete (Application home page, privacy policy link and the site's domain under Authorized domains; leave the logo empty, a logo triggers Google's verification). Left in Testing, the sign-in works but the refresh token stops after 7 days: sign in again weekly, or publish. Ignore "Use this client for an AI-powered agent" on the client.
 3. **Credentials → Create credentials → OAuth client ID → Desktop app**. Save the id and secret as `YT_OAUTH_CLIENT_ID` and `YT_OAUTH_CLIENT_SECRET`. Desktop clients accept any `127.0.0.1` port, so there's no redirect URL to register.
 4. Google Ads only: a developer token from a manager account (Tools → API Center) as `GOOGLE_ADS_DEVELOPER_TOKEN`, if calls are refused without it.
 
@@ -104,7 +104,9 @@ python -m viral_scout keys connect google           # both; --only youtube or --
 python -m viral_scout keys google accounts          # your channel and the Google Ads accounts it reaches
 ```
 
-Pick the Google account that owns the channel and manages the Google Ads accounts, and tick every box.
+Pick the Google account that owns the channel and manages the Google Ads accounts, and tick every box. On "Google hasn't verified this app": **Advanced → Go to <app> (unsafe)** (it's your own app). If Google asks to verify the account first, sign in to Gmail normally before starting, since Google's check can outlast the tool's wait (`keys connect google --timeout 1800` waits 30 min); after "Too many failed attempts", wait an hour instead of retrying.
+
+Brand Account channels: if `keys test YT_OAUTH_REFRESH_TOKEN` says **Forbidden** after a successful sign-in, the Google account manages the channel but owns none itself. Set `YT_CHANNEL_ID` to the channel's `UC…` id (YouTube Studio → Settings → Channel → Advanced settings) and test again.
 
 #### Connect TikTok
 The advertiser authorization of TikTok API for Business returns a long-term token, with no expiry date, and the advertiser accounts you ticked.
