@@ -15,6 +15,7 @@ const CHANNELS: [string, string][] = [
   ["instagram", "Instagram"], ["facebook", "Facebook Page"], ["youtube", "YouTube"],
   ["linkedin", "LinkedIn"], ["threads", "Threads"], ["tiktok", "TikTok"],
 ];
+const btnLink = "rounded-lg bg-accent px-2.5 py-1 font-medium text-ink hover:opacity-90";
 const ADS: [keyof NonNullable<Biz["ads"]>, string][] = [["meta", "Meta ads"], ["google", "Google Ads"], ["tiktok", "TikTok ads"]];
 
 function Cell({ s, title }: { s: Src; title: string }) {
@@ -38,13 +39,12 @@ export default function BusinessKeys() {
       <div>
         <h2 className="text-lg font-semibold">Per business</h2>
         <p className="text-sm text-muted">
-          Each business posts to and reads <b className="text-text">its own</b> accounts. Connect them on the business&apos;s own pages:{" "}
-          <b className="text-text">Posting</b> (Instagram, Facebook Page, YouTube, LinkedIn, Threads, TikTok) and{" "}
-          <b className="text-text">Paid ads</b> (ad account ids). Those keys go to <code>data/publish/&lt;business&gt;/keys.env</code> and win
-          over the shared ones.
+          Each business posts to and reads <b className="text-text">its own</b> accounts. Press <b className="text-text">Set up keys</b> on a row:
+          that business&apos;s Keys page has every sign-in (Facebook, Instagram + Page, YouTube, LinkedIn, Threads, TikTok) and its ad account ids.
+          Those keys go to <code>data/publish/&lt;business&gt;/keys.env</code> and win over the shared ones.
         </p>
         <p className="mt-1 text-sm text-muted">
-          <b className="text-text">A different Facebook account for one business:</b> on its Posting page, <i>Sign in with another Facebook account</i>.
+          <b className="text-text">A different Facebook account for one business:</b> on its Keys page, <i>Sign in with another Facebook account</i>.
           That account needs a role on the Meta app first (developers.facebook.com → your app → App roles → Add People → Tester), because the
           app has no App Review. Google: any account can sign in (the app is published). TikTok: add the account as a sandbox target user
           until TikTok approves the app.
@@ -85,9 +85,7 @@ export default function BusinessKeys() {
                     })}
                   </>}
                   <td className="px-3 py-1.5 whitespace-nowrap text-xs">
-                    <Link href={`/p/${b.profile}/posting#accounts`} className="text-accent hover:underline">Posting</Link>
-                    <span className="text-muted"> · </span>
-                    <Link href={`/p/${b.profile}/paid`} className="text-accent hover:underline">Paid ads</Link>
+                    <Link href={`/p/${b.profile}/keys`} className={`${btnLink}`}>Set up keys →</Link>
                   </td>
                 </tr>
               ))}

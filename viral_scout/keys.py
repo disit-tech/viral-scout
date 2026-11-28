@@ -638,7 +638,7 @@ def cli(args):
         return 0
     if args[0] == "businesses":                 # Setup page → Per business: what each one has connected (no values)
         from .publish import status as pst
-        print(json.dumps(pst.businesses(), ensure_ascii=False))
+        print(json.dumps(pst.businesses(args[1] if len(args) > 1 else None), ensure_ascii=False))
         return 0
     if args[0] == "test":
         names = args[1:] or [k["name"] for k in KEYS if os.environ.get(k["name"])]

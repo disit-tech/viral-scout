@@ -10,7 +10,9 @@ export async function GET(req: NextRequest) {
   const deny = localOnly(req);
   if (deny) return deny;
   if (req.nextUrl.searchParams.get("businesses")) {   // Setup → Per business: what each business has connected
-    const b = await runCli(["keys", "businesses"], undefined, 60_000);
+    const one = req.nextUrl.searchParams.get("profile") ?? "";
+    if (one && !/^[\w.-]+$/.test(one)) return NextResponse.json({ ok: false, output: "bad profile" }, { status: 400 });
+    const b = await runCli(["keys", "businesses", ...(one ? [one] : [])], undefined, 60_000);
     try {
       const line = b.output.split("\n").filter((l) => l.startsWith("[")).pop() ?? "[]";
       return NextResponse.json({ ok: true, businesses: JSON.parse(line) });

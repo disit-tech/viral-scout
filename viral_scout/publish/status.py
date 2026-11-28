@@ -105,13 +105,16 @@ SHARED_FALLBACK = {   # the shared .env names that stand in when a business has 
 }
 
 
-def businesses():
-    """[{profile, label, meta_login, channels: {platform: own|shared|none}, ads: {meta, google, tiktok}}]"""
+def businesses(only=None):
+    """[{profile, label, meta_login, channels: {platform: own|shared|none}, ads: {meta, google, tiktok}, own_keys}]
+    only: one profile name."""
     import os
     from .. import config
     config.load_env()
     out = []
     for f in sorted(p for p in config.PROFILES.glob("*.yaml") if not p.stem.startswith("_")):
+        if only and f.stem != only:
+            continue
         try:
             cfg = config.load(f.stem)
         except Exception as err:  # noqa: BLE001 (one broken profile never hides the others)
@@ -141,6 +144,8 @@ def businesses():
             "meta_login": "own" if own.get("META_USER_TOKEN") else "shared" if os.environ.get("META_USER_TOKEN") else "none",
             "meta_login_expires": own.get("META_USER_TOKEN_EXPIRES", ""),
             "channels": ch, "ads": ads,
+            "own_keys": sorted(k for k, v in own.items() if v),   # names only, never values
+            "env_file": str(core.settings(cfg)["env_file"]),
         })
     return out
 
