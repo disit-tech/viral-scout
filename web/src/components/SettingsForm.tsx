@@ -88,6 +88,20 @@ const SECTIONS: Section[] = [
       { path: "perf.meta_ad_account_id", label: "Meta ad account ID", kind: "str", help: "The account whose ads are yours (the token can see several)." },
     ],
   },
+  {
+    id: "autopilot", title: "Paid ads autopilot", open: "/paid",
+    intro: "The daily paid-ads job (task <business>.paid on the Schedule page): pauses losing campaigns, raises winners' budgets and launches A/B tests, never above the monthly cap (Paid ads page). Off = it only sends the daily report. Turn the task itself on or off on the Schedule page.",
+    fields: [
+      { path: "paid.autopilot.enabled", label: "Act on its own", kind: "bool", help: "On: pause, scale, resume and A/B tests within the cap. Off: report only." },
+      { path: "paid.autopilot.at", label: "Daily run time", kind: "str", placeholder: "08:30", help: "HH:MM. After a change, re-sync the task (Schedule page or Posting → sync tasks)." },
+      { path: "paid.autopilot.target_cost_usd", label: "Target cost per result (USD)", kind: "int", help: "What one lead / call may cost." },
+      { path: "paid.autopilot.min_spend_usd", label: "No verdict before (USD spent)", kind: "int" },
+      { path: "paid.autopilot.max_daily_usd", label: "Max daily budget per campaign (USD)", kind: "int" },
+      { path: "paid.autopilot.tests", label: "A/B tests", kind: "bool", help: "One new test campaign when none ran lately and the cap has room." },
+      { path: "paid.autopilot.test_daily_usd", label: "A/B test daily budget (USD)", kind: "int", help: "Must fit cap ÷ 31 (the cap counts every day left in the month)." },
+      { path: "paid.autopilot.test_every_days", label: "Days between A/B tests", kind: "int" },
+    ],
+  },
 ];
 
 type Vals = Record<string, unknown>;
