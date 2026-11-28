@@ -23,7 +23,7 @@ class Lock:
 
     def acquire(self):
         a = self.age()
-        if a is not None and a >= self.stale:
+        if a is not None and (a >= self.stale or self._owner_gone()):
             self.path.unlink(missing_ok=True)
         try:
             fd = os.open(self.path, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
@@ -39,6 +39,13 @@ class Lock:
             self.path.unlink(missing_ok=True)
             self.held = False
 
+    def _owner_gone(self):
+        """True only when the lock names a pid and no process has it: a run killed before its `finally` left the lock
+        behind and blocked every job until stale_hours (2026-11-28, 3 h). No pid, or a pid we can't check → not gone.
+        A reused pid looks alive, which only falls back to the stale_hours rule."""
+        pid = (self.info() or {}).get("pid")
+        return isinstance(pid, int) and pid > 0 and not pid_alive(pid)
+
     def info(self):
         try:
             return json.loads(self.path.read_text(encoding="utf-8"))
@@ -50,6 +57,35 @@ class Lock:
 
     def __exit__(self, *exc):
         self.release()
+
+
+def pid_alive(pid):
+    """Is a process with this pid running? Errs towards True when it can't tell (access denied, odd platform)."""
+    if os.name == "nt":
+        import ctypes
+        from ctypes import wintypes
+        k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        k32.OpenProcess.restype = wintypes.HANDLE
+        k32.OpenProcess.argtypes = (wintypes.DWORD, wintypes.BOOL, wintypes.DWORD)
+        k32.GetExitCodeProcess.argtypes = (wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD))
+        k32.CloseHandle.argtypes = (wintypes.HANDLE,)
+        h = k32.OpenProcess(0x1000, False, pid)            # PROCESS_QUERY_LIMITED_INFORMATION
+        if not h:
+            return ctypes.get_last_error() != 87               # ERROR_INVALID_PARAMETER: no such process
+        try:
+            code = wintypes.DWORD()
+            if not k32.GetExitCodeProcess(h, ctypes.byref(code)):
+                return True
+            return code.value == 259                           # STILL_ACTIVE
+        finally:
+            k32.CloseHandle(h)
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except OSError:
+        return True
+    return True
 
 
 def period_key(period, now=None):

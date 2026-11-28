@@ -72,6 +72,23 @@ class LockTest(Base):
             self.assertFalse(got)
         self.assertTrue(p.exists())      # someone else's lock is never removed
 
+    def test_fresh_lock_of_a_dead_process_is_taken_over(self):
+        import subprocess
+        dead = subprocess.Popen([sys.executable, "-c", "pass"])
+        dead.wait()                      # a pid that just exited (Windows keeps it free for a while)
+        p = self.tmp / "claude.lock"
+        p.write_text(f'{{"owner": "old:film", "pid": {dead.pid}}}', encoding="utf-8")
+        with Lock(p, 3, "new") as got:
+            self.assertTrue(got)
+            self.assertEqual(Lock(p).info()["owner"], "new")
+
+    def test_fresh_lock_of_a_live_process_blocks(self):
+        p = self.tmp / "claude.lock"
+        p.write_text(f'{{"owner": "other:film", "pid": {os.getpid()}}}', encoding="utf-8")
+        with Lock(p, 3, "new") as got:
+            self.assertFalse(got)
+        self.assertEqual(Lock(p).info()["owner"], "other:film")
+
 
 class MarkerTest(Base):
     def test_period_keys(self):
