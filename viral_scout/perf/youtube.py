@@ -129,10 +129,17 @@ def access_token(errors=None):
 
 
 # ---- reports ------------------------------------------------------------------------------------------------------
+def channel_ids():
+    """The Analytics `ids` value. YT_CHANNEL_ID names the channel (needed for a Brand Account channel, where
+    channel==MINE finds nothing for the signed-in Google account); empty: the signed-in account's own channel."""
+    cid = os.environ.get("YT_CHANNEL_ID", "").strip()
+    return f"channel=={cid}" if cid else "channel==MINE"
+
+
 def _report(tok, params, errors):
     usage.add("youtube_analytics_requests")
     try:
-        r = requests.get(REPORTS, params={"ids": "channel==MINE", **params},
+        r = requests.get(REPORTS, params={"ids": channel_ids(), **params},
                          headers={"Authorization": f"Bearer {tok}"}, timeout=30)
         d = r.json()
     except (requests.RequestException, ValueError) as err:

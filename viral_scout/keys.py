@@ -136,6 +136,11 @@ KEYS = [
      "unlocks": "Read-only access to your channel's analytics without logging in each time.",
      "get": "Run: python -m viral_scout perf auth youtube (opens Google's consent page, saves the token here).",
      "docs": "https://developers.google.com/youtube/analytics/reference/reports/query"},
+    {"name": "YT_CHANNEL_ID", "group": "YouTube Analytics (your channel)", "cost": "", "secret": False,
+     "unlocks": "Only for a Brand Account channel (Test says Forbidden although the sign-in worked): the channel's id, "
+                "so analytics asks for that channel instead of the signed-in account's own (which has none).",
+     "get": "YouTube Studio → Settings → Channel → Advanced settings, or youtube.com/account_advanced: the UC… id.",
+     "docs": "https://support.google.com/youtube/answer/3250431"},
     {"name": "LINKEDIN_CLIENT_ID", "group": "LinkedIn (posting)", "cost": "free",
      "unlocks": "Auto-posting to LinkedIn: each business signs in on its Posting page (Connect LinkedIn).",
      "get": "linkedin.com/developers → Create app → Products: Share on LinkedIn + Sign In with LinkedIn using OpenID "
@@ -258,7 +263,7 @@ TIER = {
     "META_LOGIN_CONFIG_ID": "advanced",
     "IG_GRAPH_TOKEN": "recommended", "IG_GRAPH_USER_ID": "recommended", "META_ADS_TOKEN": "recommended",
     "META_AD_ACCOUNT_ID": "recommended", "TELEGRAM_BOT_TOKEN": "recommended", "TELEGRAM_CHAT_ID": "recommended",
-    "YT_OAUTH_CLIENT_ID": "recommended", "YT_OAUTH_CLIENT_SECRET": "recommended", "YT_OAUTH_REFRESH_TOKEN": "recommended",
+    "YT_OAUTH_CLIENT_ID": "recommended", "YT_OAUTH_CLIENT_SECRET": "recommended", "YT_OAUTH_REFRESH_TOKEN": "recommended", "YT_CHANNEL_ID": "advanced",
     "STUDIO_SERVICE_URL": "recommended", "IDEAS_API_SECRET": "recommended",
     "LINKEDIN_CLIENT_ID": "optional", "LINKEDIN_CLIENT_SECRET": "optional",
     "TIKTOK_POST_CLIENT_KEY": "optional", "TIKTOK_POST_CLIENT_SECRET": "optional", "THREADS_APP_SECRET": "optional",
@@ -281,7 +286,7 @@ PRICE = {
     "APIFY_MAX_USD_PER_RUN": "control", "VIRAL_SCOUT_MCP_PAID": "control",
 }
 # Settings that work unset (the code has a default): the Setup pages count them as done.
-HAS_DEFAULT = {"META_LOGIN_CONFIG_ID", "TIKTOK_APP_REDIRECT_URI", "APIFY_GOOGLE_TRENDS_ACTOR", "APIFY_MAX_USD_PER_RUN", "VIRAL_SCOUT_MCP_PAID",
+HAS_DEFAULT = {"META_LOGIN_CONFIG_ID", "YT_CHANNEL_ID", "TIKTOK_APP_REDIRECT_URI", "APIFY_GOOGLE_TRENDS_ACTOR", "APIFY_MAX_USD_PER_RUN", "VIRAL_SCOUT_MCP_PAID",
                "GOOGLE_ADS_DEVELOPER_TOKEN", "GOOGLE_ADS_LOGIN_CUSTOMER_ID"}   # optional: only some setups need them
 # What each key is for (tags and filters on the Setup pages).
 USES = {
@@ -294,7 +299,7 @@ USES = {
     "APIFY_GOOGLE_TRENDS_ACTOR": ["demand"], "APIFY_MAX_USD_PER_RUN": ["videos", "ads", "demand"],
     "VIRAL_SCOUT_MCP_PAID": ["tools"], "GOOGLE_PLACES_API_KEY": ["local"],
     "TELEGRAM_BOT_TOKEN": ["alerts"], "TELEGRAM_CHAT_ID": ["alerts"],
-    "YT_OAUTH_CLIENT_ID": ["performance"], "YT_OAUTH_CLIENT_SECRET": ["performance"], "YT_OAUTH_REFRESH_TOKEN": ["performance"],
+    "YT_OAUTH_CLIENT_ID": ["performance"], "YT_OAUTH_CLIENT_SECRET": ["performance"], "YT_OAUTH_REFRESH_TOKEN": ["performance"], "YT_CHANNEL_ID": ["performance"],
     "STUDIO_SERVICE_URL": ["ideas"], "IDEAS_API_SECRET": ["ideas"],
     "LINKEDIN_CLIENT_ID": ["posting"], "LINKEDIN_CLIENT_SECRET": ["posting"],
     "TIKTOK_POST_CLIENT_KEY": ["posting"], "TIKTOK_POST_CLIENT_SECRET": ["posting"], "THREADS_APP_SECRET": ["posting"],
@@ -440,7 +445,7 @@ def test(name):
             tok = ytp.access_token(errs)
             if not tok:
                 return False, errs[0] if errs else "token refresh failed"
-            r = requests.get(ytp.REPORTS, params={"ids": "channel==MINE", "startDate": "2026-01-01",
+            r = requests.get(ytp.REPORTS, params={"ids": ytp.channel_ids(), "startDate": "2026-01-01",
                                                   "endDate": "2026-01-02", "metrics": "views"},
                              headers={"Authorization": f"Bearer {tok}"}, timeout=20)
             return r.ok, "ok (analytics read)" if r.ok else r.json().get("error", {}).get("message", r.text[:120])
