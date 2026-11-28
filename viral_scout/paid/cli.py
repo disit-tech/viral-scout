@@ -166,6 +166,8 @@ def main(argv):
         print(__doc__)
         return 2
     cfg = config.load(argv[0])
+    from ..publish import connect as own
+    own.apply_own(cfg)                              # a business signed in with its own Facebook/TikTok/Google account
     cmd, args = argv[1], list(argv[2:])
     by = _opt(args, "--by", default="cli")
     if cmd == "pull":

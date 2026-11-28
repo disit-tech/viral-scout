@@ -8,6 +8,7 @@
   autopost [--dry-run]                            the posting job: due films and text/photo posts from the queues,
                                                   then the comment challenges (publish/auto.py, replies.py)
   connect meta|google|linkedin [--page P] [--org ID]   this business's posting keys → publish.env_file (connect.py)
+  connect meta --login         sign in with this business's own Facebook account (not the shared one)
   status --json                                   the Posting page: settings, queues, keys set or not, recent posts
   row stop|resume <file>                          🛑 or ✅ on the queue row of that mp4 / post file
 """
@@ -120,6 +121,8 @@ def main(argv):
     co = sub.add_parser("connect")
     co.add_argument("service", choices=["meta", "google", "linkedin", "tiktok", "threads"])
     co.add_argument("--page")
+    co.add_argument("--login", action="store_true", help="meta: sign in with this business's own Facebook account")
+    co.add_argument("--timeout", type=int, default=300)
     co.add_argument("--org")
     co.add_argument("--no-browser", action="store_true")
     co.add_argument("--check", action="store_true", help="only say whether the sign-in can start (JSON)")
@@ -163,13 +166,14 @@ def main(argv):
     if a.cmd == "connect":
         from . import connect
         if a.check:
-            err = connect.check(cfg, a.service)
+            err = connect.check(cfg, "meta-login" if a.service == "meta" and a.login else a.service)
             print(json.dumps({"ok": not err, "error": err}))
             return 0 if not err else 1
         try:
             from . import threads, tiktok
             lines = (threads.connect(cfg, sys.stdin.readline()) if a.service == "threads" else
                      tiktok.connect(cfg, not a.no_browser) if a.service == "tiktok" else
+                     connect.meta_login(cfg, not a.no_browser, a.timeout) if a.service == "meta" and a.login else
                      connect.meta(cfg, a.page) if a.service == "meta" else
                      connect.google(cfg, not a.no_browser) if a.service == "google" else connect.linkedin(cfg, a.org, not a.no_browser))
         except Exception as e:

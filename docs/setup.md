@@ -44,6 +44,11 @@ Each key unlocks one source. When a key is missing, that source is listed under 
 
 **The easy way:** on the local dashboard, open **/setup**. [Connect accounts](#connect-accounts) signs in to Meta, Google and TikTok and fills their keys. Every key is listed with what it unlocks, its cost, how to get it and its docs link, and you can save and test each one. The CLI equivalent is `python -m viral_scout keys`, `keys test` and `keys set NAME -` (the value is read from stdin). Keys go into `.env`, which is git-ignored.
 
+### General and per-business keys
+The Setup page has two parts. **General** (the shared `.env`): the developer apps (Meta, Google, TikTok, LinkedIn), the services (Apify, Google Places, the YouTube Data API key, the ideas bot) and the tools, made once for every business. Its **Connect accounts** sign-ins also set the **shared default** accounts. **Per business**: a table of what each business is connected to (✅ its own sign-in, ↪ the shared default, ⚪ nothing), with links to its **Posting** and **Paid ads** pages, where its own sign-ins happen. Those keys go to `data/publish/<business>/keys.env` and win over the shared `.env` for posting, performance and paid ads (`python -m viral_scout keys businesses` prints the same table as JSON).
+
+A business whose Pages are managed by **another Facebook account**: its Posting page → **Sign in with another Facebook account** (`publish <business> connect meta --login`). The user token is saved for that business only (also as its `META_ADS_TOKEN`), then its Page and Instagram are picked from it; the shared keys don't change. Without App Review, that Facebook account needs a role on the Meta app (App roles → Add People → Tester, then accept the invite). A Live app refuses the localhost redirect: switch it to Development for the sign-in, then back.
+
 ### Connect accounts
 Instead of copying tokens and account ids by hand, sign in once per platform. The **Connect accounts** cards at the top of the Setup page do it, or `python -m viral_scout keys connect meta|google|tiktok`. Each one opens the official sign-in in your browser. The browser then returns to a small server on this PC, and the keys land in `.env`.
 

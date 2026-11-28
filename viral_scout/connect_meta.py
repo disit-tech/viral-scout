@@ -231,8 +231,12 @@ def status():
     return res
 
 
-def connect(open_browser=True, port=PORT, timeout=300, status_file=None):
-    """Sign-in on a loopback port, then save META_USER_TOKEN and auto-pick single accounts. Returns lines to print."""
+def connect(open_browser=True, port=PORT, timeout=300, status_file=None, save=None):
+    """Sign-in on a loopback port, then save META_USER_TOKEN and auto-pick single accounts. Returns lines to print.
+
+    save=None writes the shared .env (the default business). A business that signs in with its own Facebook account
+    passes save(token) instead (publish.connect.meta_login): the token goes to that business's keys file and the
+    shared keys stay as they are."""
     from . import keys, loopback
     note = loopback.Status(status_file)
     try:
@@ -256,6 +260,11 @@ def connect(open_browser=True, port=PORT, timeout=300, status_file=None):
         if not got.get("code"):
             raise MetaError(f"No sign-in received ({got.get('error_description') or got.get('error') or 'no code'}).")
         token, _ = exchange(aid, sec, got["code"], redirect)
+        if save:
+            info = describe(token)
+            lines = save(token, info)
+            note("done", "\n".join(lines))
+            return lines
         keys.set_key("META_USER_TOKEN", token)
         info = describe(token)
         missing = [s for s in SCOPES if s not in info.get("scopes", [])]

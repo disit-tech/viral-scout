@@ -2,7 +2,8 @@
 
 Every business posts to its own accounts, so these keys go to the profile's publish.env_file (default
 data/publish/<profile>/keys.env, git-ignored), never to the shared .env:
-  meta      from the shared Facebook sign-in (META_USER_TOKEN, `keys meta connect`, with the publishing permissions):
+  meta      from the business's own Facebook sign-in (META_USER_TOKEN in its keys file, `connect meta --login`) or else
+            the shared one (META_USER_TOKEN in .env, `keys meta connect`), with the publishing permissions:
             picks the business's Page (--page name|id, else the Page whose name or Instagram handle matches
             publish.handles) → FACEBOOK_PAGE_ID, FACEBOOK_PAGE_TOKEN, INSTAGRAM_USER_ID, INSTAGRAM_ACCESS_TOKEN.
             A Page token made from a long-lived user token does not expire.
@@ -69,11 +70,47 @@ def keys_for(cfg):
 
 
 # ───────────── Meta ─────────────
+OWN_ADS = ("META_ADS_TOKEN", "META_AD_ACCOUNT_ID", "TIKTOK_ADS_TOKEN", "TIKTOK_ADVERTISER_ID", "GOOGLE_ADS_REFRESH_TOKEN")
+
+
+def own_file(cfg):
+    """The business's own keys file as a dict (empty when it has none)."""
+    return pack.read_env_file(core.settings(cfg)["env_file"])
+
+
+def apply_own(cfg, names=OWN_ADS):
+    """Put the business's own values for these keys into os.environ (they win over the shared .env).
+    Used by paid/perf so a business signed in with its own Facebook / TikTok / Google account reads its own ads."""
+    own = own_file(cfg)
+    for k in names:
+        if own.get(k):
+            os.environ[k] = own[k]
+    return [k for k in names if own.get(k)]
+
+
+def meta_login(cfg, open_browser=True, timeout=300, status_file=None):
+    """A Facebook sign-in for THIS business only (another Facebook account than the shared one). The user token is
+    saved to the business's keys file (also as its META_ADS_TOKEN), then its Page + Instagram keys are picked from it.
+    The shared .env is not touched. The account needs a role on the Meta app while the app has no App Review."""
+    from .. import connect_meta as cm
+
+    def save(token, info):
+        vals = {"META_USER_TOKEN": token, "META_ADS_TOKEN": token}
+        if info.get("expires"):
+            vals["META_USER_TOKEN_EXPIRES"] = str(info["expires"])
+        f = set_env(env_path(cfg), vals)
+        return [f"Signed in for {cfg['name']} only → META_USER_TOKEN, META_ADS_TOKEN ({f}; the shared .env is unchanged)",
+                *meta(cfg)]
+
+    return cm.connect(open_browser, cm.PORT, timeout, status_file, save=save)
+
+
 def meta(cfg, page=None):
-    config.load_env()
-    token = os.environ.get("META_USER_TOKEN", "")
+    env = keys_for(cfg)                          # the business's own Facebook sign-in wins over the shared one
+    token = env.get("META_USER_TOKEN", "")
     if not token:
-        raise ConnectError("META_USER_TOKEN missing: sign in first (Setup page → Connect Meta, or `keys meta connect`)")
+        raise ConnectError("META_USER_TOKEN missing: sign in first (Setup page → Connect Meta, or this business's "
+                           "Posting page → Sign in with another Facebook account)")
     v = os.environ.get("META_GRAPH_VERSION", "v26.0")
     r = requests.get(f"https://graph.facebook.com/{v}/me/accounts", timeout=30, params={
         "fields": "id,name,access_token,instagram_business_account{id,username}", "limit": 100, "access_token": token}).json()
@@ -191,6 +228,8 @@ def check(cfg, service):
     env = keys_for(cfg)
     if service == "meta" and not env.get("META_USER_TOKEN"):
         return "No Facebook sign-in yet: Setup page → Connect Meta first (needs META_APP_ID / META_APP_SECRET)."
+    if service == "meta-login" and not (env.get("META_APP_ID") and env.get("META_APP_SECRET")):
+        return "No Meta app yet: put META_APP_ID and META_APP_SECRET on the Setup page."
     if service == "google" and not ((env.get("YOUTUBE_CLIENT_ID") or env.get("YT_OAUTH_CLIENT_ID")) and
                                     (env.get("YOUTUBE_CLIENT_SECRET") or env.get("YT_OAUTH_CLIENT_SECRET"))):
         return ("No Google sign-in client yet: put YT_OAUTH_CLIENT_ID and YT_OAUTH_CLIENT_SECRET on the Setup page "

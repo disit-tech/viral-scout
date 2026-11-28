@@ -239,10 +239,17 @@ export default function PostingView({ profile }: { profile: string }) {
               { done: !!st.keys.instagram?.connected, text: <>Check: the Instagram account is a <b>Business or Creator</b> account and is linked to the business&apos;s <b>Facebook Page</b> (Instagram app → Settings → Account type and tools; Facebook Page → Settings → Linked accounts).</> },
               { done: st.prereqs.META_APP_ID && st.prereqs.META_APP_SECRET, text: <>
                 Create a Meta app: <Ext href="https://developers.facebook.com/apps/creation/">developers.facebook.com → Create app</Ext>, type <b>Business</b>.
-                Add the product <b>Facebook Login for Business</b>; in its Settings put <code>http://localhost:8765/</code> under <i>Valid OAuth Redirect URIs</i>.
+                Add the product <b>Facebook Login for Business</b>, the use cases and a login configuration (<Ext href="/docs/setup#connect-meta">setup guide</Ext>).
                 Then App settings → Basic: copy <b>App ID</b> and <b>App secret</b> into <SetupKey k="META_APP_ID" /> and <SetupKey k="META_APP_SECRET" /> on the Setup page.
-                Leave the app in Development mode: you are its admin, so posting to your own Pages works without App Review.</> },
-              { done: st.prereqs.META_USER_TOKEN, text: <>On the <a className="text-accent hover:underline" href="/setup">Setup page</a> press <b>Connect Meta</b> and sign in with the Facebook account that manages the Page. Tick <b>every</b> Page, Instagram account and permission it asks for (posting needs <i>instagram_content_publish</i> and <i>pages_manage_posts</i>).</> },
+                One Meta app serves every business. Switch it to <b>Live</b> before posting to a Facebook Page.</> },
+              { done: st.prereqs.META_USER_TOKEN, text: <>Sign in with the Facebook account that manages <b>this business&apos;s</b> Page. Either:
+                <br />• the <b>shared</b> sign-in: <a className="text-accent hover:underline" href="/setup">Setup page</a> → <b>Connect Meta</b> (when one Facebook account manages all your businesses), or
+                <br />• <b>this business only</b>, with a different Facebook account (its keys stay with this business; the shared ones don&apos;t change).
+                That account needs a role on the Meta app first: developers.facebook.com → the app → <b>App roles → Add People → Tester</b>, then accept the invite.
+                While the app is Live, switch it to Development for the sign-in (Live refuses the localhost redirect), then back to Live.
+                <br /><button className={`${btn} mt-1.5`} disabled={!!busy || !st.prereqs.META_APP_ID}
+                  onClick={() => act("metalogin", { action: "connect-meta-login" })}>{busy === "metalogin" ? "Opening…" : "Sign in with another Facebook account"}</button>
+                <br />Tick <b>every</b> Page, Instagram account and permission it asks for (posting needs <i>instagram_content_publish</i> and <i>pages_manage_posts</i>).</> },
               { done: !!st.keys.instagram?.connected || !!st.keys.facebook?.connected, text: <>Pick this business&apos;s Page. Empty box = the Page whose Instagram matches the profile{st.handles.instagram ? ` (${st.handles.instagram})` : ""}; or type the Page name.
                 <input className={`${field} mt-1.5`} placeholder="Page name or id (optional)" value={page} onChange={(e) => setPage(e.target.value)} />
                 <button className={`${btn} mt-1.5`} disabled={!!busy || !st.prereqs.META_USER_TOKEN} title={st.prereqs.META_USER_TOKEN ? "" : "Do step 3 first"}

@@ -26,8 +26,8 @@ export async function GET(req: NextRequest) {
 
 /** A browser sign-in (Google / LinkedIn): check the app keys first, then start it in the background with its output in
  *  data/publish/<p>/connect-<svc>.log, and hand back the sign-in URL it printed (when no browser tab opens). */
-async function signIn(profile: string, service: "google" | "linkedin" | "tiktok", extra: string[]) {
-  const c = await runCli(["publish", profile, "connect", service, "--check"], undefined, 30_000);
+async function signIn(profile: string, service: "google" | "linkedin" | "tiktok" | "meta", extra: string[]) {
+  const c = await runCli(["publish", profile, "connect", service, ...extra, "--check"], undefined, 30_000);
   const chk = (() => { try { return JSON.parse(last(c.output)); } catch { return { ok: false, error: c.output.slice(-300) }; } })();
   if (!chk.ok) return NextResponse.json({ ok: false, output: chk.error }, { status: 400 });
   const dir = path.join(REPO, "data", "publish", profile);
@@ -46,7 +46,7 @@ async function signIn(profile: string, service: "google" | "linkedin" | "tiktok"
   }
   const url = text.match(/https:\/\/\S+/)?.[0];
   if (/error:/.test(text)) return NextResponse.json({ ok: false, output: text.trim().split("\n").pop() }, { status: 400 });
-  const name = service === "google" ? "Google" : service === "tiktok" ? "TikTok" : "LinkedIn";
+  const name = service === "google" ? "Google" : service === "tiktok" ? "TikTok" : service === "meta" ? "Facebook" : "LinkedIn";
   return NextResponse.json({ ok: true, url,
     output: `${name} sign-in started: a tab should open in your browser. No tab? Use the link below. After you allow it, reload this page (the step turns ✅).` });
 }
@@ -70,7 +70,8 @@ function syncTasks(profile: string): Promise<{ code: number; output: string }> {
  *   stop | resume <file>       🛑 / ✅ on the queue row of that mp4 or post file
  *   autopost                   post what is due now (in the background; the result lands in the published list)
  *   dry-run                    what autopost would do now, nothing sent
- *   connect-meta [page]        this business's Page + Instagram keys from the shared Facebook sign-in
+ *   connect-meta [page]        this business's Page + Instagram keys from its Facebook sign-in (own, else the shared one)
+ *   connect-meta-login         sign in with this business's own Facebook account (opens in the browser on this PC)
  *   connect-google | connect-linkedin [org]   a sign-in opens in the browser on this PC
  *   sync-tasks                 register / update this business's Task Scheduler tasks (new ones start paused)
  */
@@ -101,6 +102,7 @@ export async function POST(req: NextRequest) {
     if (page.length > 120 || /[\r\n]/.test(page)) return bad("bad page");
     return reply(await runCli(["publish", profile, "connect", "meta", ...(page ? ["--page", page] : [])], undefined, 60_000));
   }
+  if (action === "connect-meta-login") return signIn(profile, "meta", ["--login", "--timeout", "1800"]);
   if (action === "connect-google") return signIn(profile, "google", []);
   if (action === "connect-tiktok") return signIn(profile, "tiktok", []);
   if (action === "connect-threads") {

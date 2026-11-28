@@ -1,6 +1,7 @@
 import { isLocal, loadKeyCatalog } from "@/lib/data";
 import SetupKeys from "@/components/SetupKeys";
 import KeyCatalog from "@/components/KeyCatalog";
+import BusinessKeys from "@/components/BusinessKeys";
 
 export const metadata = { title: "Setup" };
 export const dynamic = "force-dynamic";
@@ -16,8 +17,25 @@ export default async function Setup() {
         actor ids and settings are. <span className="text-text">Test</span> never starts a paid run: on an actor it only looks
         it up, and on <code className="text-text">APIFY_TOKEN</code> it shows the plan and this cycle&apos;s spend.
       </p>
+      {isLocal && (
+        <nav className="mt-4 flex gap-4 text-sm">
+          <a href="#general" className="text-accent hover:underline">General (all businesses)</a>
+          <a href="#per-business" className="text-accent hover:underline">Per business</a>
+        </nav>
+      )}
       {isLocal ? (
-        <SetupKeys />
+        <div className="space-y-12">
+          <section id="general" className="mt-6">
+            <h2 className="text-xl font-semibold">General: shared by every business</h2>
+            <p className="mt-1 text-sm text-muted">
+              The developer apps (Meta, Google, TikTok, LinkedIn), the services (Apify, Google Places, the YouTube Data API key, the ideas
+              bot) and the tools. Made once, used by all businesses. The <b className="text-text">Connect accounts</b> sign-ins here also set the
+              <b className="text-text"> shared default</b> accounts: used by any business that hasn&apos;t signed in on its own (see Per business).
+            </p>
+            <SetupKeys />
+          </section>
+          <BusinessKeys />
+        </div>
       ) : catalog.length ? (
         <KeyCatalog keys={catalog} />
       ) : (

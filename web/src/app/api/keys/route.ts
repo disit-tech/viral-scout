@@ -9,6 +9,15 @@ const NAME = /^[A-Z][A-Z0-9_]{2,40}$/;
 export async function GET(req: NextRequest) {
   const deny = localOnly(req);
   if (deny) return deny;
+  if (req.nextUrl.searchParams.get("businesses")) {   // Setup → Per business: what each business has connected
+    const b = await runCli(["keys", "businesses"], undefined, 60_000);
+    try {
+      const line = b.output.split("\n").filter((l) => l.startsWith("[")).pop() ?? "[]";
+      return NextResponse.json({ ok: true, businesses: JSON.parse(line) });
+    } catch {
+      return NextResponse.json({ ok: false, output: b.output.slice(-400) }, { status: 500 });
+    }
+  }
   const r = await runCli(["keys"]);
   try {
     return NextResponse.json({ ok: true, keys: JSON.parse(r.output) });

@@ -49,7 +49,8 @@ export default function Connections({ isSet, onDone }: { isSet: (n: string) => b
         <h2 className="text-lg font-semibold">Connect accounts</h2>
         <p className="text-sm text-muted">
           One sign-in per platform fills its keys below. Each needs a developer app made once by hand (the platforms have no API
-          for that); the card says which keys. Tokens go to <code>.env</code> on this PC only.
+          for that); the card says which keys. Tokens go to <code>.env</code> on this PC only. These are the <b>shared default</b> accounts:
+          a business with other accounts signs in on its own Posting page (<a href="#per-business" className="text-accent underline">Per business</a>).
         </p>
       </div>
       <div className="grid gap-3 lg:grid-cols-3">

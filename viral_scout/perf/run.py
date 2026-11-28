@@ -65,6 +65,8 @@ def pull(cfg, store, errors, skipped, quiet=False):
     # the shared IG/YouTube keys belong to ONE account, so without this every business would read that account.
     for env, std in own_keys(cfg).items():
         os.environ[env] = std
+    from ..publish import connect as own
+    own.apply_own(cfg, ("META_ADS_TOKEN", "TIKTOK_ADS_TOKEN"))   # ads tokens from the business's own sign-in
     wanted = p.get("sources")
     pulled = {}
     for name, mod, label, need in SOURCES:

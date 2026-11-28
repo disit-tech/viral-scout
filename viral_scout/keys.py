@@ -636,6 +636,10 @@ def cli(args):
     if not args or args[0] == "status":
         print(json.dumps(status(), indent=1))
         return 0
+    if args[0] == "businesses":                 # Setup page → Per business: what each one has connected (no values)
+        from .publish import status as pst
+        print(json.dumps(pst.businesses(), ensure_ascii=False))
+        return 0
     if args[0] == "test":
         names = args[1:] or [k["name"] for k in KEYS if os.environ.get(k["name"])]
         res = {n: dict(zip(("ok", "message"), test(n))) for n in names}

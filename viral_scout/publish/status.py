@@ -96,3 +96,51 @@ def set_row(cfg, action, file):
         auto.set_status(path, file, new)
         return new
     raise ValueError("no queued film or post with that file")
+
+
+# What each business has connected, for the Setup page's "Per business" table. Values never leave here.
+SHARED_FALLBACK = {   # the shared .env names that stand in when a business has no own sign-in
+    "instagram": ["IG_GRAPH_TOKEN", "IG_GRAPH_USER_ID"],
+    "youtube": ["YT_OAUTH_REFRESH_TOKEN"],
+}
+
+
+def businesses():
+    """[{profile, label, meta_login, channels: {platform: own|shared|none}, ads: {meta, google, tiktok}}]"""
+    import os
+    from .. import config
+    config.load_env()
+    out = []
+    for f in sorted(p for p in config.PROFILES.glob("*.yaml") if not p.stem.startswith("_")):
+        try:
+            cfg = config.load(f.stem)
+        except Exception as err:  # noqa: BLE001 (one broken profile never hides the others)
+            out.append({"profile": f.stem, "error": str(err)[:200]})
+            continue
+        own = connect.own_file(cfg)
+        ch = {}
+        for plat, names in KEYS.items():
+            if all(own.get(k) for k in names):
+                ch[plat] = "own"
+            elif all(os.environ.get(k) for k in names) or all(os.environ.get(k) for k in SHARED_FALLBACK.get(plat, ["-"])):
+                ch[plat] = "shared"
+            else:
+                ch[plat] = "none"
+        perf = cfg.get("perf") or {}
+        paid = (cfg.get("paid") or {}).get("accounts") or {}
+        ads = {
+            "meta": {"account": str(paid.get("meta") or perf.get("meta_ad_account_id") or ""),
+                     "token": "own" if own.get("META_ADS_TOKEN") else "shared" if os.environ.get("META_ADS_TOKEN") else "none"},
+            "google": {"account": str(paid.get("google") or ""),
+                       "token": "own" if own.get("GOOGLE_ADS_REFRESH_TOKEN") else "shared" if os.environ.get("GOOGLE_ADS_REFRESH_TOKEN") else "none"},
+            "tiktok": {"account": str(paid.get("tiktok") or perf.get("tiktok_advertiser_id") or ""),
+                       "token": "own" if own.get("TIKTOK_ADS_TOKEN") else "shared" if os.environ.get("TIKTOK_ADS_TOKEN") else "none"},
+        }
+        out.append({
+            "profile": cfg["name"], "label": cfg.get("display_name") or cfg["name"],
+            "meta_login": "own" if own.get("META_USER_TOKEN") else "shared" if os.environ.get("META_USER_TOKEN") else "none",
+            "meta_login_expires": own.get("META_USER_TOKEN_EXPIRES", ""),
+            "channels": ch, "ads": ads,
+        })
+    return out
+
