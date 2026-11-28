@@ -7,6 +7,7 @@ work waiting (notes only) → tries left (max_tries per day/week) → `claude -p
 import os
 import shutil
 import subprocess
+import sys
 import time
 from datetime import datetime
 
@@ -99,6 +100,8 @@ def run(cfg, job, now=None, force=False, dry=False, execute=None, pending=None, 
             if waited:
                 return 0, note(f"busy: {owner} still holds the lock after {waited // 60} min; next hourly try")
             return 0, f"busy: {owner} holds the lock"
+        if not waited:              # stderr, so studio.ps1 can show it in the task's window; stdout stays the result
+            print(f"waiting for the lock: {owner} is running (up to {wait // 60} min)", file=sys.stderr, flush=True)
         sleep(30)
         waited += 30
     if waited:
