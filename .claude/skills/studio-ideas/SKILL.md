@@ -56,7 +56,8 @@ How to use it: put the most-searched wording into hooks and titles, time ideas t
 - No repeats of the tracker, of past ideas or of anything 👎 (check titles and hooks against `pull`).
 - Facts only with a source (a vault note or a WebSearch). No source → no number, and `fact`: "needs a fact".
 - **Market data:** when step 2b found fresh reports, at least `min_share` of the batch (half by default) builds on a specific finding. In `source`, name it: the post or ad link with its numbers, or the report note and section (e.g. "search-demand 2026-11-14: rising 'gutter guards'"). In `why`, say what the data shows ("4.2× the creator's usual", "ad running 60+ days", "searches peak in Dec").
-- Compliance: every rule in the compliance note and the instructions note, plus the hard rules below.
+- Humanizer: run the `/humanizer` skill (`~/.claude/skills/humanizer/SKILL.md`; read it with the Read tool when the Skill tool isn't available) on every title, hook, `why` line and content-pack text before it's pushed. It changes only how the text reads: no new fact, detail or number (this overrides the humanizer's "add a specific detail" step), and every source, price, CTA and link stays as it is.
+- Compliance: every rule in the compliance note and the instructions note, plus the hard rules below. Check after the humanizer pass.
 - Score each idea on the profile's `score.criteria` (1–10 each) and keep only ideas at or above `score.threshold` (38/50 by default). The CLI refuses lower scores.
 - `platforms` (when the profile lists `packs.platforms`): 1–6 keys from that list, most important first, only where the idea fits.
 - Field use (defaults; the instructions note may refine them): `hook` = the first line people see or hear; `angle` = what it is in one line; `visual` = format, shots or steps; `cta` = what the customer does next (use `studio.cta` when it fits). Language: what the instructions note says.

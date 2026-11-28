@@ -54,7 +54,7 @@ Business rules (`studio.instructions`) override these notes where they differ; t
 1. **Truth.** Every number has a primary source shown on screen or in the description. No source, no number. Facts that can change are re-checked on the day.
 2. **Never copy.** No other creators' or competitors' footage, audio, music, words, creatives, logos or trademarks. Borrow formats and angles only. Never imply affiliation with a brand, utility or agency.
 3. **AI disclosure.** AI voice, AI avatar or a realistic AI scene: platform AI label ON and the first caption line is `video.ai_label`. Never AI customers, reviews, "our work", or a person somewhere they weren't. Clone only the consenting owner's voice, for videos only, never calls or voicemails.
-4. **Compliance check before approval.** A script or caption is not ready until the compliance step (below) says PASS.
+4. **Humanizer, then compliance, before approval.** Every line a viewer or the owner reads or hears (spoken lines, cards, captions, `caption.md`, `POST.md`, descriptions, Telegram messages) gets a pass of the `/humanizer` skill (`~/.claude/skills/humanizer/SKILL.md`; read it with the Read tool when the Skill tool isn't available). Here it only changes how the text reads: it adds no fact, detail or number (this overrides the humanizer's own "add a specific detail" step) and keeps every source, price, CTA, UTM link, hashtag, disclosure line and compliance wording. Then the compliance step (below) on the humanized text; it's not ready until that says PASS.
 5. **A human approves and posts.** Never post, upload or schedule anything public, never message customers, never spend money (no paid APIs, no Apify runs, no paid avatar service). Sending a draft to the owner's own review group (`notes send`, the ideas bot) is fine: that is how the owner reviews it.
 6. No music in the master. Platform-library music is added by the owner in the app when posting. The one exception is `--music`, off by default: only a track the owner made or licensed for this use, never a download from the web or another creator's post.
 7. People and homes: written consent for faces, house numbers and plates.
@@ -181,7 +181,8 @@ Slug: `--slug`, else 3 to 5 words of the main topic, lowercase with hyphens. Out
 
 ## Before anything is called ready
 
-- Script: compliance PASS, sources in the frontmatter, AI label decided.
-- Repurpose drafts: each one PASS in `00-brief.md` under `## Compliance`.
+- Script: humanizer pass done, then compliance PASS, sources in the frontmatter, AI label decided.
+- Captions and posting packs: humanizer pass done on every platform section.
+- Repurpose drafts: humanizer pass, then each one PASS in `00-brief.md` under `## Compliance`.
 - Master: `python -m viral_scout check <profile> <master.mp4>` run and read; frames looked at; `report.md` has no missing lines and no ADD SOURCE.
 - Nothing posted, scheduled or paid for. Sent only to the owner for review. The owner watches it with sound and posts it.
