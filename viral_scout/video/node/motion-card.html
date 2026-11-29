@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>motion card</title>
+<style>
+  /* Animated video card, 1080 × 1920: the moving version of card.html (same placeholders, same layout). Content lives
+     in y 260-1040, the source line at 1080: captions sit at y≈1200-1340, platform buttons cover the bottom 20%.
+     window.CLIP is a timing plan from viral_scout/video/motion.py; window.seek(t) draws the frame at time t. */
+  {{font_faces}}
+  :root { --bg-deep:{{bg_deep}}; --bg:{{bg}}; --bg-light:{{bg_light}}; --accent:{{accent}}; --accent-rgb:{{accent_rgb}};
+          --brand-label:{{brand_label_color}}; --text:{{text}}; --muted:{{muted}}; --font-display:{{font_display}}; --font-body:{{font_body}}; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1080px; height: 1920px; }
+  body { font-family: var(--font-body), Arial, sans-serif; color: var(--text); overflow: hidden; position: relative;
+         background: radial-gradient(120% 60% at 50% 18%, var(--bg-light) 0%, var(--bg) 45%, var(--bg-deep) 100%);
+         font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; }
+  .glow { position: absolute; width: 900px; height: 900px; left: 90px; top: 140px; border-radius: 50%;
+          background: radial-gradient(circle, rgba(var(--accent-rgb),.16) 0%, rgba(var(--accent-rgb),0) 65%); }
+  .brand { position: absolute; top: 120px; width: 100%; display: flex; justify-content: center; align-items: center; gap: 16px;
+           font-weight: 800; letter-spacing: .32em; font-size: 30px; color: var(--brand-label); opacity: .85; }
+  .brand .dot { width: 18px; height: 18px; border-radius: 50%; background: var(--accent);
+                box-shadow: 0 0 22px 6px rgba(var(--accent-rgb),.55); }
+  .brand img { height: 64px; width: auto; }
+  #stage { position: absolute; top: 260px; left: 80px; right: 80px; height: 780px; display: flex; flex-direction: column;
+           justify-content: center; align-items: center; text-align: center; gap: 30px; transform-origin: 50% 50%; }
+  .kicker { font-size: 40px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+  .big { font-family: var(--font-display), var(--font-body), Arial, sans-serif; font-weight: 900; line-height: 1.02;
+         letter-spacing: -.02em; font-size: 150px; display: flex; flex-wrap: wrap; justify-content: center; column-gap: .24em; row-gap: .06em; }
+  .tok { display: inline-block; position: relative; transform-origin: 50% 80%; }
+  .tok.em { color: var(--accent); text-shadow: 0 0 50px rgba(var(--accent-rgb),.4); }
+  .tok .ul { position: absolute; left: 0; bottom: -.04em; height: .09em; border-radius: .05em; background: var(--accent); width: 0; }
+  .stat .big { font-size: 230px; color: var(--accent); }
+  #num { display: inline-block; transform-origin: 50% 60%; white-space: nowrap; }
+  .bar { width: 640px; height: 14px; border-radius: 7px; background: rgba(255,255,255,.10); overflow: hidden; }
+  .bar div { height: 100%; width: 0; border-radius: 7px; background: var(--accent); box-shadow: 0 0 18px rgba(var(--accent-rgb),.6); }
+  .small { font-size: 56px; font-weight: 600; line-height: 1.2; max-width: 900px; }
+  ul { list-style: none; display: flex; flex-direction: column; gap: 30px; align-items: flex-start; position: relative; }
+  li { font-size: 74px; font-weight: 800; display: flex; align-items: center; gap: 30px; position: relative; z-index: 1; white-space: nowrap; }
+  .chk { flex: none; width: 62px; height: 62px; border-radius: 50%; background: var(--accent); display: flex; align-items: center; justify-content: center; }
+  .chk svg { width: 40px; height: 40px; }
+  #hl { position: absolute; left: -34px; border-radius: 30px; background: rgba(var(--accent-rgb),.12); border: 2px solid rgba(var(--accent-rgb),.35); z-index: 0; }
+  .cta .big { font-size: 112px; }
+  #pill { position: relative; margin-top: 18px; padding: 26px 54px; border-radius: 999px; background: var(--accent); color: var(--bg-deep);
+          font-size: 54px; font-weight: 900; white-space: nowrap; }
+  #ring { position: absolute; inset: 0; border-radius: 999px; border: 6px solid var(--accent); opacity: 0; }
+  #source { position: absolute; top: 1080px; left: 50%; padding: 12px 28px; border-radius: 999px; white-space: nowrap;
+            background: rgba(0,0,0,.25); border: 2px solid rgba(255,255,255,.12); font-size: 28px; color: var(--muted); }
+  #cursor { position: absolute; left: 0; top: 0; width: 58px; transform-origin: 3px 3px; filter: drop-shadow(0 3px 4px rgba(0,0,0,.35)); z-index: 9; visibility: hidden; }
+</style>
+</head>
+<body>
+<div class="glow" id="glow"></div>
+<div class="brand">{{logo_html}}<span>{{brand_label}}</span></div>
+<div id="stage"></div>
+<div id="source"></div>
+<svg id="cursor" viewBox="0 0 40 56"><path d="M3 3 L3 41 L12.5 32 L19 47 L25.5 44.2 L19.2 29.8 L32 29.8 Z" fill="#0B0B0B" stroke="#fff" stroke-width="2.6" stroke-linejoin="round"/></svg>
+<script>/*MOTION_ENGINE*/</script>
+<script>
+const P = window.CLIP || { kind: "headline", T: 3, kicker: "", small: "", source: "",
+  tokens: [{ t: "Preview", em: false, at: 0.1 }, { t: "card", em: true, at: 0.4 }] };
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[ch]);
+const stage = $("stage");
+stage.className = P.kind;
+const fmt = (n) => { const x = P.num;
+  return x.comma ? n.toLocaleString("en-US", { minimumFractionDigits: x.decimals, maximumFractionDigits: x.decimals }) : n.toFixed(x.decimals); };
+
+// ---- build ------------------------------------------------------------------------------------------------------------
+let h = P.kicker ? `<div class="kicker" id="kicker">${esc(P.kicker)}</div>` : "";
+if (P.kind === "list") {
+  h += `<ul id="ul"><div id="hl"></div>${P.items.map((it, i) => `<li id="li${i}"><span class="chk" id="ck${i}"><svg viewBox="0 0 24 24" fill="none" stroke="var(--bg-deep)" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path id="cp${i}" d="M20 6 9 17l-5-5" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1"/></svg></span><span>${esc(it.t)}</span></li>`).join("")}</ul>`;
+} else if (P.num) {
+  h += `<div class="big"><span id="num">${esc(P.num.prefix)}${fmt(P.num.value)}${esc(P.num.suffix)}</span></div><div class="bar"><div id="bar"></div></div>`;
+} else {
+  h += `<div class="big" id="big">${P.tokens.map((k, i) => `<span class="tok${k.em ? " em" : ""}" id="tk${i}">${esc(k.t)}${k.em ? '<span class="ul"></span>' : ""}</span>`).join("")}</div>`;
+}
+if (P.small) h += `<div class="small" id="small">${esc(P.small)}</div>`;
+if (P.kind === "cta") h += `<div id="pill">${esc(P.pill)}<div id="ring"></div></div>`;
+stage.innerHTML = h;
+$("source").textContent = P.source ? `Source: ${P.source}` : "";
+
+// ---- fit (measured with everything in its final state, before any animation) -------------------------------------
+const shrink = (el, fits, min = 56) => { let s = parseFloat(getComputedStyle(el).fontSize);
+  while (!fits() && s > min) { s -= 4; el.style.fontSize = s + "px"; } };
+const big = stage.querySelector(".big");
+if (big) shrink(big, () => big.scrollWidth <= 920 && big.offsetHeight <= (P.kind === "cta" ? 420 : 540));
+if ($("ul")) { const lis = [...document.querySelectorAll("li")];
+  const set = (s) => lis.forEach((l) => (l.style.fontSize = s + "px"));
+  let s = 74; set(s); while (($("ul").scrollWidth > 900 || $("ul").offsetHeight > 620) && s > 44) { s -= 3; set(s); } }
+if ($("small")) shrink($("small"), () => $("small").offsetHeight <= 210, 36);
+// list rows: positions for the highlight
+const rows = P.kind === "list" ? P.items.map((_, i) => ({ top: $("li" + i).offsetTop, h: $("li" + i).offsetHeight })) : [];
+const ulW = $("ul") ? $("ul").offsetWidth : 0;
+// CTA: where the cursor clicks (page coordinates, before any transform)
+let pillC = null;
+if ($("pill")) { const r = $("pill").getBoundingClientRect(); pillC = { x: r.left + r.width * 0.62, y: r.top + r.height * 0.6 }; }
+
+// ---- draw ------------------------------------------------------------------------------------------------------------
+const rise = (el, t, at, dy = 40) => { if (!el) return; const r = M.rev(t, at);
+  M.put(el, r, `translateY(${((1 - r.a) * dy).toFixed(2)}px) scale(${(0.94 + 0.06 * r.a).toFixed(4)})`); };
+const hlTop = rows.length ? M.track(rows[0].top - 12, P.items.map((it, i) => [it.at, rows[i].top - 12])) : null;
+
+function seek(t) {
+  $("glow").style.transform = `translate(${(40 * Math.sin(t * 0.5)).toFixed(2)}px,${(30 * Math.sin(t * 0.37 + 1)).toFixed(2)}px) scale(${(1 + 0.05 * Math.sin(t * 0.6)).toFixed(4)})`;
+  stage.style.transform = `scale(${(1 + 0.009 * Math.min(t, 6)).toFixed(4)})`;
+  rise($("kicker"), t, P.kicker_at, 26);
+
+  if (P.tokens) P.tokens.forEach((k, i) => {
+    const el = $("tk" + i), r = M.rev(t, k.at);
+    const hit = k.hit ?? k.at, pop = k.em ? M.pop(t, hit + 0.05, 0.14) : 0;
+    M.put(el, r, `translateY(${((1 - r.a) * 48).toFixed(2)}px) scale(${(0.9 + 0.1 * r.a + pop).toFixed(4)})`);
+    const ul = el.querySelector(".ul"); if (ul) ul.style.width = (100 * M.eo((t - hit - 0.12) / 0.35)).toFixed(2) + "%";
+  });
+
+  if (P.num) {
+    const x = P.num, el = $("num");
+    const u = t >= x.land ? 1 : M.eo((t - x.start) / Math.max(0.2, x.land - x.start));
+    const txt = `${esc(x.prefix)}${fmt(t >= x.land ? x.value : x.value * u)}${esc(x.suffix)}`;
+    if (el._t !== txt) { el.innerHTML = txt; el._t = txt; }
+    const r = M.rev(t, x.start);
+    const glow = 0.4 + (t > x.land ? 0.55 * Math.exp(-(t - x.land) * 3) : 0);
+    el.style.textShadow = `0 0 ${(50 + 40 * (glow - 0.4)).toFixed(1)}px rgba(var(--accent-rgb),${glow.toFixed(3)})`;
+    M.put(el, r, `translateY(${((1 - r.a) * 40).toFixed(2)}px) scale(${(0.9 + 0.1 * r.a + M.pop(t, x.land, 0.1)).toFixed(4)})`);
+    $("bar").style.width = (100 * u * M.clamp((t - x.start) / 0.15)).toFixed(2) + "%";
+  }
+
+  if (P.items) {
+    P.items.forEach((it, i) => {
+      const li = $("li" + i), r = M.rev(t, it.at);
+      M.put(li, r, `translateX(${((1 - r.a) * -70).toFixed(2)}px)`);
+      $("ck" + i).style.transform = `scale(${Math.max(0, M.S(t - it.at - 0.02, 20, 0.6)).toFixed(4)})`;
+      $("cp" + i).setAttribute("stroke-dashoffset", (1 - M.eo((t - it.at - 0.12) / 0.28)).toFixed(4));
+    });
+    const hl = $("hl"), first = P.items[0].at;
+    hl.style.top = hlTop(t).toFixed(2) + "px"; hl.style.height = (rows[0].h + 24) + "px"; hl.style.width = (ulW + 68) + "px";
+    hl.style.opacity = M.clamp((t - first - 0.1) / 0.2).toFixed(3);
+  }
+
+  rise($("small"), t, P.small_at ?? 0, 30);
+
+  if (P.kind === "cta") {
+    const pill = $("pill"), r = M.rev(t, P.pill_at, [14, 0.6]);
+    const k = t - P.click_at, press = k > 0 && k < 0.25 ? Math.sin(Math.PI * k / 0.25) : 0;
+    const pulse = k > 0.25 ? 0.025 * Math.sin(2 * Math.PI * 1.1 * (k - 0.25)) : 0;
+    M.put(pill, r, `scale(${(0.6 + 0.4 * r.a - 0.08 * press + pulse).toFixed(4)})`);
+    const ring = $("ring"), rk = M.clamp(k / 0.7);
+    ring.style.opacity = k > 0 ? (0.7 * (1 - rk)).toFixed(3) : "0";
+    ring.style.transform = `scale(${(1 + 0.5 * M.eo(rk)).toFixed(4)})`;
+    // cursor: comes in from the lower right, clicks the pill, stays
+    const cur = $("cursor"), c0 = P.pill_at - 0.15;
+    if (t >= c0 && pillC) {
+      const u = M.eio((t - c0) / Math.max(0.2, P.click_at - 0.08 - c0));
+      const x = M.lerp(1000, pillC.x, u), y = M.lerp(1240, pillC.y, u) - Math.sin(Math.PI * u) * 40;
+      cur.style.visibility = "visible";
+      cur.style.transform = `translate(${(x - 3).toFixed(2)}px,${(y - 3).toFixed(2)}px) scale(${(1 - 0.14 * press).toFixed(4)})`;
+    } else cur.style.visibility = "hidden";
+  }
+
+  const src = $("source");
+  if (P.source) { const r = M.rev(t, P.source_at ?? 0.5);
+    M.put(src, r, `translateX(-50%) translateY(${((1 - r.a) * 20).toFixed(2)}px)`); }
+  else src.style.visibility = "hidden";
+}
+window.seek = seek; window.DURATION = P.T;
+seek(0);
+if (!location.search.includes("render")) {      // open the page in a browser: it plays in a loop
+  const t0 = performance.now();
+  const loop = () => { seek(((performance.now() - t0) / 1000) % (P.T + 0.6)); requestAnimationFrame(loop); };
+  requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>

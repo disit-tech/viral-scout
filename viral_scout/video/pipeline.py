@@ -140,7 +140,8 @@ def voice_wav(work: Path, rec: Path) -> Path:
     return media.extract_voice(rec, work)
 
 
-def render(v: dict, job: Path, music: str | None = None) -> Path:
+def render(v: dict, job: Path, music: str | None = None, still_cards: bool = False) -> Path:
+    """The master. Voice mode: every card is an animated clip (motion.py) unless still_cards (a fast timing draft)."""
     t0 = time.time()
     edit_file = job / "edit.json"
     if not edit_file.exists():
@@ -166,15 +167,18 @@ def render(v: dict, job: Path, music: str | None = None) -> Path:
     if edit["mode"] == "camera":
         picture = media.cut_camera(rec, [tuple(s) for s in edit["segments"]], work)
     else:
-        cards.render(v, card_specs(edit), work, work / "cards")
+        cards.render(v, card_specs(edit), work, work / "cards")   # the cover, and the stills for --still-cards
+        from . import motion
+        moving = {} if still_cards else motion.render(v, edit, work, log=log)
+        if still_cards:
+            log("⚠ still cards: a timing draft only, not a post (posted videos move on every beat)")
         clips = []
-        vs = edit["visuals"]
-        for n, x in enumerate(vs):
-            start = 0.0 if n == 0 else lines[x["lines"][0]]["t0"]
-            end = total if n + 1 == len(vs) else lines[vs[n + 1]["lines"][0]]["t0"]
+        for n, (x, start, end) in enumerate(motion.windows(edit)):
             clip = work / f"{x['id']}.mp4"
             if x.get("broll"):
                 media.broll_clip(Path(x["broll"]), end - start, clip)
+            elif x["id"] in moving:
+                clip = moving[x["id"]]
             else:
                 media.still_clip(work / "cards" / f"{x['id']}.png", end - start, clip, zoom_in=n % 2 == 0)
             clips.append(clip)
@@ -192,12 +196,12 @@ def render(v: dict, job: Path, music: str | None = None) -> Path:
     media.final_render(picture, voice, ass, master, Path(music) if music else None)
     if edit["mode"] == "camera":  # cover: a hook frame (platforms let you pick another)
         media.frame_png(master, min(1.0, total / 2), job / "cover.png")
-    write_report(v, job, edit, media.probe(master), master)
+    write_report(v, job, edit, media.probe(master), master, still_cards)
     log(f"done in {time.time() - t0:.0f}s → {master}")
     return master
 
 
-def write_report(v: dict, job: Path, edit: dict, info: dict, master: Path) -> None:
+def write_report(v: dict, job: Path, edit: dict, info: dict, master: Path, still_cards: bool = False) -> None:
     vi = info["video"] or {}
     srcs = sorted({x["card"].get("source") for x in edit["visuals"] if x["card"].get("source")})
     compliance = (v.get("studio") or {}).get("compliance")
@@ -216,6 +220,8 @@ def write_report(v: dict, job: Path, edit: dict, info: dict, master: Path) -> No
         "- Compliance check on the captions and description" + (f" against `{compliance}`" if compliance else "") + ".",
         f"- Technical check: `python -m viral_scout check {v['name']} \"{master}\"`.",
     ]
-    if edit["mode"] == "voice":
-        rows.append("- VOICE+CARDS is a draft and timing check, not a finished post (static cards read as boring).")
+    if edit["mode"] == "voice" and still_cards:
+        rows.append("- Rendered with still cards (`--still-cards`): a timing draft, not a post. Render again without it.")
+    elif edit["mode"] == "voice":
+        rows.append("- Cards are animated (motion cards); hand-made clips for the key moments go in `visuals[].broll`.")
     (job / "report.md").write_text("\n".join(rows) + "\n", encoding="utf-8")

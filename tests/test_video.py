@@ -271,6 +271,82 @@ def test_card_specs_from_edit():
     assert [c["id"] for c in card_specs(edit)] == ["v01", "cover"]
 
 
+
+# ---- motion cards: timing plans (the drawing is checked by eye) ------------------------------------------------------
+def _w(*pairs):
+    return [{"w": w, "s": s, "e": round(s + 0.25, 3)} for w, s in pairs]
+
+
+def test_motion_tokens_and_number():
+    from viral_scout.video import motion
+    assert motion.tokens("Panels alone switch *off*") == [
+        {"t": "Panels", "em": False}, {"t": "alone", "em": False}, {"t": "switch", "em": False}, {"t": "off", "em": True}]
+    assert [t["em"] for t in motion.tokens("Holds only *so much*")] == [False, False, True, True]
+    n = motion.number("20 ft")
+    assert (n["prefix"], n["value"], n["suffix"], n["decimals"]) == ("", 20.0, " ft", 0)
+    assert motion.number("~100")["prefix"] == "~"
+    assert motion.number("1,250")["comma"] and motion.number("1,250")["value"] == 1250
+    assert motion.number("2.5 kWh")["decimals"] == 1
+    assert motion.number("No number") is None
+
+
+def test_motion_headline_words_land_when_spoken():
+    from viral_scout.video import motion
+    words = _w(("A", 0.3), ("generator", 0.5), ("runs", 0.9), ("on", 1.2), ("fuel", 2.7))
+    p = motion.plan_card({"kind": "headline", "big": "Runs on *fuel*"}, words, 3.2)
+    ats = [t["at"] for t in p["tokens"]]
+    assert ats[0] <= motion.FIRST_BY                       # never an empty card
+    assert abs(ats[2] - (2.7 - motion.LEAD)) < 1e-6          # the key word lands on its spoken word
+    assert ats == sorted(ats) and max(ats) <= 3.2 - motion.END_PAD
+    # a word that isn't said follows the one before it
+    p = motion.plan_card({"kind": "headline", "big": "Totally *unsaid*"}, words, 3.2)
+    assert [t["at"] for t in p["tokens"]] == [0.1, 0.22]
+    # the hook card is fully up at frame 0
+    p = motion.plan_card({"kind": "headline", "big": "Runs on *fuel*"}, words, 3.2, first=True)
+    assert [t["at"] for t in p["tokens"]] == [-0.5, -0.46, -0.42]                 # settled by frame 0
+    assert p["tokens"][2]["hit"] == round(2.7 - motion.LEAD, 3)                   # the key word still pops on "fuel"
+
+
+def test_motion_stat_list_cta_plans():
+    from viral_scout.video import motion
+    words = _w(("more", 0.4), ("than", 0.6), ("20", 1.0), ("feet", 1.3))
+    p = motion.plan_card({"kind": "stat", "big": "20 ft", "kicker": "Outside", "small": "from vents", "source": "CDC"},
+                         words, 4.0)
+    assert p["num"]["land"] == 1.25 and p["num"]["start"] == 0.35     # counts up and lands as "20" ends
+    assert p["source_at"] > p["num"]["land"] and p["small_at"] > p["num"]["land"]
+    p = motion.plan_card({"kind": "stat", "big": "~100", "source": "CPSC"}, _w(("hundred", 1.0)), 4.0)
+    assert p["num"]["land"] == 1.0                                     # not heard as digits: a fixed landing
+    p = motion.plan_card({"kind": "list", "items": ["Need days of power?", "Safe spot outside?"]},
+                         _w(("so", 0.1), ("need", 0.5), ("days", 0.7), ("safe", 2.2)), 3.5)
+    assert [i["at"] for i in p["items"]] == [0.25, 2.14]
+    p = motion.plan_card({"kind": "cta", "big": "Free checklist", "pill": "Link in bio"},
+                         _w(("free", 0.2), ("checklist", 0.5), ("link", 1.4), ("bio", 1.8)), 2.4, triggers=["link"])
+    assert p["pill_at"] == round(1.4 - motion.LEAD, 3) and p["click_at"] == round(p["pill_at"] + 0.45, 3)
+
+
+def test_motion_plans_follow_render_windows():
+    from viral_scout.video import motion
+    edit = {"duration": 6.0,
+            "lines": [{"t0": 0.0}, {"t0": 2.0}, {"t0": 4.0}],
+            "words": [{"w": "Hook", "s": 0.2, "e": 0.5, "line": 0}, {"w": "twenty", "s": 2.3, "e": 2.6, "line": 1},
+                      {"w": "link", "s": 4.4, "e": 4.7, "line": 2}],
+            "visuals": [{"id": "v01", "lines": [0], "card": {"kind": "headline", "big": "*Hook*"}},
+                        {"id": "v02", "lines": [1], "card": {"kind": "headline", "big": "x"}, "broll": "clip.mp4"},
+                        {"id": "v03", "lines": [2], "card": {"kind": "cta", "big": "Go", "pill": "Link"}}]}
+    assert [(x["id"], s, e) for x, s, e in motion.windows(edit)] == [("v01", 0.0, 2.0), ("v02", 2.0, 4.0), ("v03", 4.0, 6.0)]
+    ps = motion.plans({"cta_card": {"triggers": ["link"]}}, edit)
+    assert [c["id"] for c in ps] == ["v01", "v03"]                     # B-roll visuals are not cards
+    assert ps[1]["plan"]["pill_at"] == 0.35       # "link" at 0.4 in card time, but no sooner than 0.25 after "Go"
+
+
+def test_motion_page_fills_brand_and_inlines_engine():
+    from viral_scout.video import motion
+    with tempfile.TemporaryDirectory() as d:
+        html = motion.page(vset(), Path(d)).read_text(encoding="utf-8")
+    assert "{{" not in html and "/*MOTION_ENGINE*/" not in html and "window.M" in html
+    assert vset()["colors"]["accent"] in html
+
+
 # ---- CLI: clear errors when heavy tools are missing ------------------------------------------------------------------
 def _env(**kw):
     old = {k: os.environ.get(k) for k in kw}

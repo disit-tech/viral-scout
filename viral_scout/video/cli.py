@@ -3,9 +3,9 @@
   video doctor                                       which optional tools are installed (also: video <profile> doctor)
   video <profile> info                               the resolved studio: + video: settings
   video <profile> cut <media> <script.md> [--section N] [--slug S] [--broll DIR] [--name X] [--mode auto|voice|camera]
-  video <profile> make <media> <script.md> ...      cut + render in one go (--music FILE)
+  video <profile> make <media> <script.md> ...      cut + render in one go (--music FILE, --still-cards)
   video <profile> cards <job dir>                    render only the cards (preview the PNGs before the full render)
-  video <profile> render <job dir> [--music FILE]    build the master from <job>/edit.json
+  video <profile> render <job dir> [--music FILE] [--still-cards]   build the master from <job>/edit.json (animated cards)
   video <profile> transcribe <media> [--out FILE.txt] [--language CODE|auto] [--force]   plain transcript (+ word times .json)
   video <profile> voice <ref.wav|profile> <out.wav> <text|script.md|file.txt> [--cfg 0.5 0.3] [--exaggeration 0.5]
   video <profile> film new <name> --from <reference film>   a new film folder seeded from a reference film
@@ -50,12 +50,14 @@ def _parser() -> argparse.ArgumentParser:
         c.add_argument("--slug")
         c.add_argument("--out", help="output base folder (default video.output_dir)")
         if name == "make":
+            c.add_argument("--still-cards", action="store_true", help="still cards instead of animated ones: a fast timing draft, not a post")
             c.add_argument("--music", help="off by default: only a track the owner made or licensed (platform-library music is added in the app), mixed −20 dB under the voice")
     c = sub.add_parser("cards")
     c.add_argument("job")
     r = sub.add_parser("render")
     r.add_argument("job")
     r.add_argument("--music")
+    r.add_argument("--still-cards", action="store_true", help="still cards instead of animated ones: a fast timing draft, not a post")
     tr = sub.add_parser("transcribe")
     tr.add_argument("media")
     tr.add_argument("--out", help="transcript .txt (default: <media>.txt)")
@@ -149,7 +151,7 @@ def main(argv: list[str]) -> int:
             from . import pipeline
             job = pipeline.cut(v, a.media, a.script, a.section, a.name, a.broll, a.mode, a.model, a.slug, a.out)
             if a.action == "make":
-                pipeline.render(v, job, a.music)
+                pipeline.render(v, job, a.music, a.still_cards)
             return 0
         if a.action == "cards":
             from . import pipeline
@@ -158,7 +160,7 @@ def main(argv: list[str]) -> int:
             return 0
         if a.action == "render":
             from . import pipeline
-            pipeline.render(v, _job(v, a.job), a.music)
+            pipeline.render(v, _job(v, a.job), a.music, a.still_cards)
             return 0
         if a.action == "transcribe":
             from . import pipeline

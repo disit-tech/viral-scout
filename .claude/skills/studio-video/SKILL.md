@@ -65,7 +65,7 @@ Business rules (`studio.instructions`) override these notes where they differ; t
 |---|---|---|---|
 | REAL | films on the phone | no | `video <profile> edit` camera mode |
 | FILM (default with no camera) | voice memo, or a cloned voice | only if the voice is AI | HyperFrames, `film` mode below |
-| VOICE+CARDS | voice memo | only if the voice is AI | `video <profile> make` voice mode: **a draft or timing check, not a post** |
+| VOICE+CARDS | voice memo | only if the voice is AI | `video <profile> make` voice mode: animated cards plus hand-made clips for the key moments; with `--still-cards` **a draft or timing check, not a post** |
 | TWIN | one-time training clip + consent | yes | external paid avatar service: only if listed and the owner asks; never run it from here |
 
 A mode not in `video.modes` is not offered. Trust videos (who we are, prices, comparisons, replies) stay REAL.
@@ -120,9 +120,9 @@ A mode not in `video.modes` is not offered. Trust videos (who we are, prices, co
    - `visuals[].card` from the script's Cards line: one idea per card, 1-4 big words, key word as `*word*`; kinds `stat` (big, kicker, small), `headline`, `list` (2-4 items), `cta` (big, pill).
    - `source` on every number card, never invented; no source → a headline without the number.
    - `cover.big` ≤ 4 words. Caption typos: change `words[].w` only, never the times.
-   - **Motion, not still cards (owner, 2026-11-29: "static cards are boring").** A video meant to be posted moves on every beat: replace the cards with motion clips (motion-broll style: one morphing shape, cursor clicks, counters, toggles, gauges, each change on its spoken word) and set `visuals[].broll` to each clip, merging the visuals a clip covers. A still card is a fallback for a test or timing draft only; a master that still has several of them is not production-ready. How to build, render and place the clips (size, caption zone, brand CSS): docs/video.md, the motion-broll trial.
-4. Preview the cards: `video <profile> cards <slug>`, Read the PNGs. Then `video <profile> render <slug>`. A "cards without a real source" warning → back to step 3.
-5. Look at it: 4-6 frames (`ffmpeg -ss <t> -i <slug>.mp4 -frames:v 1 f.png`), Read them: cards readable, captions not covered, readable text and faces inside the safe area (about 5% margin at the sides and top, nothing in the bottom 20%), no ADD SOURCE, hook text at frame 0.
+   - **Motion, not still cards (owner, 2026-11-29: "static cards are boring").** `render` animates every card on its own (motion cards: words land on the voice, stat counters, list checks, CTA click; docs/video.md#motion-cards). On top of that, make hand-made motion clips for the 2-3 moments that carry the video (a toggle, a gauge, a distance bar, a before/after) and set `visuals[].broll` to each, merging the visuals a clip covers. `--still-cards` is for a fast timing draft only, never a post. How to build hand-made clips (size, caption zone, brand CSS): docs/video.md, the motion-broll trial.
+4. Preview the card text: `video <profile> cards <slug>`, Read the PNGs. Then `video <profile> render <slug>` (animated cards; a few minutes). A "cards without a real source" warning → back to step 3.
+5. Look at it: 4-6 frames, including mid-animation ones (`ffmpeg -ss <t> -i <slug>.mp4 -frames:v 1 f.png`), Read them: nothing half-built when its word is spoken, cards readable, captions not covered, readable text and faces inside the safe area (about 5% margin at the sides and top, nothing in the bottom 20%), no ADD SOURCE, hook text at frame 0.
 6. `python -m viral_scout check <profile> "<master.mp4>"` and fix what fails (loudness, silence in the hook, length).
 7. Tracker row ✂️ edited with the output path (🎬 means shot, or "🎬 film rendered" for a film); "AI label ON" if the voice or a realistic visual is AI. In chat: the folder, flubs cut, anything missing. Stop.
 

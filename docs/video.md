@@ -25,7 +25,7 @@ Modes, as the playbook names them:
 | Mode | What it is | Command |
 |---|---|---|
 | REAL | the owner on camera | `cut` / `make` with a video file (camera mode) |
-| VOICE+CARDS | voice + static brand cards. A draft or timing check, not a post | `cut` / `make` with an audio file (voice mode) |
+| VOICE+CARDS | voice + animated brand cards ([motion cards](#motion-cards)), plus hand-made motion clips for the key moments | `cut` / `make` with an audio file (voice mode) |
 | FILM | an animated HyperFrames film, the voice is the clock | `film words`, `film check`, `film render` |
 | TWIN | a paid avatar service | not run by this tool |
 
@@ -135,9 +135,9 @@ video:
 python -m viral_scout video doctor [--deep]
 python -m viral_scout video <profile> info
 python -m viral_scout video <profile> cut <media> <script.md> [--section N] [--slug S] [--broll DIR] [--name X] [--mode auto|voice|camera] [--model M] [--out DIR]
-python -m viral_scout video <profile> make <media> <script.md> ... [--music FILE]          cut + render
+python -m viral_scout video <profile> make <media> <script.md> ... [--music FILE] [--still-cards]   cut + render
 python -m viral_scout video <profile> cards <job>                                           preview the card PNGs
-python -m viral_scout video <profile> render <job> [--music FILE]
+python -m viral_scout video <profile> render <job> [--music FILE] [--still-cards]          animated cards unless --still-cards
 python -m viral_scout video <profile> transcribe <media> [--out FILE.txt] [--language CODE|auto] [--force]   default: video.language, else en; auto = WhisperX detects it
 python -m viral_scout video <profile> voice <ref.wav|profile> <out.wav> <text|script.md|file.txt> [--section N] [--cfg 0.5 0.3] [--exaggeration 0.6] [--seed 1]
 python -m viral_scout video <profile> film new <name> --from <reference film>
@@ -159,9 +159,28 @@ No music in the master. Music from a platform's library is added by the owner in
 1. `cut` writes `<output_dir>/<slug>/edit.json` and keeps the auto draft as `edit.draft.json`. Every script line should print ✓. A ✗ line is not in the recording.
 2. Read `dropped` in edit.json (also in report.md). With an AI voice nothing should be dropped.
 3. Edit the cards in edit.json: `visuals[].card` is `{kind: stat|headline|list|cta, kicker, big, small, items[], pill, source}`; `*word*` in `big` is highlighted. Or set `broll: <path>` instead of a card. `cover.big` is the cover text (≤ 4 words). Fix caption typos in `words[].w`, never the times.
-4. `cards` renders only the card PNGs to `work/cards/` for a look. `render` builds the master. A stat card with `source: "ADD SOURCE"` prints a warning and must not be posted. If `work/voice-48k.wav` was deleted, `render` extracts it again from `recording` in edit.json; when that file is gone too it stops with exit code 1 and names both paths.
+4. `cards` renders only the card PNGs to `work/cards/` for a quick look at the text. `render` builds the master with every card animated ([motion cards](#motion-cards)); `--still-cards` gives the old still cards for a fast timing draft, never a post. A stat card with `source: "ADD SOURCE"` prints a warning and must not be posted. If `work/voice-48k.wav` was deleted, `render` extracts it again from `recording` in edit.json; when that file is gone too it stops with exit code 1 and names both paths.
 
 The auto draft reads a number spoken digit by digit as one number ("nine one one" → `911`, "one eight hundred" → `1-800`). The fallback cover (a hook without a number) is its first 4 words, minus a trailing function word ("the", "of", "to", "and").
+
+### Motion cards
+
+Posted videos move on every beat (owner, 2026-11-29: "static cards are boring"). In voice mode `render` turns every card in `edit.json` into an animated clip, and the words land on the voice:
+
+| Kind | What moves |
+|---|---|
+| `headline` | each word rises in as it is spoken; the `*key*` word pops in the accent color and an underline sweeps under it |
+| `stat` | the number counts up and lands as it is spoken (or at about a third of the card when it's said as a word, "hundred"), a bar fills with it, the kicker, `small` line and source follow |
+| `list` | each item slides in on its first spoken word with a check drawing itself; a highlight moves to the item being said |
+| `cta` | the words rise in, the pill pops on the trigger word (`cta_card.triggers`, "link", "bio"), a cursor comes in and clicks it, a ring ripples out |
+
+Every card also drifts slowly (background glow, a slight push-in), so nothing sits still. The hook card (the first visual) is fully on screen at frame 0. The first word or item of any card is up by 0.25 s, even when it is spoken later, so a card never opens empty.
+
+How it works: `viral_scout/video/motion.py` plans the timing from `words` in edit.json (tested in `tests/test_video.py`), and `node/motion-card.html` draws it in the profile's colors, fonts and brand label, with content in y 260-1040 above the captions. `node/render-motion.mjs` renders it frame by frame in Chromium (Playwright), 4 sub-frames per frame for motion blur, encoded like the other clips. Clips are cached in `<job>/work/motion/` by a hash of their plan: after editing one card, `render` redoes only that card. Speed: about 5 minutes of rendering per 45 s video. To look at one card while editing, open `<job>/work/motion-card.html` in a browser (it plays the default preview; the real plans are in `work/motion.json`).
+
+Cards are the floor, not the ceiling. For the 2-3 moments that carry the video (the number, the before/after, the thing that switches off), make a hand-made motion clip as in the [motion-broll trial](#turn-claude-into-a-video-editor-list-checked-2026-11-29) (a toggle, a gauge, a distance bar) and set `visuals[].broll` to it. Motion cards are for voice mode; REAL mode (footage) doesn't use cards yet.
+
+The spring maths in `node/motion/engine.js` is adapted from Barty-Bart/motion-graphics (MIT); the notice is in `node/motion/LICENSE.txt`.
 
 ### Script files
 
