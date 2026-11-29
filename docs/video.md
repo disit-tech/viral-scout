@@ -308,6 +308,28 @@ Skipped, because:
 
 The one idea worth keeping is a visual timeline for reviewing a cut. For now that review comes from `edit.json`, the `cards` previews and the approval stills sent to the owner.
 
+### "Turn Claude into a video editor" list (checked 2026-11-29)
+
+An Instagram carousel listed 15 GitHub repos. Most of them we already have or already ruled out:
+
+| Repos | Verdict |
+|---|---|
+| yt-dlp, Whisper, HyperFrames | already in use (`$VIRAL_SCOUT_YTDLP`; WhisperX, which adds the word timings the cut needs; FILM mode) |
+| two FFmpeg skills | not needed: the pipeline calls FFmpeg directly |
+| Ghost Editor, Claude Shorts | clip short pieces out of long videos (podcasts, streams). Our recordings are scripted, and `cut` already picks the takes |
+| two Three.js skill packs | ruled out: browser 3D looked like an old video game; 3D is done in Blender ([above](#3d-cutaway-films)) |
+| two MotionClone repos | a research model that moves motion from one video into AI-generated video. Heavy GPU, realistic AI visuals (AI label on every post) |
+| awesome-claude-video-skills | an index of other repos |
+
+We read the three motion-skill repos in full (README, file tree, licence):
+
+- **[Barty-Bart/motion-graphics](https://github.com/Barty-Bart/motion-graphics)** (MIT, ~1.6k stars). **Worth a trial.** Six skills, two of which fit:
+  - `motion-broll`: give it a video and its transcript and it makes motion-graphic B-roll clips timed to the words, as full-frame cutaways (MP4) or transparent panels (ProRes 4444). It works like HyperFrames: small HTML pages where every frame is a pure function of time, rendered in headless Chromium, with motion blur blended by ffmpeg. It never invents numbers (placeholder bars until it gets real figures). This would fill a gap in REAL mode, where B-roll today is either our own footage (`broll: <path>`) or a static card. **Next step:** try it on one REAL recording and drop the clips in through `visuals[].broll`.
+  - `sound-effects`: builds a cue list from the animation, places one real effect per cue and measures the mix on the exported MP4. It bundles about 110 CC0 sounds (Kenney, Freesound, each checked and credited in `LICENSES.md`). The CC0 library and the cue-list method are useful for films. Skip the music half (beat grid, Mixkit music: we add no music, see [Music](#music)), its Mixkit sounds (downloaded at runtime under Mixkit's own licence, not CC0) and its -16 LUFS target (ours is -14).
+  - `object-separation` (cutting a person out of the background), and three product-demo explainers aimed at software products. Not needed for local service businesses.
+- **[iart-ai/motion-skills](https://github.com/iart-ai/motion-skills)** (MIT, ~2.4k stars). **Skip for now.** The repo itself is a showcase and a list of 19 skill packs, each in its own repo. It's a funnel for iArt, a paid motion agent with an MCP server. Its video skills render with Remotion, a second renderer next to HyperFrames, and Remotion has its own licence terms for companies. The `tiktok-video-skills` pack (caption animation, countdown, lower thirds, short-form) overlaps with what our captions and cards already do.
+- **[mattypark/Motion-graphics-skill](https://github.com/mattypark/Motion-graphics-skill)** (~170 stars). **Skip.** It has no licence file, so its code can't be reused. Its README installs from a different GitHub account, which suggests a re-upload. It relies on ElevenLabs for the voice (we clone it locally) and on Pinterest and Behance browsing for references. Its process (brief, script, storyboard, preview contact sheets, approval, render at -14 LUFS) is the one `/studio-video` already follows.
+
 ## Limits
 
 - The cut and the card drafts assume English (number words, stop words). Other languages transcribe and cut, but check `dropped`.
