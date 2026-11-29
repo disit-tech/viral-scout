@@ -293,6 +293,21 @@ A project repo that grew its own video scripts (a `tools/video` folder, per-repo
 7. Update any unattended job that called `tools/video` to call `python -m viral_scout video <profile> ...`.
 8. Once a week of videos has gone through the new path, delete `tools/video` from that repo (keep the films and recordings). Folders the `VIRAL_SCOUT_*` env vars still point at stay until this repo has its own installs and `video doctor` passes without the env vars.
 
+## Editors we checked and skipped
+
+### Palmier Pro (checked 2026-11-29)
+
+[Palmier Pro](https://www.palmier.io/) ([GitHub](https://github.com/AmazingPhotoVideo/palmier-pro), YC S24) is an open-source timeline editor that agents drive over MCP (Claude, Codex, Cursor) or through its own built-in agent. The editor and its MCP server are GPLv3 and free. Image and video generation (Nano Banana, SeeDance) needs a login and a subscription.
+
+Skipped, because:
+- **Mac only.** It's a Swift app for macOS 26 on Apple Silicon. Our video PC runs Windows.
+- **It's a GUI editor.** Our cuts and films run from the command line with no window open, so an unattended job can render and post them. A timeline that has to be open in an app doesn't fit that.
+- **We already have what it offers.** Cutting a long recording is `cut` (best take per script line, flubs dropped, pauses tightened). Effects and motion are cards, B-roll, HyperFrames films and Blender films. Music is left out on purpose (see [Music](#music)).
+- **The paid generators make realistic AI visuals.** That would put the AI label on every post, and it costs money per clip.
+- Reviewers say the agent can read a project, trim, split and reorder, but it operates the cut and doesn't finish it ([nemovideo](https://www.nemovideo.com/blog/palmier-pro-mcp-video-editing), [eesel](https://www.eesel.ai/blog/palmier-pro-review)). Our weak spot is the 3D quality bar ([3D cutaway films](#3d-cutaway-films)), and a timeline editor doesn't help with that.
+
+The one idea worth keeping is a visual timeline for reviewing a cut. For now that review comes from `edit.json`, the `cards` previews and the approval stills sent to the owner.
+
 ## Limits
 
 - The cut and the card drafts assume English (number words, stop words). Other languages transcribe and cut, but check `dropped`.
