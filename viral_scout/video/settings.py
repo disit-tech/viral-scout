@@ -38,7 +38,7 @@ DEFAULTS = {
     "vocabulary": {},                 # caption fixes: {regex: text} or a list of words whose spelling to keep
     "stat_units": [],                 # extra units that make a number a stat card ("kwh", "homes")
     "cta_card": {"big": "", "pill": "Link in bio", "triggers": ["link", "comment", "dm", "check"]},
-    "ai_label": "AI voice of me, script written by me. -{owner}",
+    "ai_label": "AI voice.",             # last caption line; "{owner}" is replaced by the owner's name
 }
 
 

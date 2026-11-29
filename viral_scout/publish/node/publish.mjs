@@ -76,7 +76,7 @@ if (info) {
 if (size > 300 * 1024 * 1024) skip.instagram = `${(size / 1048576).toFixed(0)} MB is over Instagram's 300 MB`;
 const problems = captionProblems(caption);
 if (problems.length) die(`Caption: ${problems.join("; ")}`);
-if (ai && !/\bAI\b/.test(caption.instagram)) warn.push('AI-made video: Instagram has no API label, so the caption must say it (e.g. "AI version of me, script written by me")');
+if (ai && !/\bAI\b/.test(caption.instagram)) warn.push('AI-made video: Instagram has no API label, so the caption must say it (last line, e.g. "AI voice.")');
 
 const env = {
   instagram: ["INSTAGRAM_ACCESS_TOKEN", "INSTAGRAM_USER_ID"],

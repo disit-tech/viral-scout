@@ -95,7 +95,7 @@ Two blocks in `profiles/<name>.yaml`. `${ENV}` is expanded everywhere, so `${OBS
 | `vocabulary` | none | caption fixes: `{regex: text}` (case-insensitive), or a list of words to keep as written |
 | `stat_units` | none | extra units that make a number a stat card (`kwh`, `homes?`) |
 | `cta_card` | `{big: studio.cta.text, pill: "Link in bio", triggers: [link, comment, dm, check]}` | the auto-drafted CTA card; a CTA line with a trigger word gets it |
-| `ai_label` | `AI voice of me, script written by me. -{owner}` | first caption line when the voice or a realistic visual is AI |
+| `ai_label` | `AI voice.` | last line of every caption and description when the voice or a realistic visual is AI (`{owner}` → the owner's name, e.g. `AI voice of me. -{owner}` for a clone) |
 | `goals` | none | what each video goal means for this business: `{views, follows, trust, leads}` → one line each. Every script picks one goal (`goal:` in its frontmatter); see the studio-video skill, "One goal per video" |
 | `formats` | none | formats the owner marked as good references: `[{name, goal, mode, tool, guide, references: [swipe notes], structure, topics, length, rules}]`. `/studio-video` reads them (and their swipe notes) before `script` and `film`. See [3D cutaway films](#3d-cutaway-films) |
 

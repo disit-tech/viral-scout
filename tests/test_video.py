@@ -82,7 +82,7 @@ def test_settings_from_profile():
     assert v["voice"]["reference"] == FIX / "voice" / "ref.wav" and v["voice"]["cfg"] == 0.4
     assert v["voice"]["exaggeration"] == 0.5                                     # default kept
     assert v["cta_card"]["big"] == "Free Backup Check"                           # from studio.cta
-    assert v["ai_label"].endswith("-Alex")
+    assert v["ai_label"] == "AI voice."                                          # default: short, goes on the last caption line
     assert settings.allowed(v, "voice+cards") and not settings.allowed(v, "TWIN")
     assert settings.DEFAULTS["cta_card"]["big"] == ""                            # defaults not mutated
 
