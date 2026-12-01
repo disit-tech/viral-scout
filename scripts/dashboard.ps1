@@ -35,7 +35,22 @@ switch ($Command) {
     if (Get-Listener) { "port $port already in use; not starting a second dashboard" | Out-File $log -Append; exit 0 }
     if (-not (Test-Path (Join-Path $web "node_modules"))) { & cmd /c "cd /d `"$web`" && npm install >> `"$log`" 2>&1" }
     "=== $(Get-Date -Format s) starting dashboard ===" | Out-File $log -Encoding utf8   # one run per log, no growth
-    & cmd /c "cd /d `"$web`" && npm run dev -- -H 127.0.0.1 >> `"$log`" 2>&1"
+    # When the window is visible, say what it is: title, address, log, how to stop it; then the live server output.
+    try { $Host.UI.RawUI.WindowTitle = "viral-scout dashboard - http://localhost:$port" } catch {}
+    try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch {}   # read next's check/triangle marks as UTF-8, not the OEM code page
+    Write-Host ""
+    Write-Host "  viral-scout dashboard (task '$task', scripts\dashboard.ps1 serve)" -ForegroundColor Cyan
+    Write-Host "  open:    http://localhost:$port" -ForegroundColor Green
+    Write-Host "  started: $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')"
+    Write-Host "  log:     $log"
+    Write-Host "  closing this window stops the dashboard; the task restarts it within a minute." -ForegroundColor DarkGray
+    Write-Host "  status / restart: scripts\dashboard.ps1 status | restart" -ForegroundColor DarkGray
+    Write-Host ""
+    & cmd /c "cd /d `"$web`" && npm run dev -- -H 127.0.0.1 2>&1" | ForEach-Object {
+      $line = "$_"
+      Write-Host "[$(Get-Date -Format HH:mm:ss)] $line"
+      Add-Content -Path $log -Value $line -Encoding utf8
+    }
     exit $LASTEXITCODE
   }
   "install" {
