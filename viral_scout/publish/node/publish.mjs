@@ -183,7 +183,16 @@ async function facebook() {
     headers: { Authorization: `OAuth ${token}`, offset: "0", file_size: String(size), "Content-Type": "application/octet-stream" },
     body: bytes(),
   });
-  const status = async () => (await json(`${api}/${videoId}?fields=status&access_token=${encodeURIComponent(token)}`)).data.status ?? {};
+  // A freshly uploaded video can briefly answer "does not exist" (seen 2026-12-01: the reel was published anyway and
+  // the false failure nearly made the next run post it twice). Treat that as "not ready yet" and keep polling.
+  const status = async () => {
+    try {
+      return (await json(`${api}/${videoId}?fields=status&access_token=${encodeURIComponent(token)}`)).data.status ?? {};
+    } catch (e) {
+      if (/does not exist|Unsupported get request/i.test(String(e?.message ?? e))) return {};
+      throw e;
+    }
+  };
   for (let i = 0; i < 12; i++) {
     const s = await status();
     if (s.video_status === "error" || s.uploading_phase?.status === "error") throw new Error(`upload error: ${JSON.stringify(s)}`);
