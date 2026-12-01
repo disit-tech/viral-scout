@@ -45,11 +45,17 @@ switch ($Command) {
     Write-Host "  log:     $log"
     Write-Host "  closing this window stops the dashboard; the task restarts it within a minute." -ForegroundColor DarkGray
     Write-Host "  status / restart: scripts\dashboard.ps1 status | restart" -ForegroundColor DarkGray
+    Write-Host "  this window shows startup, warnings and errors only; every line (requests too) is in the log." -ForegroundColor DarkGray
     Write-Host ""
     & cmd /c "cd /d `"$web`" && npm run dev -- -H 127.0.0.1 2>&1" | ForEach-Object {
       $line = "$_"
-      Write-Host "[$(Get-Date -Format HH:mm:ss)] $line"
       Add-Content -Path $log -Value $line -Encoding utf8
+      # Window: skip noise - successful requests, blank lines, npm script echoes, next's address/config lines.
+      $req = [regex]::Match($line, '^\s*(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS) \S+ (\d{3}) in ')
+      if ($req.Success -and [int]$req.Groups[2].Value -lt 400) { return }
+      if ($line -match '^\s*$|^> |^copy-docs:|^\s*- (Local|Network):|Running next\.config') { return }
+      $color = if ($req.Success -or $line -match '(?i)\berror\b|\bfailed\b|⨯') { "Red" } elseif ($line -match '(?i)\bwarn') { "Yellow" } else { "Gray" }
+      Write-Host "[$(Get-Date -Format HH:mm:ss)] $line" -ForegroundColor $color
     }
     exit $LASTEXITCODE
   }
