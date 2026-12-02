@@ -368,7 +368,10 @@ def meta(force=False):
         except Exception as err:  # noqa: BLE001
             row["error"] = str(err)[:200]
         rows.append(row)
-    data = {"configured": True, "checked": _now().isoformat(), "every_s": META_EVERY, "accounts": rows}
+    app = os.environ.get("META_APP_ID", "").strip()
+    data = {"configured": True, "checked": _now().isoformat(), "every_s": META_EVERY, "accounts": rows,
+            "dashboard_url": (f"https://developers.facebook.com/apps/{app}/rate-limit-details/ads_management/" if app
+                              else "https://developers.facebook.com/apps/")}
     try:
         LIVE.mkdir(parents=True, exist_ok=True)
         _write_json(cache, {"at": time.time(), "data": data})

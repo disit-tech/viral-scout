@@ -23,7 +23,7 @@ type MetaAccount = {
   account: string; name?: string; profiles: string[]; tier?: string; error?: string;
   ads_management?: MetaUse; ads_insights?: MetaUse; insights_throttle?: { app_pct: number; account_pct: number };
 };
-type Meta = { configured: boolean; error?: string; checked?: string; every_s?: number; accounts?: MetaAccount[] };
+type Meta = { configured: boolean; error?: string; checked?: string; every_s?: number; accounts?: MetaAccount[]; dashboard_url?: string };
 type Data = { ok: boolean; now: string; jobs: Job[]; apify?: Apify; meta?: Meta; output?: string };
 
 const KIND: Record<string, string> = { ads: "Ads scout", run: "Scouting run", perf: "Own performance" };
@@ -221,7 +221,9 @@ function MetaPanel({ m }: { m?: Meta }) {
         ))}
       </div>
       <p className="mt-2 text-[11px] text-muted">
-        Same numbers as Meta&apos;s app dashboard (Rate limit details), shown as a share of the limit. At 100% Meta refuses calls until the
+        Same numbers as Meta&apos;s app dashboard (
+        <a href={m.dashboard_url ?? "https://developers.facebook.com/apps/"} target="_blank" rel="noreferrer" className="text-accent hover:underline">Rate limit details ↗</a>
+        ), shown as a share of the limit. At 100% Meta refuses calls until the
         hour rolls over. The development tier has the lowest limits.
       </p>
     </section>
