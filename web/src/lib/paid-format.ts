@@ -24,6 +24,7 @@ export type Campaign = {
   daily_budget: number | null; budget_remaining: number | null; budget_level: string;
   start?: string | null; stop?: string | null; month_spend: number; impressions: number; clicks: number;
   results: number | null; cost_per_result: number | null; platform?: string; spend_reported?: boolean;
+  landing_page_views?: number | null;
 };
 export type Account = {
   ok: boolean; account?: string; name?: string; currency?: string; account_status?: string | number; month_spend?: number;

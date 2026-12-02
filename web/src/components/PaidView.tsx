@@ -415,7 +415,14 @@ function Row({ c, platform, local, busy, act }: { c: Campaign; platform: PaidPla
       <td className={`pr-3 ${c.running ? "text-above" : "text-muted"}`}>{c.running ? "▶ running" : `⏸ ${c.status.toLowerCase()}`}</td>
       <td className="pr-3 whitespace-nowrap">{budget}{c.budget_level !== "campaign" && c.daily_budget ? <span className="text-muted"> ({c.budget_level}s)</span> : null}</td>
       <td className="pr-3">{usd(c.month_spend, 2)}</td>
-      <td className="pr-3">{c.results ?? "—"}</td>
+      <td className="pr-3 whitespace-nowrap">
+        {c.results ?? (c.month_spend > 0 ? 0 : "—")}
+        {c.objective === "OUTCOME_TRAFFIC" && (
+          <span className="text-muted" title="This campaign optimizes for landing page views, not leads: texts and calls only show here once they're logged in the CRM">
+            {" "}· {(c.landing_page_views ?? 0).toLocaleString("en-US")} page views
+          </span>
+        )}
+      </td>
       <td className="pr-3">{usd(c.cost_per_result, 2)}</td>
       <td className="pr-3">{c.clicks.toLocaleString("en-US")}</td>
       {local && (
@@ -476,7 +483,7 @@ function AdsDetail({ c, ads }: { c: Campaign; ads: AdRow[] }) {
                   <tr><td className="text-muted">reach</td><td className="text-right">{n(a.reach)}</td><td className="pl-3 text-muted">frequency</td><td className="text-right">{a.frequency || "—"}</td></tr>
                   <tr><td className="text-muted">link clicks</td><td className="text-right">{n(a.link_clicks)}</td><td className="pl-3 text-muted">click rate</td><td className="text-right">{a.impressions ? `${a.ctr}%` : "—"}</td></tr>
                   <tr><td className="text-muted">cost / click</td><td className="text-right">{usd(a.cpc, 2)}</td><td className="pl-3 text-muted">cost / 1,000 views</td><td className="text-right">{usd(a.cpm, 2)}</td></tr>
-                  <tr><td className="text-muted">page views</td><td className="text-right">{n(a.landing_page_views)}</td><td className="pl-3 text-muted">leads</td><td className="text-right">{n(a.results)}{a.cost_per_result ? ` · ${usd(a.cost_per_result, 2)} each` : ""}</td></tr>
+                  <tr><td className="text-muted">page views</td><td className="text-right">{n(a.landing_page_views)}</td><td className="pl-3 text-muted">leads</td><td className="text-right">{a.results ?? (a.spend > 0 ? 0 : "—")}{a.cost_per_result ? ` · ${usd(a.cost_per_result, 2)} each` : ""}</td></tr>
                 </tbody>
               </table>
               {a.manage_url && <a href={a.manage_url} target="_blank" rel="noreferrer" className="mt-2 inline-block text-[11px] text-rise hover:underline">open this ad in Ads Manager ↗</a>}

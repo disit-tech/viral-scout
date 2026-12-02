@@ -137,6 +137,7 @@ def pull(account, goal="leads"):
             "start": c.get("start_time"), "stop": c.get("stop_time"), "created": c.get("created_time"),
             "month_spend": round(spend, 2), "impressions": int(float(i.get("impressions") or 0)),
             "clicks": int(float(i.get("inline_link_clicks") or i.get("clicks") or 0)),
+            "landing_page_views": action(i.get("actions"), ACTIONS["landing_page_views"]),
             "results": res, "cost_per_result": round(spend / res, 2) if res else None,
         })
     try:
