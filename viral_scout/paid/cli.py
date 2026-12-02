@@ -81,7 +81,14 @@ CONNECTORS = {   # the Claude connectors the /ads skill uses, and how to fix eac
     "meta-ads": {"label": "Meta ads (Claude)", "fix": "In Claude Code: /mcp → meta-ads → sign in with the Facebook account that manages the ad accounts"},
     "tiktok-ads": {"label": "TikTok ads (Claude)", "fix": "In Claude Code: /mcp → tiktok-ads → sign in with the TikTok for Business account"},
     "google-ads": {"label": "Google Ads reports (Claude, optional)", "fix": "Optional: googleads/google-ads-mcp, see docs/paid-ads.md (the dashboard reads Google Ads without it)", "optional": True},
-    "analytics-mcp": {"label": "Google Analytics (Claude)", "fix": "Enable the Analytics Admin + Data APIs in Google Cloud, then run: gcloud auth application-default login --scopes https://www.googleapis.com/auth/analytics.readonly,https://www.googleapis.com/auth/cloud-platform"},
+    "analytics-mcp": {"label": "Google Analytics (Claude)", "fix": "\n".join([   # one step per line; `...` = a command to paste into PowerShell
+        "Open PowerShell (gcloud must be installed: cloud.google.com/sdk). Check the Google Cloud project: `gcloud config get-value project`",
+        "Turn on the two Analytics APIs in that project: `gcloud services enable analyticsadmin.googleapis.com analyticsdata.googleapis.com`",
+        "Sign in. A browser opens: pick the Google account that can see the GA4 property and click Allow: `gcloud auth application-default login --scopes https://www.googleapis.com/auth/analytics.readonly,https://www.googleapis.com/auth/cloud-platform`",
+        "Bill the API quota to that project: `gcloud auth application-default set-quota-project (gcloud config get-value project)`",
+        "In Claude Code: /mcp → analytics-mcp → Reconnect. Then reload this page.",
+        "If the browser says \"This app is blocked\": Google Cloud Console → APIs & Services → Credentials → Create OAuth client ID (Desktop app), download the JSON, and repeat step 3 with --client-id-file=\"C:\\path\\to\\client.json\" added.",
+    ])},
 }
 
 

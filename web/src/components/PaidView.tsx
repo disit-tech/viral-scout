@@ -119,6 +119,27 @@ export default function PaidView({ paid, local }: { paid: Paid; local: boolean }
 type Conn = { state: "ok" | "sign-in" | "failed" | "missing"; label: string; fix: string; optional?: boolean };
 type Item = { done: boolean; label: string; detail?: string; fix?: React.ReactNode; optional?: boolean };
 
+/** A connector's fix: one line = one sentence; several lines = numbered steps, each `command` in its own box with a Copy button. */
+function FixSteps({ text, copy }: { text: string; copy: (t: string) => React.ReactNode }) {
+  const lines = text.split("\n").filter(Boolean);
+  const plain = (s: string) => s.replace(/`/g, "");
+  const render = (s: string) => s.split(/`([^`]+)`/).map((part, k) =>
+    k % 2 ? (
+      <span key={k} className="mt-1 flex items-start gap-1.5">
+        <code className="min-w-0 flex-1 break-all rounded bg-panel-2 px-2 py-1 font-mono text-xs text-text">{part}</code>
+        {copy(part)}
+      </span>
+    ) : <span key={k}>{part}</span>);
+  if (lines.length === 1) {
+    return <span className="flex flex-wrap items-center gap-1.5"><span className="text-muted">{plain(lines[0])}</span>{copy(plain(lines[0]))}</span>;
+  }
+  return (
+    <ol className="mt-1 w-full list-decimal space-y-2 pl-5 text-xs text-muted">
+      {lines.map((l, n) => <li key={n}>{render(l)}</li>)}
+    </ol>
+  );
+}
+
 /** Everything this business still needs before Claude can build campaigns, each with a shortcut to where it's set. */
 function SetupChecklist({ paid, onRead, busy }: { paid: Paid; onRead: () => void; busy: string }) {
   const [conn, setConn] = useState<Record<string, Conn> | null>(null);
@@ -131,8 +152,8 @@ function SetupChecklist({ paid, onRead, busy }: { paid: Paid; onRead: () => void
   const btn = "rounded border border-line px-2 py-0.5 text-xs text-rise hover:bg-panel-2";
   const go = (id: string, text = "Set it →") => <button onClick={() => jump(id)} className={btn}>{text}</button>;
   const copy = (text: string) => (
-    <button className={btn} onClick={() => { navigator.clipboard?.writeText(text); setCopied(text); setTimeout(() => setCopied(""), 1500); }}>
-      {copied === text ? "copied ✓" : "Copy the steps"}
+    <button className={`${btn} shrink-0`} onClick={() => { navigator.clipboard?.writeText(text); setCopied(text); setTimeout(() => setCopied(""), 1500); }}>
+      {copied === text ? "copied ✓" : "Copy"}
     </button>
   );
 
@@ -163,7 +184,7 @@ function SetupChecklist({ paid, onRead, busy }: { paid: Paid; onRead: () => void
     items.push({
       done: c?.state === "ok", optional: c?.optional, label: c?.label ?? name,
       detail: !conn ? (connErr || "checking…") : c?.state === "sign-in" ? "needs you to sign in" : c?.state === "missing" ? "not installed" : c?.state === "failed" ? "doesn't start" : "signed in",
-      fix: c && c.state !== "ok" ? <span className="flex flex-wrap items-center gap-1.5"><span className="text-muted">{c.fix}</span>{copy(c.fix)}</span> : undefined,
+      fix: c && c.state !== "ok" ? <FixSteps text={c.fix} copy={copy} /> : undefined,
     });
   }
   const needed = items.filter((i) => !i.optional);
@@ -184,7 +205,7 @@ function SetupChecklist({ paid, onRead, busy }: { paid: Paid; onRead: () => void
               <span className={i.done ? "text-above" : i.optional ? "text-muted" : "text-viral"}>{i.done ? "✓" : i.optional ? "○" : "✗"}</span>
               <span className="font-medium">{i.label}{i.optional ? <span className="text-muted"> (optional)</span> : null}</span>
               {i.detail && <span className="truncate text-xs text-muted">{i.detail}</span>}
-              {!i.done && i.fix && <span className="ml-auto">{i.fix}</span>}
+              {!i.done && i.fix && <span className="ml-auto max-w-full">{i.fix}</span>}
             </li>
           ))}
         </ul>
