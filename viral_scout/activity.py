@@ -6,6 +6,7 @@ command prints, plus progress lines that --quiet hides from the terminal) and da
 
   python -m viral_scout activity              # JSON for the dashboard's Activity page (jobs + Apify)
   python -m viral_scout activity --jobs-only  # local jobs only, no Apify calls (the nav's "running" dot)
+  python -m viral_scout activity meta         # Meta Marketing API rate limits per ad account (fresh check)
   python -m viral_scout activity register <profile> <kind> <log> <pid>   # show a run started some other way
 
 Apify reads here are free (run list, actor lookup, usage limits) and cached for a few seconds.
@@ -299,16 +300,100 @@ def apify(hours=6):
     return data
 
 
+META_EVERY = 300     # seconds between Meta checks: each check is itself 2 API calls per ad account
+
+
+def _meta_usage(headers):
+    """Meta's rate-limit headers → {ads_management: {...}, ads_insights: {...}, insights_throttle: {...}, tier}.
+    X-Business-Use-Case-Usage gives percentages of the limit (call_count, total_cputime, total_time) and
+    estimated_time_to_regain_access in minutes when throttled."""
+    out = {}
+    try:
+        buc = json.loads(headers.get("x-business-use-case-usage") or "{}")
+    except ValueError:
+        buc = {}
+    for rows in buc.values():
+        for r in rows or []:
+            out[r.get("type", "other")] = {"calls_pct": r.get("call_count", 0), "cpu_pct": r.get("total_cputime", 0),
+                                           "time_pct": r.get("total_time", 0),
+                                           "regain_min": r.get("estimated_time_to_regain_access", 0)}
+            out["tier"] = r.get("ads_api_access_tier") or out.get("tier")
+    try:
+        t = json.loads(headers.get("x-fb-ads-insights-throttle") or "null")
+    except ValueError:
+        t = None
+    if t:
+        out["insights_throttle"] = {"app_pct": t.get("app_id_util_pct", 0), "account_pct": t.get("acc_id_util_pct", 0)}
+    return out
+
+
+def meta(force=False):
+    """Marketing API rate limits for every ad account in a profile's paid.accounts.meta (what Meta's app dashboard
+    shows under Rate limit details). Cached META_EVERY seconds because the check itself costs 2 calls per account."""
+    token = os.environ.get("META_ADS_TOKEN")
+    if not token:
+        return {"configured": False}
+    cache = LIVE / "_meta-cache.json"
+    try:
+        c = json.loads(cache.read_text(encoding="utf-8"))
+        if not force and time.time() - c.get("at", 0) < META_EVERY:
+            return c["data"]
+    except (OSError, ValueError):
+        pass
+    import requests
+    from .paid.core import settings
+    accounts = {}
+    for p in sorted(config.PROFILES.glob("*.yaml")):
+        try:
+            a = settings(config.load(p)).get("accounts", {}).get("meta")
+        except Exception:  # noqa: BLE001 (one broken profile must not break the page)
+            continue
+        if a:
+            accounts.setdefault(a.removeprefix("act_"), []).append(p.stem)
+    rows = []
+    api, auth = "https://graph.facebook.com/v26.0", {"Authorization": f"Bearer {token}"}
+    for acc, profiles in accounts.items():
+        row = {"account": acc, "profiles": profiles}
+        try:
+            r = requests.get(f"{api}/act_{acc}", params={"fields": "name"}, headers=auth, timeout=20)
+            d = r.json()
+            if "error" in d:
+                raise RuntimeError(d["error"].get("message", "error"))
+            row["name"] = d.get("name")
+            row.update(_meta_usage(r.headers))
+            r = requests.get(f"{api}/act_{acc}/insights", params={"fields": "spend", "date_preset": "today"},
+                             headers=auth, timeout=20)
+            u = _meta_usage(r.headers)
+            row.update({k: v for k, v in u.items() if k != "tier" or not row.get("tier")})
+        except Exception as err:  # noqa: BLE001
+            row["error"] = str(err)[:200]
+        rows.append(row)
+    data = {"configured": True, "checked": _now().isoformat(), "every_s": META_EVERY, "accounts": rows}
+    try:
+        LIVE.mkdir(parents=True, exist_ok=True)
+        _write_json(cache, {"at": time.time(), "data": data})
+    except OSError:
+        pass
+    return data
+
+
 def status(jobs_only=False):
     out = {"now": _now().isoformat(), "jobs": jobs(tail=40 if jobs_only else 200)}
     if jobs_only:
         out["jobs"] = [{k: j[k] for k in ("id", "profile", "kind", "status", "elapsed_s")} for j in out["jobs"]]
     else:
         out["apify"] = apify()
+        try:
+            out["meta"] = meta()
+        except Exception as err:  # noqa: BLE001 (never break the page)
+            out["meta"] = {"configured": True, "error": str(err)[:200]}
     return out
 
 
 def cli(args):
+    if args and args[0] == "meta":
+        print(json.dumps(meta(force=True), ensure_ascii=False, indent=1))
+        return 0
     if args and args[0] == "register":
         if len(args) < 5:
             print("usage: activity register <profile> <kind> <log> <pid> [started-iso]")

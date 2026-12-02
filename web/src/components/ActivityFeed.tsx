@@ -18,7 +18,13 @@ type Apify = {
   configured: boolean; error?: string; used_usd?: number; limit_usd?: number; cycle_end?: string; running?: number;
   window_usd?: number; window_hours?: number; runs?: ApifyRun[]; cap_per_run?: string;
 };
-type Data = { ok: boolean; now: string; jobs: Job[]; apify?: Apify; output?: string };
+type MetaUse = { calls_pct: number; cpu_pct: number; time_pct: number; regain_min: number };
+type MetaAccount = {
+  account: string; name?: string; profiles: string[]; tier?: string; error?: string;
+  ads_management?: MetaUse; ads_insights?: MetaUse; insights_throttle?: { app_pct: number; account_pct: number };
+};
+type Meta = { configured: boolean; error?: string; checked?: string; every_s?: number; accounts?: MetaAccount[] };
+type Data = { ok: boolean; now: string; jobs: Job[]; apify?: Apify; meta?: Meta; output?: string };
 
 const KIND: Record<string, string> = { ads: "Ads scout", run: "Scouting run", perf: "Own performance" };
 const SOURCE: Record<string, string> = {
@@ -68,6 +74,7 @@ export default function ActivityFeed() {
       </div>
 
       <ApifyPanel a={data.apify} />
+      <MetaPanel m={data.meta} />
 
       <section>
         <h2 className="mb-2 font-semibold">Running now {running.length > 0 && <span className="text-muted">({running.length})</span>}</h2>
@@ -144,6 +151,79 @@ function ApifyPanel({ a }: { a?: Apify }) {
           </table>
         </div>
       )}
+    </section>
+  );
+}
+
+const TIER: Record<string, string> = { development_access: "development tier", standard_access: "standard tier" };
+
+function UseBar({ label, pct }: { label: string; pct: number }) {
+  const p = Math.min(100, Math.max(0, pct));
+  return (
+    <div className="flex items-center gap-2 text-xs">
+      <span className="w-20 text-muted">{label}</span>
+      <div className="h-2 flex-1 overflow-hidden rounded-full bg-panel-2">
+        <div className={`h-full rounded-full ${p >= 75 ? "bg-mega" : "bg-accent"}`} style={{ width: `${Math.max(p, p > 0 ? 2 : 0)}%` }} />
+      </div>
+      <span className="w-24 text-right">{p}% used</span>
+    </div>
+  );
+}
+
+function UseBlock({ title, u }: { title: string; u?: MetaUse }) {
+  if (!u) return <div className="text-xs text-muted">{title}: no reading yet</div>;
+  return (
+    <div className="space-y-1">
+      <div className="text-sm">
+        {title}
+        {u.regain_min > 0 && <span className="ml-2 text-mega">throttled · access back in ~{u.regain_min} min</span>}
+      </div>
+      <UseBar label="calls" pct={u.calls_pct} />
+      <UseBar label="CPU time" pct={u.cpu_pct} />
+      <UseBar label="total time" pct={u.time_pct} />
+    </div>
+  );
+}
+
+function MetaPanel({ m }: { m?: Meta }) {
+  if (!m) return null;
+  if (!m.configured) return <div className="rounded-2xl border border-line bg-panel p-4 text-sm text-muted">Meta Marketing API: no META_ADS_TOKEN, so no limits to show.</div>;
+  if (m.error) return <div className="rounded-2xl border border-line bg-panel p-4 text-sm text-mega">Meta Marketing API: {m.error}</div>;
+  const accounts = m.accounts ?? [];
+  return (
+    <section className="rounded-2xl border border-line bg-panel p-4">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="font-semibold">Meta Marketing API limits</h2>
+        <span className="text-xs text-muted">
+          per ad account, rolling hour · checked {m.checked ? stamp(m.checked) : "–"} · every {Math.round((m.every_s ?? 300) / 60)} min (each check uses 2 calls)
+        </span>
+      </div>
+      {accounts.length === 0 && <p className="mt-2 text-sm text-muted">No profile has paid.accounts.meta set.</p>}
+      <div className="mt-3 grid gap-4 md:grid-cols-2">
+        {accounts.map((a) => (
+          <div key={a.account} className="rounded-xl border border-line p-3">
+            <div className="flex flex-wrap items-baseline gap-2">
+              <a href={`https://www.facebook.com/adsmanager/manage/campaigns?act=${a.account}`} target="_blank" rel="noreferrer" className="font-medium hover:underline">{a.name ?? a.account}</a>
+              <span className="text-xs text-muted">{a.account} · {a.profiles.join(", ")}{a.tier ? ` · ${TIER[a.tier] ?? a.tier}` : ""}</span>
+            </div>
+            {a.error ? (
+              <p className="mt-2 text-xs text-mega">{a.error}</p>
+            ) : (
+              <div className="mt-2 space-y-3">
+                <UseBlock title="Ads management (read + change campaigns)" u={a.ads_management} />
+                <UseBlock title="Ads insights (reports)" u={a.ads_insights} />
+                {a.insights_throttle && (
+                  <p className="text-[11px] text-muted">Insights throttle: app {a.insights_throttle.app_pct}% · this account {a.insights_throttle.account_pct}%</p>
+                )}
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+      <p className="mt-2 text-[11px] text-muted">
+        Same numbers as Meta&apos;s app dashboard (Rate limit details), shown as a share of the limit. At 100% Meta refuses calls until the
+        hour rolls over. The development tier has the lowest limits.
+      </p>
     </section>
   );
 }

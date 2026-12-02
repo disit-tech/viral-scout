@@ -9,7 +9,7 @@ export default function Activity() {
     <div>
       <h1 className="text-2xl font-bold tracking-tight">Activity</h1>
       <p className="mt-1 max-w-3xl text-sm text-muted">
-        What is running on this PC right now, line by line, and what Apify is doing and costing. Every run, ads and
+        What is running on this PC right now, line by line, what Apify is doing and costing, and how much of Meta's Marketing API limit each ad account has used. Every run, ads and
         perf command writes a live log here, whether it was started from the CLI, the weekly task, an AI agent or this
         dashboard.
       </p>
