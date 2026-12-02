@@ -11,6 +11,7 @@ profiles/<name>.yaml:
       target_cost_usd: 40       # what one result (lead, call…) may cost
       min_spend_usd: 20         # no verdict on a campaign before it spent this much this month
       kill_multiple: 2.0        # pause when cost per result > target × this (or no result after target × this)
+      zero_result_usd: null     # stricter, for short tests: pause once this much is spent with no result at all
       scale_pct: 20             # raise a winner's daily budget by this % (cost per result < target × 0.7)
       max_daily_usd: 15         # never raise one campaign above this per day
       tests: true               # launch one A/B test when none ran for test_every_days and the cap has room
@@ -27,7 +28,7 @@ from datetime import datetime, timedelta
 from . import core
 
 DEFAULTS = {"enabled": False, "at": "08:30", "target_cost_usd": 40.0, "min_spend_usd": 20.0, "kill_multiple": 2.0,
-            "scale_pct": 20, "max_daily_usd": 15.0, "tests": True, "test_daily_usd": 5.0, "test_every_days": 7}
+            "zero_result_usd": None, "scale_pct": 20, "max_daily_usd": 15.0, "tests": True, "test_daily_usd": 5.0, "test_every_days": 7}
 BY = "autopilot"
 
 
@@ -43,8 +44,9 @@ def verdict(c, a):
     target = float(a["target_cost_usd"])
     if spend < float(a["min_spend_usd"]):
         return "wait", f"${spend:.0f} spent, verdict after ${a['min_spend_usd']:.0f}"
-    if not res and spend >= target * float(a["kill_multiple"]):
-        return "pause", f"${spend:.0f} spent, 0 results (limit ${target * float(a['kill_multiple']):.0f})"
+    zero = float(a["zero_result_usd"]) if a.get("zero_result_usd") else target * float(a["kill_multiple"])
+    if not res and spend >= zero:
+        return "pause", f"${spend:.0f} spent, 0 results (limit ${zero:.0f})"
     if cpr and cpr > target * float(a["kill_multiple"]):
         return "pause", f"${cpr:.0f} per result > ${target * float(a['kill_multiple']):.0f}"
     if cpr and cpr < target * 0.7:

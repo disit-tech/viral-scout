@@ -60,6 +60,12 @@ class Autopilot(unittest.TestCase):
         self.assertEqual(autopilot.verdict(camp(1, 50, 2), a)[0], "scale")
         self.assertEqual(autopilot.verdict(camp(1, 70, 2), a)[0], "keep")
 
+    def test_zero_result_limit_for_short_tests(self):
+        a = {**autopilot.settings(self.cfg), "zero_result_usd": 20}
+        self.assertEqual(autopilot.verdict(camp(1, 19, 0), a)[0], "wait")        # below min_spend
+        self.assertEqual(autopilot.verdict(camp(1, 21, 0), a)[0], "pause")       # $20+ and nothing
+        self.assertEqual(autopilot.verdict(camp(1, 30, 1), a)[0], "keep")        # one result keeps it alive
+
     def test_pauses_a_loser_and_scales_a_winner_within_the_cap(self):
         calls, _, _ = self.go(self.snap(camp(1, 90, 0, daily=3), camp(2, 50, 2, daily=2)))
         self.assertIn(("status", 1, False), calls)
