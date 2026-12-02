@@ -152,6 +152,23 @@ def days_left(today=None):
     return calendar.monthrange(t.year, t.month)[1] - t.day + 1
 
 
+def _day(v):
+    """A start/stop value (ISO datetime like 2027-01-02T07:00:00-0600, or a date) → its calendar date, else None."""
+    try:
+        return date.fromisoformat(str(v)[:10]) if v else None
+    except ValueError:
+        return None
+
+
+def days_running(c, today=None):
+    """Days left this month (today included) on which a campaign runs: a future start or an earlier stop cuts them."""
+    t = today or date.today()
+    end = date(t.year, t.month, calendar.monthrange(t.year, t.month)[1])
+    first = max(t, _day(c.get("start")) or t)
+    last = min(end, _day(c.get("stop")) or end)
+    return max(0, (last - first).days + 1)
+
+
 def committed(snap, today=None, skip=None):
     """Spend so far this month + what the running campaigns will still spend this month. skip=(platform, id) leaves
     one campaign out (the one being changed). Returns (spent, still_to_spend, details)."""
@@ -165,7 +182,7 @@ def committed(snap, today=None, skip=None):
             if not c.get("running") or (skip and (plat, str(c["id"])) == (skip[0], str(skip[1]))):
                 continue
             if c.get("daily_budget"):
-                f = c["daily_budget"] * left
+                f = c["daily_budget"] * (days_running(c, today) if (c.get("start") or c.get("stop")) else left)
             elif c.get("budget_remaining"):
                 f = c["budget_remaining"]
             else:

@@ -31,6 +31,13 @@ class CapTest(Base):
         self.assertEqual(core.days_left(TODAY), 10)
         self.assertEqual(core.days_left(date(2026, 11, 30)), 1)
 
+    def test_projection_counts_only_the_days_a_campaign_runs_this_month(self):
+        s = snap(0, [{"id": "1", "name": "ends", "running": True, "daily_budget": 4, "stop": "2026-11-25T23:59:00-0600"},
+                     {"id": "2", "name": "next month", "running": True, "daily_budget": 4, "start": "2026-12-02T07:00:00-0600"},
+                     {"id": "3", "name": "starts later", "running": True, "daily_budget": 4, "start": "2026-11-28"}])
+        # Nov 21–25 = 5 days, December = 0, Nov 28–30 = 3 days
+        self.assertEqual(core.committed(s, TODAY)[:2], (0.0, 32.0))
+
     def test_projection_counts_running_daily_and_lifetime_budgets(self):
         s = snap(50, [{"id": "1", "name": "a", "running": True, "daily_budget": 10},
                       {"id": "2", "name": "b", "running": True, "budget_remaining": 40},
