@@ -8,6 +8,8 @@ Token: META_ADS_TOKEN (a system user token). Reading needs `ads_read`; pause / r
   GET  /act_{id}/campaigns?fields=id,name,status,effective_status,objective,daily_budget,lifetime_budget,budget_remaining,...
   GET  /act_{id}/adsets?fields=campaign_id,effective_status,daily_budget,lifetime_budget,budget_remaining  (ad-set budgets)
   GET  /act_{id}/insights?level=campaign&date_preset=this_month&fields=campaign_id,spend,impressions,clicks,...,actions
+  GET  /act_{id}/ads?fields=id,name,campaign_id,effective_status,creative{thumbnail_url,image_url,title,body}  (per-ad detail)
+  GET  /act_{id}/insights?level=ad&date_preset=this_month&fields=ad_id,spend,impressions,reach,frequency,...,actions
   POST /{campaign_id}  status=ACTIVE|PAUSED   ·   daily_budget=<cents>
 """
 import os
@@ -62,6 +64,46 @@ def _money(v):
         return None
 
 
+def _num(v, cast=float):
+    try:
+        return cast(float(v))
+    except (TypeError, ValueError):
+        return None
+
+
+def _ads(act, results_types):
+    """Per-ad detail for the dashboard's campaign drill-down: creative + this month's numbers, grouped by campaign.
+    Best effort: a failure here leaves the campaign rows without ads instead of failing the pull."""
+    ads = _all(f"{act}/ads", {"fields": "id,name,campaign_id,effective_status,"
+                                        "creative{thumbnail_url,image_url,title,body}"})
+    ins = _all(f"{act}/insights", {"level": "ad", "date_preset": "this_month",
+                                   "fields": "ad_id,spend,impressions,reach,frequency,clicks,inline_link_clicks,"
+                                             "ctr,cpc,cpm,actions"})
+    by_ins = {i["ad_id"]: i for i in ins}
+    acc = act.removeprefix("act_")
+    out = {}
+    for a in ads:
+        i, cr = by_ins.get(a["id"], {}), a.get("creative") or {}
+        spend = round(_num(i.get("spend")) or 0.0, 2)
+        res = action(i.get("actions"), results_types)
+        link = _num(i.get("inline_link_clicks"), int) or 0
+        out.setdefault(a.get("campaign_id"), []).append({
+            "id": a["id"], "name": a.get("name", ""), "status": a.get("effective_status"),
+            "running": a.get("effective_status") == "ACTIVE",
+            "image": cr.get("image_url") or cr.get("thumbnail_url"), "title": cr.get("title"), "body": cr.get("body"),
+            "spend": spend, "impressions": _num(i.get("impressions"), int) or 0, "reach": _num(i.get("reach"), int) or 0,
+            "frequency": round(_num(i.get("frequency")) or 0, 2), "link_clicks": link,
+            "ctr": round(_num(i.get("ctr")) or 0, 2), "cpc": round(_num(i.get("cpc")) or 0, 2) or None,
+            "cpm": round(_num(i.get("cpm")) or 0, 2) or None,
+            "landing_page_views": action(i.get("actions"), ACTIONS["landing_page_views"]),
+            "results": res, "cost_per_result": round(spend / res, 2) if res else None,
+            "manage_url": f"https://adsmanager.facebook.com/adsmanager/manage/ads?act={acc}&selected_ad_ids={a['id']}",
+        })
+    for rows in out.values():
+        rows.sort(key=lambda r: (not r["running"], -r["spend"], -r["impressions"]))
+    return out
+
+
 def pull(account, goal="leads"):
     act = _act(account)
     info = _call("GET", act, {"fields": "name,currency,account_status,amount_spent,spend_cap"})
@@ -97,8 +139,16 @@ def pull(account, goal="leads"):
             "clicks": int(float(i.get("inline_link_clicks") or i.get("clicks") or 0)),
             "results": res, "cost_per_result": round(spend / res, 2) if res else None,
         })
+    try:
+        per_ad = _ads(act, results_types)
+    except RuntimeError as err:
+        per_ad, ads_note = {}, f"per-ad detail unavailable: {err}"
+    else:
+        ads_note = None
+    for r in rows:
+        r["ads"] = per_ad.get(r["id"], [])
     rows.sort(key=lambda r: (not r["running"], -(r["month_spend"] or 0)))
-    return {"ok": True, "account": act, "name": info.get("name"), "currency": info.get("currency"),
+    return {"ads_note": ads_note,"ok": True, "account": act, "name": info.get("name"), "currency": info.get("currency"),
             "account_status": info.get("account_status"), "month_spend": round(sum(r["month_spend"] for r in rows), 2),
             "result_label": goal, "campaigns": rows,
             "manage_url": f"https://adsmanager.facebook.com/adsmanager/manage/campaigns?act={act.removeprefix('act_')}"}

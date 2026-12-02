@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { flashId } from "@/lib/flash";
 import { ago, when } from "@/lib/format";
-import { MANUAL_PLATFORMS, PLATFORM_NAMES, usd, type Account, type Brief, type Campaign, type Paid, type PaidPlatform } from "@/lib/paid-format";
+import { MANUAL_PLATFORMS, PLATFORM_NAMES, usd, type Account, type AdRow, type Brief, type Campaign, type Paid, type PaidPlatform } from "@/lib/paid-format";
 
 const GOALS = ["leads", "sales", "traffic", "awareness", "messages", "calls"];
 type Msg = { ok: boolean; text: string } | null;
@@ -399,10 +399,19 @@ function ManualCard({ account, local, busy, act }: { account?: Account; local: b
 
 function Row({ c, platform, local, busy, act }: { c: Campaign; platform: PaidPlatform; local: boolean; busy: string; act: (key: string, body: object) => void }) {
   const key = `${platform}:${c.id}`;
+  const [open, setOpen] = useState(false);
+  const ads = c.ads ?? [];
   const budget = c.daily_budget ? `${usd(c.daily_budget, 2)}/day` : c.budget_remaining ? `${usd(c.budget_remaining, 2)} left` : "—";
   return (
+    <>
     <tr className="border-t border-line">
-      <td className="py-1.5 pr-3">{c.name}</td>
+      <td className="py-1.5 pr-3">
+        {ads.length ? (
+          <button onClick={() => setOpen(!open)} className="text-left hover:underline" title="Show each ad with its numbers">
+            <span className="text-muted">{open ? "▾" : "▸"}</span> {c.name} <span className="text-muted">· {ads.length} ad{ads.length > 1 ? "s" : ""}</span>
+          </button>
+        ) : c.name}
+      </td>
       <td className={`pr-3 ${c.running ? "text-above" : "text-muted"}`}>{c.running ? "▶ running" : `⏸ ${c.status.toLowerCase()}`}</td>
       <td className="pr-3 whitespace-nowrap">{budget}{c.budget_level !== "campaign" && c.daily_budget ? <span className="text-muted"> ({c.budget_level}s)</span> : null}</td>
       <td className="pr-3">{usd(c.month_spend, 2)}</td>
@@ -428,6 +437,54 @@ function Row({ c, platform, local, busy, act }: { c: Campaign; platform: PaidPla
         </td>
       )}
     </tr>
+    {open && ads.length > 0 && (
+      <tr className="border-t border-line bg-panel-2/40">
+        <td colSpan={local ? 8 : 7} className="p-3"><AdsDetail c={c} ads={ads} /></td>
+      </tr>
+    )}
+    </>
+  );
+}
+
+const n = (v: number | null | undefined) => (v == null ? "—" : v.toLocaleString("en-US"));
+
+/** The drill-down of one campaign: every ad with its creative and this month's numbers (from the last pull). */
+function AdsDetail({ c, ads }: { c: Campaign; ads: AdRow[] }) {
+  const best = Math.max(...ads.map((a) => (a.impressions >= 300 ? a.ctr : 0)));
+  return (
+    <div>
+      <p className="mb-2 text-[11px] text-muted">
+        {c.start ? `Started ${c.start.slice(0, 10)}` : ""}{c.stop ? ` · ends ${c.stop.slice(0, 10)}` : ""} · numbers are this month, from the last pull
+        (Read again to refresh). Click rate = link clicks ÷ impressions. An ad with under half the best click rate after ~1,000 impressions is a candidate to pause.
+      </p>
+      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+        {ads.map((a) => {
+          const weak = a.impressions >= 1000 && best > 0 && a.ctr < best / 2;
+          return (
+            <div key={a.id} className={`rounded-xl border bg-panel p-3 ${weak ? "border-mega/50" : "border-line"}`}>
+              <div className="flex gap-3">
+                {a.image ? <img src={a.image} alt="" className="h-24 w-20 flex-none rounded object-cover" /> : <div className="h-24 w-20 flex-none rounded bg-panel-2" />}
+                <div className="min-w-0">
+                  <div className="truncate font-medium" title={a.name}>{a.title || a.name}</div>
+                  <div className={`text-[11px] ${a.running ? "text-above" : "text-muted"}`}>{a.running ? "▶ running" : `⏸ ${(a.status || "").toLowerCase().replace(/_/g, " ")}`}{weak ? <span className="text-mega"> · weak click rate</span> : null}</div>
+                  {a.body && <p className="mt-1 line-clamp-3 text-[11px] text-muted" title={a.body}>{a.body}</p>}
+                </div>
+              </div>
+              <table className="mt-2 w-full text-[11px]">
+                <tbody>
+                  <tr><td className="text-muted">spent</td><td className="text-right">{usd(a.spend, 2)}</td><td className="pl-3 text-muted">impressions</td><td className="text-right">{n(a.impressions)}</td></tr>
+                  <tr><td className="text-muted">reach</td><td className="text-right">{n(a.reach)}</td><td className="pl-3 text-muted">frequency</td><td className="text-right">{a.frequency || "—"}</td></tr>
+                  <tr><td className="text-muted">link clicks</td><td className="text-right">{n(a.link_clicks)}</td><td className="pl-3 text-muted">click rate</td><td className="text-right">{a.impressions ? `${a.ctr}%` : "—"}</td></tr>
+                  <tr><td className="text-muted">cost / click</td><td className="text-right">{usd(a.cpc, 2)}</td><td className="pl-3 text-muted">cost / 1,000 views</td><td className="text-right">{usd(a.cpm, 2)}</td></tr>
+                  <tr><td className="text-muted">page views</td><td className="text-right">{n(a.landing_page_views)}</td><td className="pl-3 text-muted">leads</td><td className="text-right">{n(a.results)}{a.cost_per_result ? ` · ${usd(a.cost_per_result, 2)} each` : ""}</td></tr>
+                </tbody>
+              </table>
+              {a.manage_url && <a href={a.manage_url} target="_blank" rel="noreferrer" className="mt-2 inline-block text-[11px] text-rise hover:underline">open this ad in Ads Manager ↗</a>}
+            </div>
+          );
+        })}
+      </div>
+    </div>
   );
 }
 

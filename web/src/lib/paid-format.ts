@@ -13,15 +13,21 @@ export const MANUAL_PLATFORMS: { id: string; name: string; why: string }[] = [
   { id: "other", name: "Other", why: "anything else you pay for (a local paper, a flyer boost…)." },
 ];
 
+export type AdRow = {
+  id: string; name: string; status: string; running: boolean; image?: string | null; title?: string | null; body?: string | null;
+  spend: number; impressions: number; reach: number; frequency: number; link_clicks: number; ctr: number;
+  cpc: number | null; cpm: number | null; landing_page_views: number | null; results: number | null;
+  cost_per_result: number | null; manage_url?: string;
+};
 export type Campaign = {
-  id: string; name: string; status: string; running: boolean; objective?: string | null;
+  id: string; name: string; status: string; running: boolean; objective?: string | null; ads?: AdRow[];
   daily_budget: number | null; budget_remaining: number | null; budget_level: string;
   start?: string | null; stop?: string | null; month_spend: number; impressions: number; clicks: number;
   results: number | null; cost_per_result: number | null; platform?: string; spend_reported?: boolean;
 };
 export type Account = {
   ok: boolean; account?: string; name?: string; currency?: string; account_status?: string | number; month_spend?: number;
-  result_label?: string; campaigns: Campaign[]; manage_url?: string; error?: string; missing?: "account" | "key"; note?: string;
+  result_label?: string; campaigns: Campaign[]; manage_url?: string; ads_note?: string | null; error?: string; missing?: "account" | "key"; note?: string;
 };
 export type LogRow = { at: string; by: string; action: string; platform: string; campaign: string; amount_usd: number | null; text: string };
 export type Brief = { goal?: string; daily_budget_usd?: number; geo?: string; audience?: string; offer?: string; landing?: string; notes?: string };
