@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { flashId } from "@/lib/flash";
 import { ago, when } from "@/lib/format";
-import { PLATFORM_NAMES, usd, type Account, type Brief, type Campaign, type Paid, type PaidPlatform } from "@/lib/paid-format";
+import { MANUAL_PLATFORMS, PLATFORM_NAMES, usd, type Account, type Brief, type Campaign, type Paid, type PaidPlatform } from "@/lib/paid-format";
 
 const GOALS = ["leads", "sales", "traffic", "awareness", "messages", "calls"];
 type Msg = { ok: boolean; text: string } | null;
@@ -86,6 +86,8 @@ export default function PaidView({ paid, local }: { paid: Paid; local: boolean }
         <AccountCard key={pl} platform={pl} account={paid.snapshot?.platforms[pl]} accountId={paid.accounts[pl]}
           local={local} busy={busy} act={act} />
       ))}
+
+      <ManualCard account={paid.snapshot?.platforms.manual} local={local} busy={busy} act={act} />
 
       <BriefForm paid={paid} local={local} />
 
@@ -273,7 +275,8 @@ function AccountCard({ platform, account, accountId, local, busy, act }: {
           )}
         </p>
       )}
-      {platform === "google" && <p className="mt-1 text-[11px] text-muted">Read and changed through the official Google Ads API (login: <code>python -m viral_scout paid auth google</code>). Campaigns on a shared budget can be paused here; their budget is changed in Google Ads, since it moves every campaign on it.</p>}
+      {account?.ok && account.note && <p className="mt-2 text-viral">{account.note}</p>}
+      {platform === "google" && <p className="mt-1 text-[11px] text-muted">Local Services ads (&quot;Google Guaranteed&quot;, pay per lead) show here too once set up on Google: they live in the same account. Read and changed through the official Google Ads API (login: <code>python -m viral_scout paid auth google</code>). Campaigns on a shared budget can be paused here; their budget is changed in Google Ads, since it moves every campaign on it.</p>}
       {account?.ok && (
         <>
           <p className="mt-2 text-muted">{usd(account.month_spend, 2)} this month · {camps.filter((c) => c.running).length} running of {camps.length} campaigns</p>
@@ -294,6 +297,81 @@ function AccountCard({ platform, account, accountId, local, busy, act }: {
           ) : null}
         </>
       )}
+    </section>
+  );
+}
+
+/** Platforms without an API (Nextdoor, Yelp, Thumbtack…): the owner runs them in their apps and records them here,
+ *  so the one monthly cap covers every platform. `paid <p> manual` underneath. */
+function ManualCard({ account, local, busy, act }: { account?: Account; local: boolean; busy: string; act: (key: string, body: object) => void }) {
+  const [plat, setPlat] = useState("nextdoor");
+  const [daily, setDaily] = useState("");
+  const [name, setName] = useState("");
+  const camps = account?.campaigns ?? [];
+  const field = "mt-1 w-full rounded-lg border border-line bg-panel-2 px-2 py-1.5 text-sm text-text";
+  const label = (id?: string) => MANUAL_PLATFORMS.find((x) => x.id === id)?.name ?? id ?? "";
+  return (
+    <section className="rounded-2xl border border-line bg-panel p-4 text-sm">
+      <div className="flex flex-wrap items-center gap-2">
+        <h2 className="font-semibold">Run by hand: Nextdoor, Yelp, Thumbtack…</h2>
+        <span className="rounded-full border border-line px-2 py-0.5 text-[11px] text-muted">no API · counted in the cap</span>
+      </div>
+      <p className="mt-1 text-[11px] text-muted">
+        These platforms only open their ad APIs to approved partners, so you run the ads in their app and record them here.
+        Spend this month = the number you enter from the app, else daily budget × days running. Adding one checks the cap
+        first, like any launch.
+      </p>
+      {camps.length > 0 ? (
+        <div className="mt-2 overflow-x-auto">
+          <table className="w-full text-left text-xs">
+            <thead className="text-muted"><tr><th className="py-1 pr-3">campaign</th><th className="pr-3">status</th><th className="pr-3">budget</th><th className="pr-3">spent (month)</th><th className="pr-3">since</th>{local && <th />}</tr></thead>
+            <tbody>
+              {camps.map((c) => {
+                const key = `manual:${c.id}`;
+                return (
+                  <tr key={c.id} className="border-t border-line">
+                    <td className="py-1.5 pr-3">{c.name.replace(/^[^:]+: /, `${label(c.platform)}: `)}</td>
+                    <td className={`pr-3 ${c.running ? "text-above" : "text-muted"}`}>{c.running ? "▶ running" : "⏸ stopped"}</td>
+                    <td className="pr-3">{c.daily_budget ? `${usd(c.daily_budget, 2)}/day` : "—"}</td>
+                    <td className="pr-3">{usd(c.month_spend, 2)} <span className="text-muted">{c.spend_reported ? "(from the app)" : "(estimate)"}</span></td>
+                    <td className="pr-3">{c.start}</td>
+                    {local && (
+                      <td className="whitespace-nowrap text-right">
+                        <button disabled={!!busy} className="rounded border border-line px-2 py-0.5 hover:bg-panel-2 disabled:opacity-40"
+                          onClick={() => {
+                            const v = window.prompt(`What did "${c.name}" spend this month? (USD, from the ${label(c.platform)} app)`, String(c.month_spend));
+                            if (v) act(key, { action: "manual-spent", campaign: c.id, usd: Number(v) });
+                          }}>{busy === key ? "…" : "Spent…"}</button>
+                        {c.running && (
+                          <button disabled={!!busy} className="ml-1 rounded border border-line px-2 py-0.5 hover:bg-panel-2 disabled:opacity-40"
+                            title="Stop it in the app too" onClick={() => act(key, { action: "manual-stop", campaign: c.id })}>Stopped</button>
+                        )}
+                      </td>
+                    )}
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      ) : <p className="mt-2 text-muted">Nothing recorded yet.</p>}
+      {local && (
+        <div className="mt-3 grid gap-2 sm:grid-cols-[1fr_8rem_2fr_auto] sm:items-end">
+          <label className="text-xs text-muted">Platform
+            <select className={field} value={plat} onChange={(e) => setPlat(e.target.value)}>
+              {MANUAL_PLATFORMS.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+            </select>
+          </label>
+          <label className="text-xs text-muted">Daily budget (USD)<input type="number" min={1} className={field} value={daily} onChange={(e) => setDaily(e.target.value)} /></label>
+          <label className="text-xs text-muted">Name (what it targets)<input className={field} value={name} placeholder="e.g. 4 towns, homeowners 30+" onChange={(e) => setName(e.target.value)} /></label>
+          <button disabled={!!busy || !(Number(daily) > 0) || !name.trim()}
+            onClick={() => act("manual-add", { action: "manual-add", platform: plat, usd: Number(daily), name: name.trim() })}
+            className="rounded-lg border border-line px-3 py-1.5 hover:bg-panel-2 disabled:opacity-40">{busy === "manual-add" ? "Checking the cap…" : "Record"}</button>
+        </div>
+      )}
+      <ul className="mt-3 space-y-0.5 text-[11px] text-muted">
+        {MANUAL_PLATFORMS.filter((x) => x.id !== "other").map((x) => <li key={x.id}><span className="text-text">{x.name}</span>: {x.why}</li>)}
+      </ul>
     </section>
   );
 }

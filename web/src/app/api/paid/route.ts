@@ -39,6 +39,27 @@ export async function POST(req: NextRequest) {
     startDetached(["paid", profile, "ask", extra, "--by", "dashboard"]);
     return NextResponse.json({ ok: true, output: "Claude is on it: follow it on the Activity page. It reads the accounts, plans, checks the cap, then builds the campaign." });
   }
+  if (action.startsWith("manual-")) {                // hand-run platforms (Nextdoor, Yelp…): paid <p> manual …
+    const v = Number(b.usd);
+    let args: string[];
+    if (action === "manual-add") {
+      const name = String(b.name ?? "").trim().slice(0, 120);
+      if (!/^(nextdoor|yelp|thumbtack|angi|bing|other)$/.test(platform) || !name || !Number.isFinite(v) || v <= 0 || v > 10000)
+        return NextResponse.json({ ok: false, output: "platform, a name and a daily budget of 1–10000 USD" }, { status: 400 });
+      args = ["add", platform, String(v), name];
+    } else if (!/^m\d{1,5}$/.test(campaign)) {
+      return NextResponse.json({ ok: false, output: "bad request" }, { status: 400 });
+    } else if (action === "manual-spent") {
+      if (!Number.isFinite(v) || v < 0 || v > 100000) return NextResponse.json({ ok: false, output: "spend: 0–100000 USD" }, { status: 400 });
+      args = ["spent", campaign, String(v)];
+    } else if (action === "manual-stop") {
+      args = ["stop", campaign];
+    } else {
+      return NextResponse.json({ ok: false, output: "bad request" }, { status: 400 });
+    }
+    const r = await runCli(["paid", profile, "manual", ...args, "--by", "dashboard"], undefined, 180_000);
+    return NextResponse.json({ ok: r.code === 0, output: r.output.slice(-1500) }, { status: r.code === 0 ? 200 : r.code === 3 ? 409 : 500 });
+  }
   if (!["pause", "resume", "budget"].includes(action) || !["meta", "google", "tiktok"].includes(platform) || !/^[\w-]{1,40}$/.test(campaign)) {
     return NextResponse.json({ ok: false, output: "bad request" }, { status: 400 });
   }
