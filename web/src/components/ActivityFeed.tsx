@@ -64,20 +64,13 @@ export default function ActivityFeed() {
 
   return (
     <div className="mt-5 space-y-5">
-      <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
-        <span className="relative flex h-2 w-2">
-          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-above opacity-60" />
-          <span className="relative inline-flex h-2 w-2 rounded-full bg-above" />
-        </span>
-        Live: updates every 3 s{updated ? ` · last update ${updated.toLocaleTimeString()}` : ""}
-        {error && <span className="text-mega"> · {error}</span>}
-      </div>
+      {error && <p className="text-xs text-mega">{error}</p>}
 
-      <ApifyPanel a={data.apify} />
+      <ApifyPanel a={data.apify} updated={updated} />
       <MetaPanel m={data.meta} />
 
       <section>
-        <h2 className="mb-2 font-semibold">Running now {running.length > 0 && <span className="text-muted">({running.length})</span>}</h2>
+        <h2 className="mb-2 flex flex-wrap items-center gap-2 font-semibold">Running now {running.length > 0 && <span className="text-muted">({running.length})</span>}<Live updated={updated} every="3 s" /></h2>
         {running.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-line p-6 text-sm text-muted">
             Nothing is running. Scheduled runs are weekly (Monday) and currently paused, and paid runs only start from the
@@ -109,7 +102,20 @@ function StatusPill({ s }: { s: string }) {
   return <span className={`rounded-full border px-2 py-0.5 text-[11px] ${cls[s] ?? "border-line text-muted"}`}>{s.toLowerCase()}</span>;
 }
 
-function ApifyPanel({ a }: { a?: Apify }) {
+/** The pulsing "live" dot with when this card last refreshed. */
+function Live({ updated, every }: { updated: Date | null; every: string }) {
+  return (
+    <span className="flex items-center gap-1.5 text-xs font-normal text-muted">
+      <span className="relative flex h-2 w-2">
+        <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-above opacity-60" />
+        <span className="relative inline-flex h-2 w-2 rounded-full bg-above" />
+      </span>
+      live · every {every}{updated ? ` · ${updated.toLocaleTimeString()}` : ""}
+    </span>
+  );
+}
+
+function ApifyPanel({ a, updated }: { a?: Apify; updated: Date | null }) {
   if (!a) return null;
   if (!a.configured) return <div className="rounded-2xl border border-line bg-panel p-4 text-sm text-muted">Apify: no APIFY_TOKEN, so no paid sources run.</div>;
   if (a.error) return <div className="rounded-2xl border border-line bg-panel p-4 text-sm text-mega">Apify: {a.error}</div>;
@@ -118,7 +124,7 @@ function ApifyPanel({ a }: { a?: Apify }) {
   return (
     <section className="rounded-2xl border border-line bg-panel p-4">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="font-semibold">Apify</h2>
+        <h2 className="flex flex-wrap items-center gap-2 font-semibold">Apify <Live updated={updated} every="3–8 s" /></h2>
         <span className="text-xs text-muted">
           {a.running ? <span className="text-above">{a.running} actor run{a.running > 1 ? "s" : ""} in progress · </span> : null}
           cap per run ${a.cap_per_run} · cycle resets {a.cycle_end}
