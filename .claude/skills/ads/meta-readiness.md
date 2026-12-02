@@ -21,6 +21,26 @@ goal (landing page views, link clicks…) just to get around a readiness rule. T
 Check 3 is the one a new business fails. It's met with free traffic (organic posts, door hangers, Google
 Business Profile, Google Ads once billing works), not by buying traffic on Meta.
 
+## Measuring results: Meta's click-attribution change (March 2026)
+
+Source: https://business.meta.com/news/click-attribution/ ("Simplifying Ad Measurement for a Social-First World",
+2026-03-03). Rolled out from March 2026 to campaigns that optimize for **website or in-store conversions**.
+- **Click-through now means link clicks only.** Before, a like, share or save followed by a conversion counted as
+  a click conversion. Now only a click on the link does.
+- Conversions after a share, save or other non-link click moved into **engage-through attribution** (formerly
+  "engaged-view"). Meta "strongly encourages" using it.
+- **Video engaged view: 5 seconds** (was 10).
+- Billing doesn't change. Attribution windows (7-day click / 1-day view) aren't mentioned, so as far as the page
+  says they're unchanged.
+
+How to use it when judging a website-conversion campaign:
+- Report click-through (link clicks) and engage-through separately, and say which window the numbers use. Add
+  them together only when the owner wants the total.
+- Compare against the site's own lead count and the UTM-tagged leads in the CRM, not against Ads Manager alone.
+  Link-click attribution is close to what third-party tools count.
+- Old numbers from before the change counted more click conversions. Don't compare them with new ones as if
+  they were the same thing.
+
 ## Meta screens and their quirks (learned 2026-12-01)
 
 - **Meta's "Daily spending limit (set by Meta)"** in Billing hub is Meta's own ceiling, based on payment
