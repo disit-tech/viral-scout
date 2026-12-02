@@ -38,6 +38,13 @@ class CapTest(Base):
         # Nov 21–25 = 5 days, December = 0, Nov 28–30 = 3 days
         self.assertEqual(core.committed(s, TODAY)[:2], (0.0, 32.0))
 
+    def test_a_changed_budget_counts_only_until_the_campaign_ends(self):
+        s = snap(0, [{"id": "1", "name": "ends", "running": True, "daily_budget": 4, "stop": "2026-11-25T23:59:00-0600"}])
+        c = s["platforms"]["meta"]["campaigns"][0]
+        ok, _, n = core.check(self.cfg, s, daily_usd=50, skip=("meta", "1"), today=TODAY, days=core.days_running(c, TODAY))
+        self.assertEqual(n["new"], 250.0)                 # $50 × Nov 21–25, not × 10 days
+        self.assertTrue(ok)
+
     def test_projection_counts_running_daily_and_lifetime_budgets(self):
         s = snap(50, [{"id": "1", "name": "a", "running": True, "daily_budget": 10},
                       {"id": "2", "name": "b", "running": True, "budget_remaining": 40},

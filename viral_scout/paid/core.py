@@ -192,8 +192,9 @@ def committed(snap, today=None, skip=None):
     return round(spent, 2), round(future, 2), rows
 
 
-def check(cfg, snap, daily_usd=0.0, lifetime_usd=0.0, skip=None, today=None):
-    """Would a new or changed budget keep the month under the cap? → (ok, message, numbers)."""
+def check(cfg, snap, daily_usd=0.0, lifetime_usd=0.0, skip=None, today=None, days=None):
+    """Would a new or changed budget keep the month under the cap? → (ok, message, numbers).
+    days = how many days of this month the budget will run (an existing campaign's end date); default: the rest."""
     s = settings(cfg)
     if s["cap"] <= 0:
         return False, f"no monthly cap set for {cfg['name']} (paid.monthly_cap_usd): nothing may start", {}
@@ -204,7 +205,7 @@ def check(cfg, snap, daily_usd=0.0, lifetime_usd=0.0, skip=None, today=None):
         return False, f"account currency isn't USD on {', '.join(bad)}; the cap is in USD, so it can't be checked", {}
     stale = [p for p, a in snap.get("platforms", {}).items() if a.get("error") and p in s["accounts"]]
     spent, future, _ = committed(snap, today, skip)
-    new = daily_usd * days_left(today) + lifetime_usd
+    new = daily_usd * (days_left(today) if days is None else days) + lifetime_usd
     total = round(spent + future + new, 2)
     nums = {"cap": s["cap"], "spent": spent, "running": future, "new": round(new, 2), "projected": total,
             "days_left": days_left(today), "unreadable": stale}

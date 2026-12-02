@@ -153,7 +153,8 @@ def change(cfg, cmd, platform, cid, usd=None, by="cli"):
     daily = usd if cmd == "budget" else (c.get("daily_budget") or 0)
     lifetime = 0 if daily else (c.get("budget_remaining") or 0)
     skip = (platform, cid) if c.get("running") else None
-    ok, msg, nums = core.check(cfg, snap, daily_usd=daily, lifetime_usd=lifetime, skip=skip)
+    days = core.days_running(c) if (c.get("start") or c.get("stop")) else None   # an end date this month cuts it
+    ok, msg, nums = core.check(cfg, snap, daily_usd=daily, lifetime_usd=lifetime, skip=skip, days=days)
     if not ok:
         core.log(cfg, "refused", f"{cmd} {c['name']}: {msg}", by, platform, str(cid), usd)
         return 3, f"refused: {msg}"
