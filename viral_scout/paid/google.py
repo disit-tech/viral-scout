@@ -95,11 +95,25 @@ def _search(customer, query, headers):
     return rows
 
 
+NOT_ENABLED = "not yet enabled or has been deactivated"   # Google's CUSTOMER_NOT_ENABLED message
+
+
 def pull(account, goal="leads"):
     c = _cid(account)
     h = _headers()
-    cust = (_search(c, "SELECT customer.descriptive_name, customer.currency_code, customer.status FROM customer", h)
-            or [{}])[0].get("customer", {})
+    try:
+        cust = (_search(c, "SELECT customer.descriptive_name, customer.currency_code, customer.status FROM customer", h)
+                or [{}])[0].get("customer", {})
+    except RuntimeError as err:
+        # An account Google hasn't enabled (setup or billing never finished) or has closed can't serve ads, so it
+        # counts as $0 instead of making the whole month "can't be totalled" and blocking Meta. Caveat: a closed
+        # account's spend from earlier in the month isn't readable any more.
+        if NOT_ENABLED not in str(err):
+            raise
+        return {"ok": True, "account": c, "name": None, "currency": "USD", "account_status": "NOT_ENABLED",
+                "month_spend": 0.0, "result_label": "conversions", "campaigns": [],
+                "note": "account not enabled: finish setup and billing in Google Ads; it can't spend until then",
+                "manage_url": f"https://ads.google.com/aw/campaigns?ocid={c}"}
     camps = _search(c, "SELECT campaign.id, campaign.name, campaign.status, campaign.serving_status, "
                        "campaign.advertising_channel_type, campaign.start_date, campaign.end_date, campaign_budget.id, "
                        "campaign_budget.amount_micros, campaign_budget.total_amount_micros, "

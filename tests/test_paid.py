@@ -131,5 +131,61 @@ class GoogleTest(unittest.TestCase):
         self.assertEqual(by["1"]["budget_level"], "shared budget")                      # no Budget button
         self.assertEqual(core.committed({"platforms": {"google": a}}, TODAY)[1], 200.0)  # 20/day × 10 days, once
 
+    def test_an_account_google_has_not_enabled_counts_as_zero_and_does_not_block_the_cap(self):
+        from viral_scout.paid import google
+        err = RuntimeError("Google Ads: The customer account can't be accessed because it is not yet enabled or has been deactivated.")
+        with mock.patch.object(google, "_headers", return_value={}), mock.patch.object(google, "_search", side_effect=err):
+            a = google.pull("555-000-1111")
+        self.assertTrue(a["ok"])
+        self.assertEqual((a["month_spend"], a["campaigns"], a["account_status"]), (0.0, [], "NOT_ENABLED"))
+        cfg = {"name": "demo", "paid": {"monthly_cap_usd": 150, "accounts": {"meta": "act_1", "google": "555-000-1111"}}}
+        ok, msg, _ = core.check(cfg, snap(0, google=a), daily_usd=5, today=TODAY)
+        self.assertTrue(ok, msg)
+
+    def test_other_google_errors_still_raise(self):
+        from viral_scout.paid import google
+        with mock.patch.object(google, "_headers", return_value={}), \
+                mock.patch.object(google, "_search", side_effect=RuntimeError("Google Ads: permission denied")):
+            with self.assertRaises(RuntimeError):
+                google.pull("1")
+
+
+class ManualTest(Base):
+    def test_estimate_counts_days_before_today_and_the_cap_counts_the_days_left(self):
+        rows = [{"id": "m1", "platform": "nextdoor", "name": "towns", "daily_usd": 1.0, "start": "2026-11-15", "stop": None}]
+        m = core.manual_snapshot(rows, TODAY)
+        c = m["campaigns"][0]
+        self.assertEqual((m["month_spend"], c["running"], c["daily_budget"]), (6.0, True, 1.0))   # Nov 15-20
+        self.assertEqual(core.committed({"platforms": {"manual": m}}, TODAY)[:2], (6.0, 10.0))
+
+    def test_reported_spend_wins_and_a_stopped_one_adds_nothing_ahead(self):
+        rows = [{"id": "m1", "platform": "yelp", "name": "x", "daily_usd": 5.0, "start": "2026-10-20", "stop": "2026-11-05",
+                 "spent": {"2026-11": 18.5}}]
+        m = core.manual_snapshot(rows, TODAY)
+        self.assertEqual((m["month_spend"], m["campaigns"][0]["running"]), (18.5, False))
+        self.assertEqual(core.committed({"platforms": {"manual": m}}, TODAY)[:2], (18.5, 0.0))
+        rows[0]["spent"] = {}
+        self.assertEqual(core.manual_snapshot(rows, TODAY)["month_spend"], 25.0)   # Nov 1-5 × $5, nothing from October
+
+    def test_add_is_refused_over_the_cap_and_recorded_under_it(self):
+        self.cfg["paid"]["monthly_cap_usd"] = 100
+        base = snap(50)
+        with mock.patch.object(cli, "pull", side_effect=lambda cfg, quiet=False: {**base, "platforms": {
+                **base["platforms"], **({"manual": core.manual_snapshot(core.manual_list(cfg))} if core.manual_list(cfg) else {})}}), \
+                mock.patch.object(cli, "export"):
+            code, msg = cli.manual(self.cfg, ["add", "nextdoor", "99", "too much"])
+            self.assertEqual(code, 3, msg)
+            self.assertEqual(core.manual_list(self.cfg), [])
+            code, msg = cli.manual(self.cfg, ["add", "nextdoor", "1", "towns"])
+            self.assertEqual(code, 0, msg)
+            self.assertEqual(core.manual_list(self.cfg)[0]["daily_usd"], 1.0)
+            code, msg = cli.manual(self.cfg, ["spent", "m1", "3.25"])
+            self.assertEqual(code, 0, msg)
+            code, msg = cli.manual(self.cfg, ["stop", "m1"])
+            self.assertEqual(code, 0, msg)
+            self.assertTrue(core.manual_list(self.cfg)[0]["stop"])
+            self.assertEqual(cli.manual(self.cfg, ["add", "myspace", "1", "x"])[0], 2)
+
+
 if __name__ == "__main__":
     unittest.main()

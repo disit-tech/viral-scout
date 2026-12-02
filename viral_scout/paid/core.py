@@ -31,7 +31,11 @@ from pathlib import Path
 from .. import config
 
 PLATFORMS = ("meta", "google", "tiktok")
-NAMES = {"meta": "Meta (Facebook + Instagram)", "google": "Google Ads", "tiktok": "TikTok Ads"}
+# Ad platforms with no API for a small business (Nextdoor's Ads API is partner-only, Yelp's and Thumbtack's too):
+# the owner runs them in their apps and records them here (`paid <p> manual …`), so the cap still covers them.
+MANUAL = ("nextdoor", "yelp", "thumbtack", "angi", "bing", "other")
+NAMES = {"meta": "Meta (Facebook + Instagram)", "google": "Google Ads (search + Local Services)", "tiktok": "TikTok Ads",
+         "manual": "Run by hand (Nextdoor, Yelp, Thumbtack…)"}
 GOALS = ("leads", "sales", "traffic", "awareness", "messages", "calls")
 
 
@@ -96,6 +100,50 @@ def read_log(cfg, limit=50):
         except ValueError:
             continue
     return list(reversed(out))
+
+
+def manual_path(cfg):
+    return folder() / f"{cfg['name']}-manual.json"
+
+
+def manual_list(cfg):
+    """Campaigns the owner runs by hand: [{id, platform, name, daily_usd, start, stop, spent: {"YYYY-MM": usd}}]."""
+    try:
+        return json.loads(manual_path(cfg).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+
+
+def manual_save(cfg, rows):
+    manual_path(cfg).write_text(json.dumps(rows, ensure_ascii=False, indent=1), encoding="utf-8")
+
+
+def manual_snapshot(rows, today=None):
+    """The hand-run campaigns as one snapshot platform, so `committed` and `check` count them like the API ones.
+    Spend this month = what the owner reported for the month, else daily budget × the days it ran before today."""
+    t = today or date.today()
+    month, first = f"{t:%Y-%m}", t.replace(day=1)
+    out = []
+    for r in rows:
+        start = date.fromisoformat(r["start"])
+        stop = date.fromisoformat(r["stop"]) if r.get("stop") else None
+        running = start <= t and (stop is None or stop >= t)
+        reported = (r.get("spent") or {}).get(month)
+        if reported is not None:
+            spend = float(reported)
+        else:
+            a, b = max(start, first), min(t.toordinal() - 1, stop.toordinal() if stop else t.toordinal() - 1)
+            spend = max(0, b - a.toordinal() + 1) * float(r["daily_usd"])
+        if not running and not spend:
+            continue
+        out.append({"id": r["id"], "name": f"{r['platform']}: {r['name']}", "platform": r["platform"],
+                    "status": "RUNNING (by hand)" if running else "stopped", "running": running,
+                    "daily_budget": float(r["daily_usd"]) if running else None, "budget_remaining": None,
+                    "budget_level": "manual", "start": r["start"], "stop": r.get("stop"),
+                    "month_spend": round(spend, 2), "spend_reported": reported is not None,
+                    "results": None, "cost_per_result": None})
+    return {"ok": True, "currency": "USD", "month_spend": round(sum(x["month_spend"] for x in out), 2),
+            "result_label": "leads (track them in the CRM)", "campaigns": out}
 
 
 def days_left(today=None):

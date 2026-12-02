@@ -85,6 +85,25 @@ It also refuses when no cap is set, when an account isn't in USD (the cap is USD
 
 As a second backstop outside viral-scout, set an account spending limit in each platform's billing settings.
 
+A Google Ads account that Google hasn't enabled yet (setup or billing never finished) or has closed answers "not yet enabled or has been deactivated". It can't serve ads, so the pull counts it as $0 with a note instead of blocking the cap for the other platforms. (A closed account's spend from earlier in the month is no longer readable.)
+
+### Google Local Services Ads
+
+Local Services ("Google Guaranteed") campaigns live in the same Google Ads account, so the pull reads them with the search campaigns (channel `LOCAL_SERVICES`) and the cap counts their budget and spend. The profile itself (background check, licence, insurance) is set up by the owner on Google; there is no API for that step.
+
+### Platforms without an API (Nextdoor, Yelp, Thumbtack…)
+
+Nextdoor's, Yelp's and Thumbtack's ad APIs are for approved partners and agencies only, and scraping a logged-in ads account is off limits (official access only). The owner runs these in the app and records them, so the one monthly cap still covers every platform:
+
+```
+paid <profile> manual add nextdoor 1 "two towns, homeowners 30+"   # cap check first; exit 3 = refused
+paid <profile> manual spent m1 12.40                                      # the real number from the app this month
+paid <profile> manual stop m1                                             # stopped in the app today
+paid <profile> manual                                                     # list
+```
+
+Until a real number is reported, the month's spend is estimated as daily budget × the days it ran before today. The records live in `data/paid/<profile>-manual.json`, every change goes to the change log, and the pull adds them as the `manual` platform. The autopilot never touches them (it can't), but its cap checks count them.
+
 ## Autopilot (daily job)
 
 The owner's opt-in per business: `paid.autopilot.enabled: true`. The task `viral-scout <p>.paid` (`jobs <p> install-plan`, or the Schedule page) runs `paid <p> autopilot` daily at `paid.autopilot.at`. While `enabled` is false it only reports.

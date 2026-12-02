@@ -8,6 +8,7 @@
   budget <platform> <campaign_id> <daily_usd>   only if the month stays under the cap
   log <action> "<text>" [--platform p] [--campaign id] [--amount usd]   record a change made elsewhere (e.g. Claude
                                      launching through Meta's ads MCP)
+  manual [add|spent|stop …]          campaigns run by hand on Nextdoor, Yelp, Thumbtack… (no API): counted in the cap
   ask ["extra"]                      Claude builds and (within the cap) launches one campaign from the brief (headless)
   enforce                            pause campaigns created today while the month is over the cap
   every change command takes --by <who> (dashboard | claude | cli) for the log.
@@ -45,7 +46,14 @@ def pull(cfg, quiet=False):
         if not quiet:
             a = snap["platforms"][p]
             print(f"  {core.NAMES[p]}: " + (f"{len(a['campaigns'])} campaigns, ${a['month_spend']:.2f} this month"
-                                            if a.get("ok") else a.get("error", "")))
+                                            + (f" ({a['note']})" if a.get("note") else "") if a.get("ok") else a.get("error", "")))
+    rows = core.manual_list(cfg)
+    if rows:                                         # hand-run platforms count toward the same cap
+        snap["platforms"]["manual"] = core.manual_snapshot(rows)
+        if not quiet:
+            a = snap["platforms"]["manual"]
+            print(f"  {core.NAMES['manual']}: {sum(c['running'] for c in a['campaigns'])} running, "
+                  f"${a['month_spend']:.2f} this month")
     core.save(cfg, snap)
     export(cfg)
     return snap
@@ -155,6 +163,64 @@ def change(cfg, cmd, platform, cid, usd=None, by="cli"):
     return 0, msg
 
 
+MANUAL_USAGE = """paid <profile> manual                                   list the campaigns run by hand
+paid <profile> manual add <platform> <daily_usd> "<name>" [--start YYYY-MM-DD]   cap check first; refused if over
+paid <profile> manual spent <id> <usd> [--month YYYY-MM]  the real spend from the app (replaces the estimate)
+paid <profile> manual stop <id>                           stopped in the app today
+platforms: """ + ", ".join(core.MANUAL)
+
+
+def manual(cfg, args, by="cli"):
+    """Campaigns on platforms without an API (Nextdoor, Yelp…): recorded so the monthly cap covers them. → (code, msg)."""
+    from datetime import date
+    rows = core.manual_list(cfg)
+    if not args:
+        if not rows:
+            return 0, "no campaigns run by hand\n\n" + MANUAL_USAGE
+        snap = core.manual_snapshot(rows)
+        out = [f"{c['id']}  {'▶' if c['running'] else '⏸'} {c['name']} · "
+               + (f"${c['daily_budget']:.2f}/day · " if c.get("daily_budget") else "")
+               + f"${c['month_spend']:.2f} this month ({'reported' if c['spend_reported'] else 'estimated'})"
+               for c in snap["campaigns"]]
+        return 0, "\n".join(out or ["nothing running or spent this month"])
+    sub, rest = args[0], list(args[1:])
+    if sub == "add":
+        start = _opt(rest, "--start", default=date.today().isoformat())
+        if len(rest) < 3 or rest[0] not in core.MANUAL:
+            return 2, MANUAL_USAGE
+        plat, daily, name = rest[0], float(rest[1]), rest[2]
+        date.fromisoformat(start)
+        snap = pull(cfg, quiet=True)
+        ok, msg, _ = core.check(cfg, snap, daily_usd=daily)
+        if not ok:
+            core.log(cfg, "refused", f"manual {plat} '{name}' ${daily:.2f}/day: {msg}", by, plat, "", daily)
+            return 3, f"refused: {msg}"
+        rid = f"m{len(rows) + 1}"
+        rows.append({"id": rid, "platform": plat, "name": name, "daily_usd": daily, "start": start, "stop": None, "spent": {}})
+        core.manual_save(cfg, rows)
+        core.log(cfg, "launch", f"by hand on {plat}: '{name}' ${daily:.2f}/day ({msg})", by, plat, rid, daily)
+        pull(cfg, quiet=True)
+        return 0, f"recorded {rid}: {plat} '{name}' ${daily:.2f}/day ({msg}). Now start it in the {plat} app with the same budget."
+    row = next((r for r in rows if rest and r["id"] == rest[0]), None)
+    if sub in ("spent", "stop") and not row:
+        return 2, f"no hand-run campaign {rest[0] if rest else '?'}: `paid {cfg['name']} manual` lists them"
+    if sub == "spent" and len(rest) >= 2:
+        month = _opt(rest, "--month", default=f"{date.today():%Y-%m}")
+        row.setdefault("spent", {})[month] = float(rest[1])
+        core.manual_save(cfg, rows)
+        core.log(cfg, "spend", f"{row['platform']} '{row['name']}': ${float(rest[1]):.2f} in {month} (from the app)",
+                 by, row["platform"], row["id"], float(rest[1]))
+        pull(cfg, quiet=True)
+        return 0, f"{row['id']}: ${float(rest[1]):.2f} spent in {month}"
+    if sub == "stop":
+        row["stop"] = date.today().isoformat()
+        core.manual_save(cfg, rows)
+        core.log(cfg, "pause", f"stopped by hand on {row['platform']}: '{row['name']}'", by, row["platform"], row["id"])
+        pull(cfg, quiet=True)
+        return 0, f"{row['id']} stopped today; it no longer counts for the days ahead"
+    return 2, MANUAL_USAGE
+
+
 def main(argv):
     if argv[:1] == ["connectors"]:                  # which Claude connectors are signed in (Paid ads setup checklist)
         print(json.dumps(connectors(), ensure_ascii=False))
@@ -186,7 +252,7 @@ def main(argv):
         print(f"{cfg['name']}: cap ${d['cap']:.0f}/month · spent ${d['month']['spent']:.2f} · running campaigns will add "
               f"${d['month']['running']:.2f} by month end · {d['month']['check']}")
         for p, a in snap["platforms"].items():
-            print(f"\n{core.NAMES[p]}: " + ("" if a.get("ok") else a.get("error", "")))
+            print(f"\n{core.NAMES.get(p, p)}: " + (a.get("note", "") if a.get("ok") else a.get("error", "")))
             for c in a.get("campaigns") or []:
                 if c["running"] or c["month_spend"]:
                     b = f"${c['daily_budget']:.2f}/day" if c.get("daily_budget") else (
@@ -221,6 +287,10 @@ def main(argv):
         paused = ask.enforce(cfg, datetime.now(timezone.utc).replace(hour=0, minute=0, second=0), by)
         print(f"paused: {', '.join(paused)}" if paused else "nothing to pause")
         return 0
+    if cmd == "manual":
+        code, msg = manual(cfg, args, by)
+        print(msg)
+        return code
     if cmd == "log":
         if len(args) < 2:
             print('usage: paid <profile> log <action> "<text>" [--platform p] [--campaign id] [--amount usd]')
