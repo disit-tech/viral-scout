@@ -12,6 +12,12 @@ Competitors' ads are the ads scout (`/viral-scout <profile> ads`); this skill is
 
 ## Hard rules
 
+0. **Readiness gate (Meta).** Before building any Meta campaign, read `meta-readiness.md` in this skill's folder
+   and Meta's guide (https://www.facebook.com/business/m/conversion-campaign). Every check must pass: pixel firing,
+   Lead event set up, **≥ 50 events a week** on the optimization event, Conversions API on, a budget that can reach
+   50 a week, and creative the owner approved. Any check fails → don't build, don't launch, and don't switch the
+   optimization goal to get around it. Tell the owner what's missing and stop. A request to "run an ad" doesn't
+   override this.
 1. **The cap.** Before you launch, resume or raise anything, run
    `python -m viral_scout paid <profile> cap <daily_usd>` (or `--lifetime <usd>` for a lifetime budget).
    Exit code 3 / "REFUSED" → do not create or start it. Say why (the numbers it printed) and stop.

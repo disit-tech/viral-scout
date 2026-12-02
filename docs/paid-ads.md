@@ -9,6 +9,16 @@ Each business's own ad accounts on Meta (Facebook and Instagram), Google Ads and
 | CLI | `python -m viral_scout paid <profile> pull \| status \| cap \| pause \| resume \| budget \| log \| ask \| enforce \| autopilot` |
 | Data | `data/paid/<profile>.json` (last read), `data/paid/<profile>-log.jsonl` (every change), `web/data/paid/<profile>.json` (dashboard) |
 
+## Before the first Meta campaign: is the account ready?
+
+Meta's own guide (https://www.facebook.com/business/m/conversion-campaign) has preconditions: a working pixel, the
+conversion event set up, **at least 50 events a week** on the event the campaign optimizes for, and the
+Conversions API. Claude checks all of them before building anything, and refuses to launch while one fails.
+Switching to a "cheaper" goal such as landing page views to get around the rule doesn't count. The checklist,
+how to verify each item, and the quirks of Meta's screens (the uneditable "daily spending limit", "ads approved"
+emails for paused ads, the CAPI token wizard) are in
+[`.claude/skills/ads/meta-readiness.md`](../.claude/skills/ads/meta-readiness.md).
+
 ## Two ways in
 
 Claude and the dashboard reach the accounts differently, because the dashboard can't use Claude's connectors:
