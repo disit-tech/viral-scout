@@ -462,7 +462,20 @@ const pct = (a: number | null | undefined, b: number | null | undefined) => (a !
 const TYPICAL_LEAD_RATE = 0.05;   // a local-service landing page turns roughly 2-10% of visitors into a text, call or form
 
 type Verdict = "good" | "ok" | "bad" | "early" | "";
-const TONE: Record<Verdict, string> = { good: "text-above", ok: "text-text", bad: "text-mega", early: "text-muted", "": "text-muted" };
+const PILL: Record<Verdict, string> = {
+  good: "bg-above/15 text-above ring-above/40", ok: "bg-viral/15 text-viral ring-viral/40", bad: "bg-mega/15 text-mega ring-mega/40",
+  early: "bg-panel-2 text-muted ring-line", "": "bg-rise/10 text-rise ring-rise/30",
+};
+const VERDICT_WORD: Record<Verdict, string> = { good: "good", ok: "ok", bad: "weak", early: "too early", "": "" };
+/** One colour per funnel stage, so each row shows which step of the funnel it measures. */
+type Stage = "see" | "click" | "visit" | "lead" | "money";
+const STAGE: Record<Stage, { label: string; text: string; border: string; bg: string }> = {
+  see: { label: "seen", text: "text-rise", border: "border-rise", bg: "bg-rise/10" },
+  click: { label: "clicked", text: "text-viral", border: "border-viral", bg: "bg-viral/10" },
+  visit: { label: "on the site", text: "text-[#b48cff]", border: "border-[#b48cff]", bg: "bg-[#b48cff]/10" },
+  lead: { label: "lead", text: "text-above", border: "border-above", bg: "bg-above/10" },
+  money: { label: "money", text: "text-mega", border: "border-mega", bg: "bg-mega/10" },
+};
 
 /** The campaign's funnel as rates and formulas, with rough benchmarks for a small local-service Meta campaign
  *  (these are rules of thumb, not Meta's numbers) and the break-even maths from the profile's paid.economics. */
@@ -484,42 +497,68 @@ function Rates({ c, ads }: { c: Campaign; ads: AdRow[] }) {
   const v = (x: number | null, good: (x: number) => boolean, bad: (x: number) => boolean): Verdict =>
     x == null ? "" : early ? "early" : good(x) ? "good" : bad(x) ? "bad" : "ok";
 
-  const rows: { name: string; f: string; val: string; bench: string; verdict: Verdict; why: string }[] = [
-    { name: "Click rate (CTR)", f: "link clicks ÷ impressions", val: pct(clicks, imp), bench: "1–2% is typical",
+  const rows: { name: string; f: string; val: string; bench: string; verdict: Verdict; why: string; stage: Stage }[] = [
+    { stage: "click", name: "Click rate (CTR)", f: "link clicks ÷ impressions", val: pct(clicks, imp), bench: "1–2% is typical",
       verdict: v(ctr, (x) => x >= 0.015, (x) => x < 0.008), why: "Does the picture and first line stop the scroll? Low = change the creative." },
-    { name: "Cost per click (CPC)", f: "spend ÷ link clicks", val: usd(cpc, 2), bench: "$1–2 is typical",
+    { stage: "click", name: "Cost per click (CPC)", f: "spend ÷ link clicks", val: usd(cpc, 2), bench: "$1–2 is typical",
       verdict: v(cpc, (x) => x <= 1, (x) => x > (maxCpc ?? 3)), why: maxCpc ? `Above ${usd(maxCpc, 2)} a click loses money at your numbers (max CPC below).` : "What each visitor costs you." },
-    { name: "Cost per 1,000 views (CPM)", f: "spend ÷ impressions × 1,000", val: usd(cpm, 2), bench: "$10–25 locally",
+    { stage: "see", name: "Cost per 1,000 views (CPM)", f: "spend ÷ impressions × 1,000", val: usd(cpm, 2), bench: "$10–25 locally",
       verdict: v(cpm, (x) => x <= 15, (x) => x > 30), why: "The price of the audience. High = small or competitive audience; not fixed by the creative." },
-    { name: "Frequency", f: "impressions ÷ reach", val: freq ? freq.toFixed(2) : "—", bench: "under 3",
+    { stage: "see", name: "Frequency", f: "impressions ÷ reach", val: freq ? freq.toFixed(2) : "—", bench: "under 3",
       verdict: freq == null ? "" : freq > 3 ? "bad" : "good", why: "How often the same person saw it. Above 3, people tune out and the click rate drops." },
-    { name: "Landing rate", f: "page views ÷ link clicks", val: pct(lpv, clicks), bench: "70%+",
+    { stage: "visit", name: "Landing rate", f: "page views ÷ link clicks", val: pct(lpv, clicks), bench: "70%+",
       verdict: v(land, (x) => x >= 0.7, (x) => x < 0.5), why: "Clickers who waited for the page to load. Low = slow page or accidental clicks." },
-    { name: "Cost per page view", f: "spend ÷ page views", val: usd(cplpv, 2), bench: "$1–3",
+    { stage: "visit", name: "Cost per page view", f: "spend ÷ page views", val: usd(cplpv, 2), bench: "$1–3",
       verdict: v(cplpv, (x) => x <= 1.5, (x) => x > 4), why: "What a real visitor on your site costs." },
-    { name: "Lead rate", f: "leads ÷ page views", val: pct(leads, lpv), bench: "2–10%",
+    { stage: "lead", name: "Lead rate", f: "leads ÷ page views", val: pct(leads, lpv), bench: "2–10%",
       verdict: lpv < 20 ? "early" : v(leadRate, (x) => x >= 0.05, (x) => x < 0.02), why: "Does the page turn visitors into texts, calls or forms? Low = fix the page or offer, not the ad. Texts count only once logged in the CRM." },
-    { name: "Cost per lead (CPL)", f: "spend ÷ leads", val: cpl ? usd(cpl, 2) : leads ? "—" : "no leads yet", bench: breakEven ? `under ${usd(breakEven, 0)} (break-even)` : "$20–60 for handyman work",
+    { stage: "lead", name: "Cost per lead (CPL)", f: "spend ÷ leads", val: cpl ? usd(cpl, 2) : leads ? "—" : "no leads yet", bench: breakEven ? `under ${usd(breakEven, 0)} (break-even)` : "$20–60 for handyman work",
       verdict: cpl == null ? "" : breakEven ? (cpl <= breakEven ? "good" : "bad") : "", why: "The number that matters: what one enquiry costs." },
   ];
   if (breakEven) rows.push(
-    { name: "Break-even cost per lead", f: "job value × margin × close rate", val: usd(breakEven, 2),
+    { stage: "money", name: "Break-even cost per lead", f: "job value × margin × close rate", val: usd(breakEven, 2),
       bench: `${usd(e.job_value_usd!, 0)} × ${Math.round(e.margin! * 100)}% × ${Math.round(e.close_rate! * 100)}%`, verdict: "",
       why: "The most a lead can cost before the ad loses money on the first job." },
-    { name: "Max cost per click", f: "break-even CPL × lead rate × landing rate", val: usd(maxCpc, 2),
+    { stage: "money", name: "Max cost per click", f: "break-even CPL × lead rate × landing rate", val: usd(maxCpc, 2),
       bench: leads >= 3 ? "your lead rate" : `assumes a ${TYPICAL_LEAD_RATE * 100}% lead rate`, verdict: "",
       why: "Pay more than this per click and the ad can't pay for itself." },
   );
-  if (breakEven) rows.push({ name: "Return on ad spend (ROAS)", f: "(leads × close rate × job value) ÷ spend",
+  if (breakEven) rows.push({ stage: "money", name: "Return on ad spend (ROAS)", f: "(leads × close rate × job value) ÷ spend",
     val: spend ? `${((leads * e.close_rate! * e.job_value_usd!) / spend).toFixed(1)}×` : "—", bench: `${(1 / (e.margin || 1)).toFixed(1)}× = break-even`,
     verdict: "", why: `Expected revenue per $1 spent. With a ${Math.round(e.margin! * 100)}% margin it needs ${(1 / e.margin!).toFixed(1)}× to break even.` });
 
+  const order: Stage[] = ["see", "click", "visit", "lead", "money"];
+  rows.sort((a, b) => order.indexOf(a.stage) - order.indexOf(b.stage));
+  const funnel: { stage: Stage; label: string; value: number; rate: string | null }[] = [
+    { stage: "see", label: "impressions", value: imp, rate: null },
+    { stage: "click", label: "link clicks", value: clicks, rate: pct(clicks, imp) },
+    { stage: "visit", label: "page views", value: lpv, rate: pct(lpv, clicks) },
+    { stage: "lead", label: "leads", value: leads, rate: lpv ? pct(leads, lpv) : null },
+  ];
   return (
     <div className="mb-3 rounded-xl border border-line bg-panel p-3">
-      <div className="mb-1 font-medium">Rates and formulas</div>
+      <div className="mb-2 font-medium">Rates and formulas</div>
+      <div className="mb-3 flex flex-wrap items-stretch gap-1.5">
+        {funnel.map((f, i) => (
+          <div key={f.stage} className="flex items-center gap-1.5">
+            {i > 0 && <span className="text-[11px] text-muted">→{f.rate ? <span className={`ml-0.5 ${STAGE[f.stage].text}`}>{f.rate}</span> : null}→</span>}
+            <div className={`min-w-24 rounded-lg border-t-2 ${STAGE[f.stage].border} ${STAGE[f.stage].bg} px-3 py-1.5`}>
+              <div className={`text-lg font-semibold leading-tight ${STAGE[f.stage].text}`}>{n(f.value)}</div>
+              <div className="text-[10px] uppercase tracking-wide text-muted">{f.label}</div>
+            </div>
+          </div>
+        ))}
+        <div className="flex items-center gap-1.5">
+          <span className="text-[11px] text-muted">→</span>
+          <div className={`min-w-24 rounded-lg border-t-2 ${STAGE.money.border} ${STAGE.money.bg} px-3 py-1.5`}>
+            <div className={`text-lg font-semibold leading-tight ${STAGE.money.text}`}>{usd(spend, 2)}</div>
+            <div className="text-[10px] uppercase tracking-wide text-muted">spent{breakEven ? ` · break-even ${usd(breakEven, 0)}/lead` : ""}</div>
+          </div>
+        </div>
+      </div>
       <p className="mb-2 text-[11px] text-muted">
         The funnel: impressions → clicks → page views → leads → jobs. Benchmarks are rough rules of thumb for a small local-service Meta campaign.
-        {early ? ` Under 1,000 impressions (${n(imp)} so far) the rates swing a lot: grey = too early to judge.` : ""}
+        {early ? ` Under 1,000 impressions (${n(imp)} so far) the rates swing a lot: grey = too early to judge; green / amber / red once there's enough data.` : " Green = good, amber = ok, red = weak; blue = a calculated limit."}
         {lpv > 0 && leads === 0 ? ` At a typical ${TYPICAL_LEAD_RATE * 100}% lead rate, ${n(lpv)} page views would bring ~${expected.toFixed(1)} leads, so 0 so far is ${expected < 1 ? "normal" : "below par"}.` : ""}
         {breakEven ? "" : " Add paid.economics (job_value_usd, margin, close_rate) to the profile for break-even maths."}
       </p>
@@ -528,9 +567,14 @@ function Rates({ c, ads }: { c: Campaign; ads: AdRow[] }) {
         <tbody>
           {rows.map((r) => (
             <tr key={r.name} className="border-t border-line align-top">
-              <td className="py-1 pr-3 whitespace-nowrap">{r.name}</td>
+              <td className={`border-l-2 ${STAGE[r.stage].border} py-1 pl-2 pr-3 whitespace-nowrap`}>
+                {r.name}<div className={`text-[10px] ${STAGE[r.stage].text}`}>{STAGE[r.stage].label}</div>
+              </td>
               <td className="pr-3 text-muted">{r.f}</td>
-              <td className={`pr-3 text-right whitespace-nowrap font-medium ${TONE[r.verdict]}`}>{r.val}</td>
+              <td className="pr-3 py-1 text-right whitespace-nowrap">
+                <span className={`inline-block rounded-full px-2 py-0.5 font-semibold ring-1 ${PILL[r.verdict]}`}>{r.val}</span>
+                {VERDICT_WORD[r.verdict] && <div className="mt-0.5 text-[10px] text-muted">{VERDICT_WORD[r.verdict]}</div>}
+              </td>
               <td className="pr-3 text-muted">{r.bench}</td>
               <td className="text-muted">{r.why}</td>
             </tr>
