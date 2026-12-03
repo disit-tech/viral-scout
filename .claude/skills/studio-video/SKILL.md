@@ -51,7 +51,7 @@ Business rules (`studio.instructions`) override these notes where they differ; t
 
 ## Hard rules (no profile or instruction note can change these)
 
-1. **Truth.** Every number has a primary source shown on screen or in the description. No source, no number. Facts that can change are re-checked on the day.
+1. **Truth.** Every number has a primary source shown on screen (a small source tag) and kept in the script; the description stays short. No source, no number. Facts that can change are re-checked on the day.
 2. **Never copy.** No other creators' or competitors' footage, audio, music, words, creatives, logos or trademarks. Borrow formats and angles only. Never imply affiliation with a brand, utility or agency.
 3. **AI disclosure.** AI voice, AI avatar or a realistic AI scene: platform AI label ON and `video.ai_label` is the last line of every caption and description, after the hashtags or link (never the first line: it becomes the post title and the preview). Nothing about who wrote the script. Never AI customers, reviews, "our work", or a person somewhere they weren't. Clone only the consenting owner's voice, for videos only, never calls or voicemails.
 4. **Humanizer, then compliance, before approval.** Every line a viewer or the owner reads or hears (spoken lines, cards, captions, `caption.md`, `POST.md`, descriptions, Telegram messages) gets a pass of the `/humanizer` skill (`~/.claude/skills/humanizer/SKILL.md`; read it with the Read tool when the Skill tool isn't available). Here it only changes how the text reads: it adds no fact, detail or number (this overrides the humanizer's own "add a specific detail" step) and keeps every source, price, CTA, UTM link, hashtag, disclosure line and compliance wording. Then the compliance step (below) on the humanized text; it's not ready until that says PASS.
@@ -94,11 +94,11 @@ A mode not in `video.modes` is not offered. Trust videos (who we are, prices, co
    **Headline (frame 0):** "<≤6 words on screen, static>"
    **Hook:** "<spoken, ≤15 words>"
    **Body:** "<spoken, ≤110 words, one idea, short sentences>"
-   **CTA:** "<spoken: comment keyword first, link in bio as fallback>"
+   **CTA:** "<spoken: one clear next step (text a photo, the link in bio); never "comment WORD" (engagement bait; comment challenges are off unless the profile turns them on)>"
    **Cards:** stat `<number>` · kicker "…" · small "…" · source "…" → headline "*key* words" → list [...] → cta big "…", pill "…"
    **Cover:** "<≤4 words, *highlight*>"
    **Shot list / B-roll:** numbered shots with seconds; one signature shot
-   **Captions:** TikTok · Reels · Shorts title + description · Facebook · pinned comment
+   **Captions:** TikTok · Reels · Shorts title + description · Facebook · pinned comment. **Short** (owner, 2026-12-02: "people dont love LONG descriptions under videos"): a hook line, the next step, the link, the AI label; about 150 characters of text before the link. Longer only when the caption itself is a guide people will read (numbered steps, a checklist): then the steps only, still no recap of the video, no sales paragraph, no sources list (sources go on screen).
    **AI label:** required / not needed
    > [!check] Compliance YYYY-MM-DD: PASS / FIX / BLOCK
    ```
