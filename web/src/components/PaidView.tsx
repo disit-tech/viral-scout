@@ -2,10 +2,10 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useState } from "react";
 import { flashId } from "@/lib/flash";
 import { ago, when } from "@/lib/format";
-import { MANUAL_PLATFORMS, PLATFORM_NAMES, usd, type Account, type AdRow, type Brief, type Campaign, type Paid, type PaidPlatform } from "@/lib/paid-format";
+import { MANUAL_PLATFORMS, PLATFORM_NAMES, usd, type Account, type AdRow, type Brief, type Campaign, type Economics, type Paid, type PaidPlatform } from "@/lib/paid-format";
 
 const GOALS = ["leads", "sales", "traffic", "awareness", "messages", "calls"];
 type Msg = { ok: boolean; text: string } | null;
@@ -82,10 +82,12 @@ export default function PaidView({ paid, local }: { paid: Paid; local: boolean }
 
       <AskClaude paid={paid} local={local} busy={busy} onAsk={(extra) => act("ask", { action: "ask", extra })} />
 
-      {paid.platforms.map((pl) => (
-        <AccountCard key={pl} platform={pl} account={paid.snapshot?.platforms[pl]} accountId={paid.accounts[pl]}
-          local={local} busy={busy} act={act} />
-      ))}
+      <EconCtx.Provider value={paid.economics ?? {}}>
+        {paid.platforms.map((pl) => (
+          <AccountCard key={pl} platform={pl} account={paid.snapshot?.platforms[pl]} accountId={paid.accounts[pl]}
+            local={local} busy={busy} act={act} />
+        ))}
+      </EconCtx.Provider>
 
       <ManualCard account={paid.snapshot?.platforms.manual} local={local} busy={busy} act={act} />
 
@@ -446,7 +448,7 @@ function Row({ c, platform, local, busy, act }: { c: Campaign; platform: PaidPla
     </tr>
     {open && ads.length > 0 && (
       <tr className="border-t border-line bg-panel-2/40">
-        <td colSpan={local ? 8 : 7} className="p-3"><AdsDetail c={c} ads={ads} /></td>
+        <td colSpan={local ? 8 : 7} className="p-3"><Rates c={c} ads={ads} /><AdsDetail c={c} ads={ads} /></td>
       </tr>
     )}
     </>
@@ -455,9 +457,94 @@ function Row({ c, platform, local, busy, act }: { c: Campaign; platform: PaidPla
 
 const n = (v: number | null | undefined) => (v == null ? "—" : v.toLocaleString("en-US"));
 
+const EconCtx = createContext<Economics>({});
+const pct = (a: number | null | undefined, b: number | null | undefined) => (a != null && b ? `${((a / b) * 100).toFixed(1)}%` : "—");
+const TYPICAL_LEAD_RATE = 0.05;   // a local-service landing page turns roughly 2-10% of visitors into a text, call or form
+
+type Verdict = "good" | "ok" | "bad" | "early" | "";
+const TONE: Record<Verdict, string> = { good: "text-above", ok: "text-text", bad: "text-mega", early: "text-muted", "": "text-muted" };
+
+/** The campaign's funnel as rates and formulas, with rough benchmarks for a small local-service Meta campaign
+ *  (these are rules of thumb, not Meta's numbers) and the break-even maths from the profile's paid.economics. */
+function Rates({ c, ads }: { c: Campaign; ads: AdRow[] }) {
+  const e = useContext(EconCtx);
+  const spend = c.month_spend, imp = c.impressions, clicks = c.clicks;
+  const lpv = c.landing_page_views ?? ads.reduce((s, a) => s + (a.landing_page_views ?? 0), 0);
+  const reach = ads.reduce((s, a) => s + a.reach, 0);
+  const leads = c.results ?? 0;
+  const early = imp < 1000;
+  const ctr = imp ? clicks / imp : null, cpc = clicks ? spend / clicks : null, cpm = imp ? (spend / imp) * 1000 : null;
+  const land = clicks ? lpv / clicks : null, cplpv = lpv ? spend / lpv : null;
+  const leadRate = lpv ? leads / lpv : null, cpl = leads ? spend / leads : null;
+  const freq = reach ? imp / reach : null;
+  const breakEven = e.job_value_usd && e.margin && e.close_rate ? e.job_value_usd * e.margin * e.close_rate : null;
+  const usedRate = leadRate && leads >= 3 ? leadRate : TYPICAL_LEAD_RATE;
+  const maxCpc = breakEven ? breakEven * usedRate * (land ?? 0.8) : null;
+  const expected = lpv * TYPICAL_LEAD_RATE;
+  const v = (x: number | null, good: (x: number) => boolean, bad: (x: number) => boolean): Verdict =>
+    x == null ? "" : early ? "early" : good(x) ? "good" : bad(x) ? "bad" : "ok";
+
+  const rows: { name: string; f: string; val: string; bench: string; verdict: Verdict; why: string }[] = [
+    { name: "Click rate (CTR)", f: "link clicks ÷ impressions", val: pct(clicks, imp), bench: "1–2% is typical",
+      verdict: v(ctr, (x) => x >= 0.015, (x) => x < 0.008), why: "Does the picture and first line stop the scroll? Low = change the creative." },
+    { name: "Cost per click (CPC)", f: "spend ÷ link clicks", val: usd(cpc, 2), bench: "$1–2 is typical",
+      verdict: v(cpc, (x) => x <= 1, (x) => x > (maxCpc ?? 3)), why: maxCpc ? `Above ${usd(maxCpc, 2)} a click loses money at your numbers (max CPC below).` : "What each visitor costs you." },
+    { name: "Cost per 1,000 views (CPM)", f: "spend ÷ impressions × 1,000", val: usd(cpm, 2), bench: "$10–25 locally",
+      verdict: v(cpm, (x) => x <= 15, (x) => x > 30), why: "The price of the audience. High = small or competitive audience; not fixed by the creative." },
+    { name: "Frequency", f: "impressions ÷ reach", val: freq ? freq.toFixed(2) : "—", bench: "under 3",
+      verdict: freq == null ? "" : freq > 3 ? "bad" : "good", why: "How often the same person saw it. Above 3, people tune out and the click rate drops." },
+    { name: "Landing rate", f: "page views ÷ link clicks", val: pct(lpv, clicks), bench: "70%+",
+      verdict: v(land, (x) => x >= 0.7, (x) => x < 0.5), why: "Clickers who waited for the page to load. Low = slow page or accidental clicks." },
+    { name: "Cost per page view", f: "spend ÷ page views", val: usd(cplpv, 2), bench: "$1–3",
+      verdict: v(cplpv, (x) => x <= 1.5, (x) => x > 4), why: "What a real visitor on your site costs." },
+    { name: "Lead rate", f: "leads ÷ page views", val: pct(leads, lpv), bench: "2–10%",
+      verdict: lpv < 20 ? "early" : v(leadRate, (x) => x >= 0.05, (x) => x < 0.02), why: "Does the page turn visitors into texts, calls or forms? Low = fix the page or offer, not the ad. Texts count only once logged in the CRM." },
+    { name: "Cost per lead (CPL)", f: "spend ÷ leads", val: cpl ? usd(cpl, 2) : leads ? "—" : "no leads yet", bench: breakEven ? `under ${usd(breakEven, 0)} (break-even)` : "$20–60 for handyman work",
+      verdict: cpl == null ? "" : breakEven ? (cpl <= breakEven ? "good" : "bad") : "", why: "The number that matters: what one enquiry costs." },
+  ];
+  if (breakEven) rows.push(
+    { name: "Break-even cost per lead", f: "job value × margin × close rate", val: usd(breakEven, 2),
+      bench: `${usd(e.job_value_usd!, 0)} × ${Math.round(e.margin! * 100)}% × ${Math.round(e.close_rate! * 100)}%`, verdict: "",
+      why: "The most a lead can cost before the ad loses money on the first job." },
+    { name: "Max cost per click", f: "break-even CPL × lead rate × landing rate", val: usd(maxCpc, 2),
+      bench: leads >= 3 ? "your lead rate" : `assumes a ${TYPICAL_LEAD_RATE * 100}% lead rate`, verdict: "",
+      why: "Pay more than this per click and the ad can't pay for itself." },
+  );
+  if (breakEven) rows.push({ name: "Return on ad spend (ROAS)", f: "(leads × close rate × job value) ÷ spend",
+    val: spend ? `${((leads * e.close_rate! * e.job_value_usd!) / spend).toFixed(1)}×` : "—", bench: `${(1 / (e.margin || 1)).toFixed(1)}× = break-even`,
+    verdict: "", why: `Expected revenue per $1 spent. With a ${Math.round(e.margin! * 100)}% margin it needs ${(1 / e.margin!).toFixed(1)}× to break even.` });
+
+  return (
+    <div className="mb-3 rounded-xl border border-line bg-panel p-3">
+      <div className="mb-1 font-medium">Rates and formulas</div>
+      <p className="mb-2 text-[11px] text-muted">
+        The funnel: impressions → clicks → page views → leads → jobs. Benchmarks are rough rules of thumb for a small local-service Meta campaign.
+        {early ? ` Under 1,000 impressions (${n(imp)} so far) the rates swing a lot: grey = too early to judge.` : ""}
+        {lpv > 0 && leads === 0 ? ` At a typical ${TYPICAL_LEAD_RATE * 100}% lead rate, ${n(lpv)} page views would bring ~${expected.toFixed(1)} leads, so 0 so far is ${expected < 1 ? "normal" : "below par"}.` : ""}
+        {breakEven ? "" : " Add paid.economics (job_value_usd, margin, close_rate) to the profile for break-even maths."}
+      </p>
+      <table className="w-full text-[11px]">
+        <thead className="text-left text-muted"><tr><th className="pr-3 font-normal">rate</th><th className="pr-3 font-normal">formula</th><th className="pr-3 text-right font-normal">now</th><th className="pr-3 font-normal">benchmark</th><th className="font-normal">what it tells you</th></tr></thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.name} className="border-t border-line align-top">
+              <td className="py-1 pr-3 whitespace-nowrap">{r.name}</td>
+              <td className="pr-3 text-muted">{r.f}</td>
+              <td className={`pr-3 text-right whitespace-nowrap font-medium ${TONE[r.verdict]}`}>{r.val}</td>
+              <td className="pr-3 text-muted">{r.bench}</td>
+              <td className="text-muted">{r.why}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 /** The drill-down of one campaign: every ad with its creative and this month's numbers (from the last pull). */
 function AdsDetail({ c, ads }: { c: Campaign; ads: AdRow[] }) {
-  const best = Math.max(...ads.map((a) => (a.impressions >= 300 ? a.ctr : 0)));
+  const linkCtr = (a: AdRow) => (a.impressions ? a.link_clicks / a.impressions : 0);   // Meta's ctr counts every click (likes, "see more")
+  const best = Math.max(...ads.map((a) => (a.impressions >= 300 ? linkCtr(a) : 0)));
   return (
     <div>
       <p className="mb-2 text-[11px] text-muted">
@@ -466,7 +553,7 @@ function AdsDetail({ c, ads }: { c: Campaign; ads: AdRow[] }) {
       </p>
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
         {ads.map((a) => {
-          const weak = a.impressions >= 1000 && best > 0 && a.ctr < best / 2;
+          const weak = a.impressions >= 1000 && best > 0 && linkCtr(a) < best / 2;
           return (
             <div key={a.id} className={`rounded-xl border bg-panel p-3 ${weak ? "border-mega/50" : "border-line"}`}>
               <div className="flex gap-3">
@@ -481,8 +568,9 @@ function AdsDetail({ c, ads }: { c: Campaign; ads: AdRow[] }) {
                 <tbody>
                   <tr><td className="text-muted">spent</td><td className="text-right">{usd(a.spend, 2)}</td><td className="pl-3 text-muted">impressions</td><td className="text-right">{n(a.impressions)}</td></tr>
                   <tr><td className="text-muted">reach</td><td className="text-right">{n(a.reach)}</td><td className="pl-3 text-muted">frequency</td><td className="text-right">{a.frequency || "—"}</td></tr>
-                  <tr><td className="text-muted">link clicks</td><td className="text-right">{n(a.link_clicks)}</td><td className="pl-3 text-muted">click rate</td><td className="text-right">{a.impressions ? `${a.ctr}%` : "—"}</td></tr>
+                  <tr><td className="text-muted">link clicks</td><td className="text-right">{n(a.link_clicks)}</td><td className="pl-3 text-muted">click rate</td><td className="text-right">{pct(a.link_clicks, a.impressions)}</td></tr>
                   <tr><td className="text-muted">cost / click</td><td className="text-right">{usd(a.cpc, 2)}</td><td className="pl-3 text-muted">cost / 1,000 views</td><td className="text-right">{usd(a.cpm, 2)}</td></tr>
+                  <tr><td className="text-muted" title="page views ÷ link clicks: how many clickers waited for the page to load">landing rate</td><td className="text-right">{pct(a.landing_page_views, a.link_clicks)}</td><td className="pl-3 text-muted" title="spend ÷ page views">cost / page view</td><td className="text-right">{a.landing_page_views ? usd(a.spend / a.landing_page_views, 2) : "—"}</td></tr>
                   <tr><td className="text-muted">page views</td><td className="text-right">{n(a.landing_page_views)}</td><td className="pl-3 text-muted">leads</td><td className="text-right">{a.results ?? (a.spend > 0 ? 0 : "—")}{a.cost_per_result ? ` · ${usd(a.cost_per_result, 2)} each` : ""}</td></tr>
                 </tbody>
               </table>

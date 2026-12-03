@@ -14,6 +14,10 @@ profiles/<name>.yaml:
       offer: "free outage checklist"
       landing: https://example.com/checklist
       notes: ""
+    economics:                    # optional: for break-even maths on the Paid ads page (cost per lead / click you can afford)
+      job_value_usd: 350          # average first job a lead turns into
+      margin: 0.5                 # share of the job value left after materials and labour
+      close_rate: 0.3             # share of leads that become a paid job
 
 The Meta and TikTok account ids fall back to perf.meta_ad_account_id / perf.tiktok_advertiser_id. There is no
 fallback to the .env defaults on purpose: one token sees every business's account, and a wrong default would show
@@ -51,6 +55,7 @@ def settings(cfg):
         "platforms": [x for x in (p.get("platforms") or PLATFORMS) if x in PLATFORMS],
         "accounts": acc,
         "brief": dict(p.get("brief") or {}),
+        "economics": dict(p.get("economics") or {}),
     }
 
 

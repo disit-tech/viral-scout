@@ -32,7 +32,9 @@ export type Account = {
 };
 export type LogRow = { at: string; by: string; action: string; platform: string; campaign: string; amount_usd: number | null; text: string };
 export type Brief = { goal?: string; daily_budget_usd?: number; geo?: string; audience?: string; offer?: string; landing?: string; notes?: string };
+export type Economics = { job_value_usd?: number; margin?: number; close_rate?: number };
 export type Paid = {
+  economics?: Economics;
   profile: string; cap: number; platforms: PaidPlatform[]; accounts: Partial<Record<PaidPlatform, string>>; brief: Brief;
   snapshot: { pulled: string; platforms: Partial<Record<PaidPlatform | "manual", Account>> } | null;
   month: { spent: number; running: number; projected: number; days_left: number; check: string;

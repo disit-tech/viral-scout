@@ -67,7 +67,7 @@ def export(cfg, out=None):
     spent, future, rows = core.committed(snap)
     ok, msg, nums = core.check(cfg, snap) if snap else (False, "not pulled yet", {})
     data = {"profile": cfg["name"], "cap": s["cap"], "platforms": s["platforms"], "accounts": s["accounts"],
-            "brief": s["brief"], "snapshot": snap, "month": {"spent": spent, "running": future, "rows": rows,
+            "brief": s["brief"], "economics": s["economics"], "snapshot": snap, "month": {"spent": spent, "running": future, "rows": rows,
                                                                "projected": round(spent + future, 2),
                                                                "days_left": core.days_left(), "check": msg},
             "log": core.read_log(cfg)}
