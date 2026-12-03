@@ -219,7 +219,7 @@ class RunWithoutKeys(unittest.TestCase):
             finally:
                 ex.export_ads = orig
             self.assertEqual(res["ads"], [])
-            self.assertEqual(len(res["skipped"]), 5)
+            self.assertEqual(len(res["skipped"]), 6)
             text = Path(md).read_text(encoding="utf-8")
             self.assertIn("## Skipped sources", text)
             self.assertIn("META_AD_LIBRARY_TOKEN", text)
@@ -387,6 +387,55 @@ class ApifyTiktokTopAdsShape(unittest.TestCase):
                                         "tiktok_top_input": {"industries": ["Home Improvement"], "period": "180"}})
         self.assertEqual((p["countries"], p["period"], p["maxAdsPerCountry"]), (["US"], "180", 20))
         self.assertEqual(p["industries"], ["Home Improvement"])
+
+
+class ApifyLinkedinAdLibraryShape(unittest.TestCase):
+    """Rows shaped like silva95gustavo~linkedin-ad-library-scraper output (probed 2026-12-02; names made up)."""
+
+    ROW = {"adId": "1706758756", "adLibraryUrl": "https://www.linkedin.com/ad-library/detail/1706758756",
+           "body": "Turnover season: 12 units to make ready before the 1st? One vendor, photos and a written price first.",
+           "ctas": ["Learn more"], "advertiserName": "Homeworks Property Services", "paidBy": "Homeworks LLC",
+           "advertiserUrl": "https://www.linkedin.com/company/123", "format": "SINGLE_IMAGE", "headline": "Make-ready, done",
+           "availability": "{'end': '2099-01-01', 'start': '2026-11-01'}", "impressions": "30k-50k",
+           "clickUrl": "https://homeworks.example/pm?utm_source=linkedin", "imageUrl": "https://img.example/a.jpg",
+           "startUrl": "https://www.linkedin.com/ad-library/search?countries=US&keyword=make+ready"}
+
+    def test_row_maps(self):
+        ad = sources._linkedin_ad(self.ROW, "US")
+        self.assertEqual((ad.source, ad.id, ad.advertiser, ad.format), ("apify_linkedin", "1706758756",
+                                                                       "Homeworks Property Services", "image"))
+        self.assertEqual((ad.title, ad.cta_text, ad.landing_domain), ("Make-ready, done", "Learn more", "homeworks.example"))
+        self.assertEqual(ad.reach, 30000)
+        self.assertTrue(ad.active)
+        self.assertIsNone(ad.stop)                            # still shown: no stop date
+        self.assertEqual(ad.start.date(), date(2026, 11, 1))
+        self.assertEqual(ad.found_by, ["linkedin keyword"])
+        ended = dict(self.ROW, availability={"start": "2026-01-01", "end": "2026-02-01"},
+                     startUrl="https://www.linkedin.com/ad-library/search?accountOwner=Homeworks")
+        ad2 = sources._linkedin_ad(ended, "US")
+        self.assertFalse(ad2.active)
+        self.assertEqual(ad2.found_by, ["linkedin advertiser"])
+        self.assertIsNone(sources._linkedin_ad({"body": "no id"}, "US"))
+
+    def test_payload_uses_its_own_block(self):
+        self.assertIsNone(sources.linkedin_payload({"keywords": ["holiday lights"]}))   # never the other platforms' words
+        p = sources.linkedin_payload({"countries": ["us"], "linkedin": {"keywords": ["make ready"],
+                                                                        "advertisers": ["Homeworks"], "per_query": 20}})
+        urls = [u["url"] for u in p["startUrls"]]
+        self.assertEqual(urls, ["https://www.linkedin.com/ad-library/search?countries=US&keyword=make+ready",
+                                "https://www.linkedin.com/ad-library/search?countries=US&accountOwner=Homeworks"])
+        self.assertEqual((p["resultsLimit"], p["skipDetails"]), (20, False))
+
+    def test_own_topic_filter(self):
+        from viral_scout.ads.run import on_topic
+        cfg = {"topic": ["christmas light"], "linkedin": {"topic": ["make ready", "property"]}}
+        li_on = sources._linkedin_ad(self.ROW, "US")
+        li_off = sources._linkedin_ad(dict(self.ROW, adId="2", body="Vertical AI for enterprise", headline="",
+                                           advertiserName="AI Co", clickUrl=""), "US")
+        meta = Ad(source="apify_meta", id="3", advertiser="Lights Co", body="christmas lights hung", found_by=["keyword"])
+        keep, dropped = on_topic([li_on, li_off, meta], cfg)
+        self.assertEqual([a.id for a in keep], ["1706758756", "3"])
+        self.assertEqual(dropped["off_topic"], 1)
 
 
 class ApifySpendCap(unittest.TestCase):

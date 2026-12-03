@@ -29,7 +29,7 @@ META_FIELDS = ("id,page_id,page_name,ad_creation_time,ad_delivery_start_time,ad_
 TIKTOK_FIELDS = ("ad.id,ad.first_shown_date,ad.last_shown_date,ad.status,ad.videos,ad.image_urls,ad.reach,"
                  "advertiser.business_id,advertiser.business_name")
 
-SOURCES = ["meta_api", "tiktok_api", "apify_meta", "apify_tiktok_top", "apify_google"]
+SOURCES = ["meta_api", "tiktok_api", "apify_meta", "apify_tiktok_top", "apify_google", "apify_linkedin"]
 
 NEEDS = {
     "meta_api": (["META_AD_LIBRARY_TOKEN"], "Meta Ad Library API: no META_AD_LIBRARY_TOKEN (free; identity-verified "
@@ -43,6 +43,8 @@ NEEDS = {
                          "APIFY_TOKEN + APIFY_TIKTOK_ADS_ACTOR (paid; Creative Center has no public API)."),
     "apify_google": (["APIFY_TOKEN", "APIFY_GOOGLE_ADS_ACTOR"], "Google Ads Transparency Center via Apify: needs "
                      "APIFY_TOKEN + APIFY_GOOGLE_ADS_ACTOR (paid; the Transparency Center has no public API)."),
+    "apify_linkedin": (["APIFY_TOKEN", "APIFY_LINKEDIN_ADS_ACTOR"], "LinkedIn Ad Library via Apify: needs APIFY_TOKEN + "
+                       "APIFY_LINKEDIN_ADS_ACTOR (paid per ad) and an ads.linkedin block with keywords or advertisers."),
 }
 
 
@@ -564,8 +566,94 @@ def apify_google(cfg_ads, errors, log=print):
     return out
 
 
+# ---------- LinkedIn Ad Library (Apify) ----------
+# LinkedIn usually has another audience than the other platforms (businesses), so it has its own ads.linkedin block:
+# keywords, advertisers (company names, searched as the ad's account owner), topic (the noise filter for its keyword
+# searches), per_query, date (an Ad Library dateOption such as last-30-days; none = the library's default).
+
+def linkedin_library_url(country, keyword=None, owner=None, date=None):
+    q = {"countries": country}
+    if keyword:
+        q["keyword"] = keyword
+    if owner:
+        q["accountOwner"] = owner
+    if date:
+        q["dateOption"] = date
+    return "https://www.linkedin.com/ad-library/search?" + "&".join(f"{k}={quote_plus(str(v))}" for k, v in q.items())
+
+
+def linkedin_payload(cfg_ads):
+    """Input for APIFY_LINKEDIN_ADS_ACTOR (silva95gustavo~linkedin-ad-library-scraper): one Ad Library search URL per
+    keyword and per advertiser, resultsLimit per URL, details on (copy, dates, impressions). None = nothing to search."""
+    li = cfg_ads.get("linkedin") or {}
+    country = (li.get("countries") or cfg_ads.get("countries") or ["US"])[0].upper()
+    urls = [linkedin_library_url(country, keyword=k, date=li.get("date")) for k in li.get("keywords") or []]
+    urls += [linkedin_library_url(country, owner=(a.get("name") if isinstance(a, dict) else a), date=li.get("date"))
+             for a in li.get("advertisers") or []]
+    if not urls:
+        return None
+    payload = {"startUrls": [{"url": u} for u in urls], "resultsLimit": int(li.get("per_query", 15)), "skipDetails": False}
+    payload.update(li.get("input") or {})
+    return payload
+
+
+def _linkedin_ad(row, country):
+    aid = str(pick(row, "adId", "id", default=""))
+    if not aid:
+        return None
+    avail = row.get("availability")
+    if isinstance(avail, str):
+        try:
+            avail = json.loads(avail.replace("'", '"'))
+        except ValueError:
+            avail = {}
+    avail = avail if isinstance(avail, dict) else {}
+    start, stop = parse_when(avail.get("start")), parse_when(avail.get("end"))
+    active = None
+    if stop:
+        active = stop >= now() - timedelta(days=3)        # the library's end date is "last shown"; recent = running
+        if active:
+            stop = None
+    found = "linkedin advertiser" if "accountOwner=" in str(row.get("startUrl") or "") else "linkedin keyword"
+    ctas = row.get("ctas") or []
+    imp = row.get("impressions")
+    fmt = str(row.get("format") or "").lower()
+    return Ad(
+        source="apify_linkedin", id=aid, advertiser=_text(pick(row, "advertiserName", "paidBy")),
+        advertiser_id=str(row.get("advertiserUrl") or ""), url=str(row.get("adLibraryUrl") or ""),
+        image=str(row.get("imageUrl") or ""), title=_text(row.get("headline")), body=_text(row.get("body")),
+        link_url=str(row.get("clickUrl") or ""),
+        cta_text=_text(ctas[0] if isinstance(ctas, list) and ctas else ctas if isinstance(ctas, str) else ""),
+        format=extract.norm_format("video" if "video" in fmt else "carousel" if "carousel" in fmt
+                                   else "image" if "image" in fmt else "text" if fmt else ""),
+        platforms=["linkedin"], countries=[country], start=start, stop=stop, active=active,
+        reach=parse_count(imp), reach_label="impressions (lower bound of LinkedIn's range)" if imp else "",
+        found_by=[found],
+    )
+
+
+def apify_linkedin(cfg_ads, errors, log=print):
+    li = cfg_ads.get("linkedin") or {}
+    country = (li.get("countries") or cfg_ads.get("countries") or ["US"])[0].upper()
+    payload = linkedin_payload(cfg_ads)
+    if not payload:
+        return []
+    rows, urls = [], payload["startUrls"]
+    for i in range(0, len(urls), 4):             # small runs: each finishes well inside Apify's 300 s sync limit
+        part = dict(payload, startUrls=urls[i:i + 4])
+        rows += _apify(os.environ["APIFY_LINKEDIN_ADS_ACTOR"], part, f"apify linkedin ad library (batch {i // 4 + 1})", errors)
+    out, seen = [], set()
+    for row in rows:
+        ad = _linkedin_ad(row, country)
+        if ad and ad.id not in seen:
+            seen.add(ad.id)
+            out.append(ad)
+    log(f"  apify linkedin ad library: {len(out)} ads")
+    return out
+
+
 RUNNERS = {"meta_api": meta_api, "tiktok_api": tiktok_api, "apify_meta": apify_meta,
-           "apify_tiktok_top": apify_tiktok_top, "apify_google": apify_google}
+           "apify_tiktok_top": apify_tiktok_top, "apify_google": apify_google, "apify_linkedin": apify_linkedin}
 
 
 def lookup_links(cfg_ads):
@@ -581,6 +669,10 @@ def lookup_links(cfg_ads):
     for d in cfg_ads.get("domains") or []:
         rows.append({"label": d, "kind": "domain",
                      "links": {"Google Ads Transparency": f"https://adstransparency.google.com/?region={country}&domain={d}"}})
+    li = cfg_ads.get("linkedin") or {}
+    for k in li.get("keywords") or []:
+        rows.append({"label": k, "kind": "LinkedIn keyword",
+                     "links": {"LinkedIn Ad Library": linkedin_library_url(country, keyword=k, date=li.get("date"))}})
     for k in cfg_ads.get("keywords") or []:
         rows.append({"label": k, "kind": "keyword", "links": {
             "Meta Ad Library": library_url(country, k),

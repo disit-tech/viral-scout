@@ -94,6 +94,11 @@ KEYS = [
                 "with first/last shown dates. Runs in batches of 6 competitors.",
      "get": "Use automation-lab~google-ads-scraper (the mapping is written and tested for it).",
      "docs": "https://apify.com/automation-lab/google-ads-scraper"},
+    {"name": "APIFY_LINKEDIN_ADS_ACTOR", "secret": False, "group": "Ads: Apify actors", "cost": "about $4 per 1,000 ads (with details)",
+     "unlocks": "Ads scout: LinkedIn Ad Library by keyword and company (B2B ads: copy, run dates, impressions range). "
+                "Searches come from the profile's ads.linkedin block, not the other platforms' keywords.",
+     "get": "Use silva95gustavo~linkedin-ad-library-scraper (the mapping is written and tested for it).",
+     "docs": "https://apify.com/silva95gustavo/linkedin-ad-library-scraper"},
     {"name": "APIFY_GOOGLE_TRENDS_ACTOR", "secret": False, "group": "Search demand (Google Trends)",
      "cost": "$0.005 per term (Starter) + run", "unlocks": "Seasonality, rising searches and wording per business "
      "(profile demand: block). Default apify~google-trends-scraper when empty. Uses APIFY_TOKEN.",
@@ -268,7 +273,7 @@ KEYS = [
 #   advanced     settings you rarely change
 TIER = {
     "YOUTUBE_API_KEY": "essential", "APIFY_TOKEN": "essential", "APIFY_ADS_ACTOR": "essential",
-    "APIFY_GOOGLE_ADS_ACTOR": "essential", "APIFY_TIKTOK_ADS_ACTOR": "essential",
+    "APIFY_GOOGLE_ADS_ACTOR": "essential", "APIFY_TIKTOK_ADS_ACTOR": "essential", "APIFY_LINKEDIN_ADS_ACTOR": "optional",
     "APIFY_GOOGLE_TRENDS_ACTOR": "essential", "APIFY_MAX_USD_PER_RUN": "essential",
     "META_APP_ID": "recommended", "META_APP_SECRET": "recommended", "META_USER_TOKEN": "recommended",
     "META_LOGIN_CONFIG_ID": "advanced",
@@ -292,7 +297,7 @@ TIER = {
 #   paid        every run costs money (Apify bills per result; the actor ids pick what gets billed)
 #   control     a spending setting, not a source
 PRICE = {
-    "APIFY_TOKEN": "paid", "APIFY_ADS_ACTOR": "paid", "APIFY_GOOGLE_ADS_ACTOR": "paid", "APIFY_TIKTOK_ADS_ACTOR": "paid",
+    "APIFY_TOKEN": "paid", "APIFY_ADS_ACTOR": "paid", "APIFY_GOOGLE_ADS_ACTOR": "paid", "APIFY_TIKTOK_ADS_ACTOR": "paid", "APIFY_LINKEDIN_ADS_ACTOR": "paid",
     "APIFY_GOOGLE_TRENDS_ACTOR": "paid", "APIFY_TRENDS_ACTOR": "paid",
     "GOOGLE_PLACES_API_KEY": "free_tier",
     "APIFY_MAX_USD_PER_RUN": "control", "VIRAL_SCOUT_MCP_PAID": "control",
@@ -307,7 +312,7 @@ USES = {
     "YOUTUBE_API_KEY": ["videos"], "IG_GRAPH_TOKEN": ["videos", "performance"], "IG_GRAPH_USER_ID": ["videos", "performance"],
     "APIFY_TOKEN": ["videos", "ads", "demand"], "APIFY_TRENDS_ACTOR": ["videos"],
     "META_AD_LIBRARY_TOKEN": ["ads"], "TIKTOK_RESEARCH_CLIENT_KEY": ["ads"], "TIKTOK_RESEARCH_CLIENT_SECRET": ["ads"],
-    "APIFY_ADS_ACTOR": ["ads"], "APIFY_TIKTOK_ADS_ACTOR": ["ads"], "APIFY_GOOGLE_ADS_ACTOR": ["ads"],
+    "APIFY_ADS_ACTOR": ["ads"], "APIFY_TIKTOK_ADS_ACTOR": ["ads"], "APIFY_GOOGLE_ADS_ACTOR": ["ads"], "APIFY_LINKEDIN_ADS_ACTOR": ["ads"],
     "APIFY_GOOGLE_TRENDS_ACTOR": ["demand"], "APIFY_MAX_USD_PER_RUN": ["videos", "ads", "demand"],
     "VIRAL_SCOUT_MCP_PAID": ["tools"], "GOOGLE_PLACES_API_KEY": ["local"],
     "TELEGRAM_BOT_TOKEN": ["alerts"], "TELEGRAM_CHAT_ID": ["alerts"],
@@ -444,7 +449,7 @@ def test(name):
             d = r.json()
             ok = bool(d.get("access_token"))
             return ok, "ok (client token issued)" if ok else (d.get("error_description") or d.get("error") or r.text[:160])
-        if name in ("APIFY_ADS_ACTOR", "APIFY_TIKTOK_ADS_ACTOR", "APIFY_GOOGLE_ADS_ACTOR", "APIFY_TRENDS_ACTOR",
+        if name in ("APIFY_ADS_ACTOR", "APIFY_TIKTOK_ADS_ACTOR", "APIFY_GOOGLE_ADS_ACTOR", "APIFY_LINKEDIN_ADS_ACTOR", "APIFY_TRENDS_ACTOR",
                     "APIFY_GOOGLE_TRENDS_ACTOR"):
             # Looks the actor up (free); doesn't run it.
             r = requests.get(f"https://api.apify.com/v2/acts/{v}", params={"token": os.environ.get("APIFY_TOKEN", "")},

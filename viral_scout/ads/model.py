@@ -8,7 +8,7 @@ from urllib.parse import urlparse
 
 @dataclass
 class Ad:
-    source: str                      # meta_api | tiktok_api | apify_meta | apify_tiktok_top | apify_google
+    source: str                      # meta_api | tiktok_api | apify_meta | apify_tiktok_top | apify_google | apify_linkedin
     id: str
     advertiser: str = ""
     advertiser_id: str = ""

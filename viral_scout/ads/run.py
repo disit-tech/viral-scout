@@ -111,11 +111,17 @@ def _competitor_query(ad):
     return any(("advertiser" in f) or ("google" in f) for f in ad.found_by)
 
 
+def _topic_words(words):
+    return [str(t).lower() for t in words or [] if str(t).strip()]
+
+
 def on_topic(ads, cfg_ads):
     """Drop noise from keyword and category searches. ads.exclude_advertisers (regexes) always drops; ads.topic
     (words) must appear in the advertiser, copy, title or landing page of ads that only keyword/category searches
     found (a keyword like "handyman near me" also returns drama apps and games). Competitor searches are kept."""
-    topic = [str(t).lower() for t in cfg_ads.get("topic") or [] if str(t).strip()]
+    topic = _topic_words(cfg_ads.get("topic"))
+    li = cfg_ads.get("linkedin") or {}
+    li_topic = _topic_words(li["topic"]) if "topic" in li else topic   # LinkedIn has its own audience and words
     excl = []
     for p in cfg_ads.get("exclude_advertisers") or []:
         try:
@@ -127,10 +133,11 @@ def on_topic(ads, cfg_ads):
         if any(p.search(a.advertiser or "") for p in excl):
             dropped["excluded"] += 1
             continue
-        if topic and not _competitor_query(a):
+        words = li_topic if a.source == "apify_linkedin" else topic
+        if words and not _competitor_query(a):
             text = " ".join(str(x or "") for x in (a.advertiser, a.body, a.title, a.link_url, a.link_caption,
                                                    a.landing_domain)).lower()
-            if not any(t in text for t in topic):
+            if not any(t in text for t in words):
                 dropped["off_topic"] += 1
                 continue
         keep.append(a)
@@ -144,7 +151,8 @@ def scout_ads(cfg, quiet=False):
     cfg_ads.setdefault("countries", ["US"])
     errors, skipped, coverage = [], [], []
     ads = []
-    configured = any(cfg_ads.get(k) for k in ("advertisers", "keywords", "domains"))
+    li = cfg_ads.get("linkedin") or {}
+    configured = any(cfg_ads.get(k) for k in ("advertisers", "keywords", "domains")) or bool(li.get("keywords") or li.get("advertisers"))
     wanted = [s for s in (cfg_ads.get("sources") or sources.SOURCES) if s in sources.SOURCES]
     unknown = [s for s in (cfg_ads.get("sources") or []) if s not in sources.SOURCES]
     if unknown:
@@ -182,6 +190,9 @@ def scout_ads(cfg, quiet=False):
         elif src == "apify_google":
             coverage.append(f"Google Ads Transparency Center via Apify: {len(got)} ads (first/last shown dates; "
                             "no copy for some formats).")
+        elif src == "apify_linkedin":
+            coverage.append(f"LinkedIn Ad Library via Apify: {len(got)} ads from ads.linkedin keywords/advertisers "
+                            "(copy, run dates, impressions range; LinkedIn's own noise filter is ads.linkedin.topic).")
 
     return _finish(cfg, cfg_ads, [a for a in ads if a.id], errors, skipped, coverage, wanted, quiet)
 

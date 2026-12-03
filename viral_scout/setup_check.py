@@ -130,6 +130,8 @@ def sections(cfg):
         _item("meta_actor", "Facebook / Instagram ads actor", _env("APIFY_ADS_ACTOR"), _key("APIFY_ADS_ACTOR", "ads")),
         _item("google_actor", "Google ads actor (competitor domains)", _env("APIFY_GOOGLE_ADS_ACTOR"),
               _key("APIFY_GOOGLE_ADS_ACTOR", "ads"), optional=not ads.get("domains")),
+        _item("linkedin_actor", "LinkedIn ads actor (ads.linkedin searches)", _env("APIFY_LINKEDIN_ADS_ACTOR"),
+              _key("APIFY_LINKEDIN_ADS_ACTOR", "ads"), optional=True),
         _item("tiktok_actor", "TikTok top ads actor", _env("APIFY_TIKTOK_ADS_ACTOR"), _key("APIFY_TIKTOK_ADS_ACTOR", "ads"), optional=True),
         _item("eu", "Meta Ad Library API (EU ads, free)", _env("META_AD_LIBRARY_TOKEN"), _key("META_AD_LIBRARY_TOKEN", "ads"), optional=True),
         _item("run", "First ads run", _latest(cfg, "-ads"), _cmd(f"python -m viral_scout ads {n}"), "weekly on Mondays once scheduled"),

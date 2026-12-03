@@ -200,6 +200,11 @@ def plan_for(profile, kind):
                              "what": f"Google Transparency: {b} Apify runs of up to {sources.GOOGLE_BATCH} competitors"})
             elif s == "apify_tiktok_top":
                 plan.append({"source": s, "steps": 1, "what": "TikTok Top Ads: 1 Apify run"})
+            elif s == "apify_linkedin":
+                p = sources.linkedin_payload(a)
+                n = len(p["startUrls"]) if p else 0
+                plan.append({"source": s, "steps": (n + 3) // 4,
+                             "what": f"LinkedIn Ad Library: {n} searches in {(n + 3) // 4} Apify runs"})
             else:
                 plan.append({"source": s, "steps": 1, "what": s})
         return plan

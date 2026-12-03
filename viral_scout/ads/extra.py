@@ -303,7 +303,7 @@ def analyze(cfg, key, force=False, log=print, runner=None):
 # ---------- swipe note ----------
 
 SOURCE = {"apify_meta": "Facebook/Instagram", "meta_api": "Facebook/Instagram", "apify_google": "Google",
-          "apify_tiktok_top": "TikTok", "tiktok_api": "TikTok"}
+          "apify_tiktok_top": "TikTok", "tiktok_api": "TikTok", "apify_linkedin": "LinkedIn"}
 
 
 def save_swipe(cfg, key):

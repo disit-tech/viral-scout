@@ -15,6 +15,20 @@ export const LIBRARY: Record<string, string> = {
   meta_api: "Meta Ad Library", apify_meta: "Meta Ad Library", apify_google: "Google Ads Transparency",
   tiktok_api: "TikTok Ad Library", apify_tiktok_top: "TikTok Creative Center", apify_linkedin: "LinkedIn Ad Library",
 };
+/** Social networks an ad ran on, for the Platforms filter: the ad's own placements, else its source's network. */
+export const PLATFORM: Record<string, string> = {
+  facebook: "Facebook", instagram: "Instagram", messenger: "Messenger", threads: "Threads", whatsapp: "WhatsApp",
+  audience_network: "Audience Network", google: "Google / YouTube", youtube: "Google / YouTube", tiktok: "TikTok", linkedin: "LinkedIn",
+};
+const SOURCE_PLATFORM: Record<string, string> = {
+  meta_api: "facebook", apify_meta: "facebook", apify_google: "google", tiktok_api: "tiktok", apify_tiktok_top: "tiktok", apify_linkedin: "linkedin",
+};
+export function adPlatforms(a: AdItem): string[] {
+  const own = (a.platforms ?? []).map((p) => String(p).toLowerCase().replace(/\s+/g, "_")).map((p) => (p === "youtube" ? "google" : p));
+  const list = own.length ? own : [SOURCE_PLATFORM[a.source] ?? a.source];
+  return Array.from(new Set(list));
+}
+
 export const SOURCE_SHORT: Record<string, string> = { meta_api: "FB", tiktok_api: "TT", apify_meta: "FB", apify_tiktok_top: "TT", apify_google: "G", apify_linkedin: "IN" };
 
 export const advName = (a: AdItem) => a.advertiser || "Unknown advertiser";

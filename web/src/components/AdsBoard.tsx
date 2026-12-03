@@ -3,7 +3,7 @@
 import { Fragment, useEffect, useMemo, useState } from "react";
 import type { AdItem, AdsData } from "@/lib/types";
 import { ago, num, when } from "@/lib/format";
-import { LIBRARY, OFFER, SOURCE, SOURCE_SHORT, STUDY_RULE, adHref, competitorSearch, queryLabel, studyPicks } from "@/lib/ads";
+import { LIBRARY, OFFER, PLATFORM, SOURCE, SOURCE_SHORT, STUDY_RULE, adHref, adPlatforms, competitorSearch, queryLabel, studyPicks } from "@/lib/ads";
 import Link from "next/link";
 import { More, Seg, Select, Stat } from "./FilterControls";
 
@@ -13,12 +13,12 @@ type View = "cards" | "table" | "groups";
 type Sort = "score" | "days" | "variants" | "newest" | "oldest" | "reach" | "likes" | "advertiser";
 type GroupBy = "advertiser" | "source" | "placement" | "offer" | "format" | "cta" | "domain" | "query" | "running" | "month" | "label";
 type F = {
-  q: string; src: string[]; status: "all" | "running" | "stopped"; minDays: number; format: string; offer: string;
+  q: string; src: string[]; plat: string[]; status: "all" | "running" | "stopped"; minDays: number; format: string; offer: string;
   advertiser: string; found: "all" | "competitor" | "keyword"; newOnly: boolean; worth: boolean; hide: string[];
   view: View; group: GroupBy; sort: Sort; dir: "desc" | "asc";
 };
 const DEFAULT: F = {
-  q: "", src: [], status: "all", minDays: 0, format: "all", offer: "all", advertiser: "all", found: "all",
+  q: "", src: [], plat: [], status: "all", minDays: 0, format: "all", offer: "all", advertiser: "all", found: "all",
   newOnly: false, worth: false, hide: [], view: "cards", group: "advertiser", sort: "score", dir: "desc",
 };
 
@@ -124,9 +124,9 @@ export default function AdsBoard({ data, profile = "ads" }: { data: AdsData; pro
   useEffect(() => { setLimit(60); }, [f]);
   const set = <K extends keyof F>(k: K, v: F[K]) => setF((x) => ({ ...x, [k]: v }));
 
-  const sources = useMemo(() => {
+  const platforms = useMemo(() => {
     const c = new Map<string, number>();
-    data.ads.forEach((a) => c.set(a.source, (c.get(a.source) ?? 0) + 1));
+    data.ads.forEach((a) => adPlatforms(a).forEach((p) => c.set(p, (c.get(p) ?? 0) + 1)));
     return [...c.entries()].sort((a, b) => b[1] - a[1]);
   }, [data.ads]);
   const formats = useMemo(() => Array.from(new Set(data.ads.map((a) => a.format || "unknown"))).sort(), [data.ads]);
@@ -141,6 +141,7 @@ export default function AdsBoard({ data, profile = "ads" }: { data: AdsData; pro
     const hidden = new Set(f.hide);
     return data.ads.filter((a) =>
       (!f.src.length || f.src.includes(a.source)) &&
+      (!f.plat.length || adPlatforms(a).some((p) => f.plat.includes(p))) &&
       (f.status === "all" || (f.status === "running" ? a.active : !a.active)) &&
       (!f.minDays || (a.days_running ?? 0) >= f.minDays) &&
       (f.format === "all" || (a.format || "unknown") === f.format) &&
@@ -177,18 +178,26 @@ export default function AdsBoard({ data, profile = "ads" }: { data: AdsData; pro
         <div className="flex flex-wrap items-center gap-2">
           <input value={f.q} onChange={(e) => set("q", e.target.value)} placeholder="Search advertiser, hook, copy, CTA, domain, query…"
             className="w-72 rounded-lg border border-line bg-panel px-3 py-1.5 text-sm outline-none focus:border-accent" />
-          {sources.map(([s, n]) => {
-            const on = f.src.includes(s);
-            return (
-              <button key={s} onClick={() => set("src", on ? f.src.filter((x) => x !== s) : [...f.src, s])}
-                className={`rounded-full border px-3 py-1 text-xs ${on ? "border-accent bg-accent/15 text-accent" : "border-line text-muted hover:text-text"}`}>
-                {SOURCE[s] ?? s} <span className="opacity-70">{n}</span>
-              </button>
-            );
-          })}
           <Seg value={f.status} onChange={(v) => set("status", v)} options={[["all", "All"], ["running", "Running"], ["stopped", "Stopped"]]} />
           <Seg value={String(f.minDays)} onChange={(v) => set("minDays", Number(v))}
             options={[["0", "Any age"], ["7", "7d+"], ["30", "30d+"], ["60", "60d+"], ["90", "90d+"]]} />
+        </div>
+        <div className="flex flex-wrap items-center gap-2" title="Where the ad ran. An ad on Facebook and Instagram counts under both; pick several to see any of them.">
+          <span className="text-xs text-muted">Platforms</span>
+          {platforms.map(([p, n]) => {
+            const on = f.plat.includes(p);
+            return (
+              <button key={p} onClick={() => set("plat", on ? f.plat.filter((x) => x !== p) : [...f.plat, p])}
+                className={`rounded-full border px-3 py-1 text-xs ${on ? "border-accent bg-accent/15 text-accent" : "border-line text-muted hover:text-text"}`}>
+                {PLATFORM[p] ?? p} <span className="opacity-70">{n}</span>
+              </button>
+            );
+          })}
+          {f.src.length > 0 && (
+            <button onClick={() => set("src", [])} className="rounded-full border border-accent bg-accent/15 px-3 py-1 text-xs text-accent" title="From an older link: remove this filter">
+              Source: {f.src.map((s) => SOURCE[s] ?? s).join(", ")} ✕
+            </button>
+          )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Seg value={f.found} onChange={(v) => set("found", v)}
