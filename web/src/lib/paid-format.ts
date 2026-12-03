@@ -19,6 +19,13 @@ export type AdRow = {
   cpc: number | null; cpm: number | null; landing_page_views: number | null; results: number | null;
   cost_per_result: number | null; manage_url?: string;
   verdict?: "keep" | "pause" | "wait" | null; why?: string | null;   // the autopilot's per-ad call (paid/autopilot.py ad_verdicts)
+  facebook_url?: string | null; instagram_url?: string | null;        // the ad's post on the Page / on Instagram
+};
+/** The 28-day diagnosis of one ad (from `perf`, finished days only), shown inside its Campaigns card. */
+export type AdDiag = {
+  problem: { title: string; evidence: string; investigate: string[] } | null;
+  fatigue: string | null; impressions: number; through: string | null;
+  curve: import("@/lib/perf").Curve | null; curve_summary: string | null; duration: number | null; platform: string;
 };
 export type Campaign = {
   id: string; name: string; status: string; running: boolean; objective?: string | null; ads?: AdRow[];

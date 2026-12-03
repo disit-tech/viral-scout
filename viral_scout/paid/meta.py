@@ -12,6 +12,7 @@ Token: META_ADS_TOKEN (a system user token). Reading needs `ads_read`; pause / r
   GET  /act_{id}/insights?level=ad&date_preset=this_month&fields=ad_id,spend,impressions,reach,frequency,...,actions
   POST /{campaign_id}  status=ACTIVE|PAUSED   ·   daily_budget=<cents>
 """
+import json
 import os
 
 import requests
@@ -74,12 +75,18 @@ def _num(v, cast=float):
 def _ads(act, results_types):
     """Per-ad detail for the dashboard's campaign drill-down: creative + this month's numbers, grouped by campaign.
     Best effort: a failure here leaves the campaign rows without ads instead of failing the pull."""
-    ads = _all(f"{act}/ads", {"fields": "id,name,campaign_id,effective_status,"
-                                        "creative{thumbnail_url,image_url,title,body}"})
+    ads = _all(f"{act}/ads", {"fields": "id,name,campaign_id,effective_status,created_time,"
+                                        "creative{thumbnail_url,image_url,title,body,effective_object_story_id,"
+                                        "instagram_permalink_url}"})
     ins = _all(f"{act}/insights", {"level": "ad", "date_preset": "this_month",
                                    "fields": "ad_id,spend,impressions,reach,frequency,clicks,inline_link_clicks,"
                                              "ctr,cpc,cpm,actions"})
     by_ins = {i["ad_id"]: i for i in ins}
+    try:                                 # all-time totals per ad, for the ad history (paid/history.py)
+        life = {i["ad_id"]: i for i in _all(f"{act}/insights", {"level": "ad", "date_preset": "maximum",
+                                                                "fields": "ad_id,spend,impressions,inline_link_clicks,actions"})}
+    except Exception:  # noqa: BLE001 (the history just keeps its last totals)
+        life = {}
     acc = act.removeprefix("act_")
     out = {}
     for a in ads:
@@ -98,10 +105,44 @@ def _ads(act, results_types):
             "landing_page_views": action(i.get("actions"), ACTIONS["landing_page_views"]),
             "results": res, "cost_per_result": round(spend / res, 2) if res else None,
             "manage_url": f"https://adsmanager.facebook.com/adsmanager/manage/ads?act={acc}&selected_ad_ids={a['id']}",
+            "facebook_url": f"https://www.facebook.com/{cr['effective_object_story_id']}" if cr.get("effective_object_story_id") else None,
+            "instagram_url": cr.get("instagram_permalink_url"),
+            "created": a.get("created_time"),
+            "lifetime": _life(life.get(a["id"]), results_types),
         })
     for rows in out.values():
         rows.sort(key=lambda r: (not r["running"], -r["spend"], -r["impressions"]))
     return out
+
+
+def _life(i, results_types):
+    """All-time totals of one ad (None when Meta returned none)."""
+    if not i:
+        return None
+    spend = round(_num(i.get("spend")) or 0.0, 2)
+    res = action(i.get("actions"), results_types)
+    return {"spend": spend, "impressions": _num(i.get("impressions"), int) or 0,
+            "link_clicks": _num(i.get("inline_link_clicks"), int) or 0,
+            "landing_page_views": action(i.get("actions"), ACTIONS["landing_page_views"]), "results": res}
+
+
+GONE = json.dumps([{"field": "effective_status", "operator": "IN", "value": ["DELETED", "ARCHIVED"]}])
+
+
+def _gone_ads(act, results_types):
+    """Deleted and archived ads with their all-time totals: the campaign view leaves them out, the ad history keeps them."""
+    ads = _all(f"{act}/ads", {"fields": "id,name,campaign_id,campaign{name},effective_status,created_time,"
+                                        "creative{thumbnail_url,image_url,title,body}", "filtering": GONE})
+    if not ads:
+        return []
+    life = {i["ad_id"]: i for i in _all(f"{act}/insights", {
+        "level": "ad", "date_preset": "maximum", "fields": "ad_id,spend,impressions,inline_link_clicks,actions",
+        "filtering": json.dumps([{"field": "ad.effective_status", "operator": "IN", "value": ["DELETED", "ARCHIVED"]}])})}
+    return [{"id": a["id"], "name": a.get("name", ""), "status": a.get("effective_status"), "running": False,
+             "campaign_id": a.get("campaign_id"), "campaign": (a.get("campaign") or {}).get("name"),
+             "image": (a.get("creative") or {}).get("image_url") or (a.get("creative") or {}).get("thumbnail_url"),
+             "title": (a.get("creative") or {}).get("title"), "body": (a.get("creative") or {}).get("body"),
+             "created": a.get("created_time"), "lifetime": _life(life.get(a["id"]), results_types)} for a in ads]
 
 
 def pull(account, goal="leads"):
@@ -150,10 +191,14 @@ def pull(account, goal="leads"):
         ads_note = None
     for r in rows:
         r["ads"] = per_ad.get(r["id"], [])
+    try:
+        gone = _gone_ads(act, results_types)
+    except RuntimeError:
+        gone = []
     rows.sort(key=lambda r: (not r["running"], -(r["month_spend"] or 0)))
     return {"ads_note": ads_note,"ok": True, "account": act, "name": info.get("name"), "currency": info.get("currency"),
             "account_status": info.get("account_status"), "month_spend": round(sum(r["month_spend"] for r in rows), 2),
-            "result_label": goal, "campaigns": rows,
+            "result_label": goal, "campaigns": rows, "gone_ads": gone,
             "manage_url": f"https://adsmanager.facebook.com/adsmanager/manage/campaigns?act={act.removeprefix('act_')}"}
 
 

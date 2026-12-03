@@ -8,6 +8,8 @@ status                             what's running, spend this month, the cap
   pause  <platform> <campaign_id>    always allowed (an ad id pauses just that ad)
   resume <platform> <campaign_id>    only if the month stays under the cap
   budget <platform> <campaign_id> <daily_usd>   only if the month stays under the cap
+  history                            every ad ever run (also stopped/deleted), best cost per lead first: read before new ads
+  note <ad_id> "<text>"              keep the owner's verdict on an ad in the history ("ugly for ads")
   log <action> "<text>" [--platform p] [--campaign id] [--amount usd]   record a change made elsewhere (e.g. Claude
                                      launching through Meta's ads MCP)
   manual [add|spent|stop …]          campaigns run by hand on Nextdoor, Yelp, Thumbtack… (no API): counted in the cap
@@ -62,6 +64,12 @@ def pull(cfg, quiet=False):
         snap["pacing"] = pacing.compute(cfg)
     except Exception as err:  # noqa: BLE001
         snap["pacing"] = {"error": str(err)[:300]}
+    try:                                             # every ad ever run, for Claude's next ads (paid/history.py)
+        from . import history
+        history.update(cfg, snap)
+    except Exception as err:  # noqa: BLE001 (never fails the pull)
+        if not quiet:
+            print(f"  ad history: {err}")
     core.save(cfg, snap)
     export(cfg)
     return snap
@@ -344,6 +352,18 @@ def main(argv):
         code, msg = change(cfg, cmd, args[0], args[1], float(args[2]) if cmd == "budget" else None, by)
         print(msg)
         return code
+    if cmd == "history":                            # every ad ever run, best cost per lead first (read before new ads)
+        from . import history
+        print(history.summary(cfg))
+        return 0
+    if cmd == "note":                               # the owner's verdict on one ad, kept in the history
+        from . import history
+        if len(args) < 2:
+            print('paid <profile> note <ad_id> "<text>"')
+            return 2
+        ok = history.note(cfg, args[0], " ".join(args[1:]))
+        print("saved" if ok else f"ad {args[0]} isn't in the history yet (run paid {cfg['name']} pull)")
+        return 0 if ok else 2
     if cmd == "ask":
         from . import ask
         return ask.run(cfg, args[0] if args else "", by)

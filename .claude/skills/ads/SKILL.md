@@ -52,25 +52,30 @@ conversion and cost per step, SMART growth points), use the growth audit in `str
 1. **State.** `python -m viral_scout paid <profile> status` (pull first if the snapshot is older than a day):
    the cap, spent, projected month, what's running, cost per result. The brief is in `profiles/<profile>.yaml`
    under `paid.brief`; the owner's request overrides it.
-2. **Context** (read, don't run paid tools): MCP `viral-scout` → `ads_results` (competitors' long-running angles,
+2. **Own history first:** `python -m viral_scout paid <profile> history`: every ad this business ever ran, deleted ones
+   included, best cost per lead first, with all-time totals, the text, why each one stopped and the owner's own
+   verdicts (`owner:` lines). Build on what brought leads or cheap page views; never rebuild an angle, format or
+   creative the owner rejected there. When the owner rejects or deletes an ad, keep why:
+   `paid <profile> note <ad_id> "<their words>"`.
+3. **Context** (read, don't run paid tools): MCP `viral-scout` → `ads_results` (competitors' long-running angles,
    offers, hooks), `demand_results` (what people search now, start-posting-by dates), `perf_results` (own ads:
    CTR, CPA, fatigue). The business: `profiles/<profile>.yaml` (`business`, `studio`) and its vault notes.
-3. **Read the account** through the connector (Meta: the `meta-ads` MCP; Google: `paid status` or the `google-ads`
+4. **Read the account** through the connector (Meta: the `meta-ads` MCP; Google: `paid status` or the `google-ads`
    MCP; TikTok: `paid status`). Pixel / conversion event set up? Existing audiences? Past winners? On Meta also try
    `ads_insights_performance_vs_peers` / `ads_insights_industry_benchmark`; when they return numbers, offer to save
    them as `paid.benchmarks` (docs/paid-ads.md "Benchmarks") with the date and peer group as `source`.
-4. **Plan** in a few lines (read `strategy.md` first: funnel stage, offer rung, package features, the funnel
+5. **Plan** in a few lines (read `strategy.md` first: funnel stage, offer rung, package features, the funnel
    decomposition that sets the budget): funnel stage (TOFU / MOFU / BOFU) and the offer it sells, objective →
    optimization event, budget and schedule, geo (radius / zips / metro),
    audience (broad + the brief's signals; exclusions such as current customers), placements, 2–3 creatives with
    hook / primary text (first 125 characters carry it) / headline ≤ 40 / CTA / landing URL with UTM
    (`utm_source=facebook&utm_medium=paid_social&utm_campaign={{campaign.id}}&utm_content={{ad.id}}`, docs/paid-ads.md
    "UTM convention": the CRM splits text and call leads per campaign by it), what success looks like (target cost per
-   result from `economics.target_cpa`, else the max CPL in `paid status` / the Funnel & economics page), and when to
+   result from `economics.target_cpa`, else the max CPL in `paid status` / the Profit & planning page), and when to
    judge it (not before ~1,000 impressions per ad or 3–5 days; ~50 results for conversion optimization).
-5. **Cap check** (rule 1). Refused → stop and report.
-6. **Build** paused (rule 2), read back, start, **log** (rule 3), **pull**.
-7. **Report** to the owner: what runs, budget, projected month vs cap, what to watch, when to look again. Write a
+6. **Cap check** (rule 1). Refused → stop and report.
+7. **Build** paused (rule 2), read back, start, **log** (rule 3), **pull**.
+8. **Report** to the owner: what runs, budget, projected month vs cap, what to watch, when to look again. Write a
    short note to the vault: `<vault>/projects/<project>/05 Marketing/ads/<date>-<slug>.md` (plan, ids, budget, the
    check output).
 

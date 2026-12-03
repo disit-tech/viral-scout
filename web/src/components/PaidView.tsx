@@ -1,12 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useState } from "react";
 import { flashId } from "@/lib/flash";
 import { ago, when } from "@/lib/format";
 import { StageSplit, StageTag } from "@/components/PaidFunnel";
-import { MANUAL_PLATFORMS, PLATFORM_NAMES, usd, type Account, type AdRow, type Brief, type Campaign, type FunnelStage, type Pacing, type Paid, type PaidPlatform } from "@/lib/paid-format";
+import RetentionChart from "@/components/perf/RetentionChart";
+import { MANUAL_PLATFORMS, PLATFORM_NAMES, usd, type Account, type AdDiag, type AdRow, type Brief, type Campaign, type FunnelStage, type Pacing, type Paid, type PaidPlatform } from "@/lib/paid-format";
 
 const GOALS = ["leads", "sales", "traffic", "awareness", "messages", "calls"];
 type Msg = { ok: boolean; text: string } | null;
@@ -25,7 +26,7 @@ async function post(body: object) {
 
 /** The Paid ads page: the month against the cap, every connected account's campaigns, the brief Claude works from,
  *  and the change log. Buttons run `python -m viral_scout paid …` (local dashboard only). */
-export default function PaidView({ paid, local }: { paid: Paid; local: boolean }) {
+export default function PaidView({ paid, local, diag = {} }: { paid: Paid; local: boolean; diag?: Record<string, AdDiag> }) {
   const router = useRouter();
   const [busy, setBusy] = useState("");
   const [msg, setMsg] = useState<Msg>(null);
@@ -85,12 +86,14 @@ export default function PaidView({ paid, local }: { paid: Paid; local: boolean }
 
       <AskClaude paid={paid} local={local} busy={busy} onAsk={(extra) => act("ask", { action: "ask", extra })} />
 
+      <DiagCtx.Provider value={diag}>
       <StagesCtx.Provider value={paid.stages ?? {}}>
         {paid.platforms.map((pl) => (
           <AccountCard key={pl} platform={pl} account={paid.snapshot?.platforms[pl]} accountId={paid.accounts[pl]}
             local={local} busy={busy} act={act} />
         ))}
       </StagesCtx.Provider>
+      </DiagCtx.Provider>
 
       <StageSplit paid={paid} />
       <p className="-mt-3 text-sm">
@@ -579,6 +582,7 @@ function PacingCard({ p }: { p: Pacing }) {
 }
 
 const StagesCtx = createContext<Record<string, FunnelStage>>({});
+const DiagCtx = createContext<Record<string, AdDiag>>({});
 const pct = (a: number | null | undefined, b: number | null | undefined) => (a != null && b ? `${((a / b) * 100).toFixed(1)}%` : "—");
 /** The drill-down of one campaign: every ad with its creative and this month's numbers (from the last pull). */
 const VERDICT: Record<string, { label: string; cls: string }> = {
@@ -591,7 +595,7 @@ const VERDICT: Record<string, { label: string; cls: string }> = {
 function AdsDetail({ c, ads, platform, local, busy, act }: {
   c: Campaign; ads: AdRow[]; platform: PaidPlatform; local: boolean; busy: string; act: (key: string, body: object) => void;
 }) {
-  const base = (usePathname() ?? "").replace(/\/paid.*$/, "");
+  const diags = useContext(DiagCtx);
   const linkCtr = (a: AdRow) => (a.impressions ? a.link_clicks / a.impressions : 0);   // Meta's ctr counts every click (likes, "see more")
   const perView = (a: AdRow) => (a.landing_page_views ? a.spend / a.landing_page_views : null);
   const live = ads.filter((a) => a.running);
@@ -638,9 +642,10 @@ function AdsDetail({ c, ads, platform, local, busy, act }: {
                   <tr><td className="text-muted">reach</td><td className="text-right">{n(a.reach)}</td><td className="pl-3 text-muted">frequency</td><td className="text-right">{a.frequency || "—"}</td></tr>
                 </tbody>
               </table>
+              <Diagnosis d={diags[a.id]} />
               <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px]">
-                <a href={`${base}/performance/ads#ad-${a.id}`} className="rounded-full border border-line px-2 py-0.5 text-rise hover:bg-panel-2"
-                  title="Where people drop off and what to test, last 28 days (finished days: a new ad shows up the day after)">Diagnosis →</a>
+                {a.facebook_url && <a href={a.facebook_url} target="_blank" rel="noreferrer" className="rounded-full border border-line px-2 py-0.5 text-rise hover:bg-panel-2" title="The ad's post on your Page: comments and reactions">on Facebook ↗</a>}
+                {a.instagram_url && <a href={a.instagram_url} target="_blank" rel="noreferrer" className="rounded-full border border-line px-2 py-0.5 text-rise hover:bg-panel-2">on Instagram ↗</a>}
                 {a.manage_url && <a href={a.manage_url} target="_blank" rel="noreferrer" className="rounded-full border border-line px-2 py-0.5 text-rise hover:bg-panel-2">Ads Manager ↗</a>}
                 {canAct && (
                   <button disabled={!!busy} onClick={() => act(key, { action: a.running ? "pause" : "resume", platform, campaign: a.id })}
@@ -652,6 +657,23 @@ function AdsDetail({ c, ads, platform, local, busy, act }: {
           );
         })}
       </div>
+    </div>
+  );
+}
+
+/** What's wrong with one ad over the last 28 days (finished days), from the `perf` diagnosis. Quiet until ~1,000 impressions. */
+function Diagnosis({ d }: { d?: AdDiag }) {
+  if (!d) return null;
+  const early = d.impressions < 1000;
+  return (
+    <div className="mt-2 rounded-lg bg-panel-2 px-2.5 py-1.5 text-[11px]">
+      <span className="text-muted">Diagnosis, last 28 days{d.through ? ` to ${d.through}` : ""}: </span>
+      {early ? <span className="text-muted">too early ({d.impressions.toLocaleString("en-US")} impressions; needs about 1,000)</span>
+        : d.problem ? <><span className="font-semibold text-mega">{d.problem.title}</span> <span className="text-muted">· {d.problem.evidence}</span>
+            {d.problem.investigate.length > 0 && <ul className="mt-1 list-disc pl-4 text-muted">{d.problem.investigate.slice(0, 3).map((x) => <li key={x}>{x}</li>)}</ul>}</>
+        : <span className="text-above">no clear problem</span>}
+      {d.fatigue && <div className="mt-1 text-viral">Fatigue: {d.fatigue}</div>}
+      {d.curve && <div className="mt-2"><RetentionChart curve={d.curve} duration={d.duration} platform={d.platform} />{d.curve_summary && <p className="mt-1 text-muted">{d.curve_summary}</p>}</div>}
     </div>
   );
 }

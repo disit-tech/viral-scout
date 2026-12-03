@@ -259,9 +259,18 @@ paid:
 
 Each run: read the accounts → pause losers → raise winners within the cap (not within `scale_every_days` of their last budget change) → resume campaigns the autopilot or the backstop paused for the cap once the month has room (not ones the owner touched since) → maybe one A/B test (`paid ask` with an A/B brief: headless Claude, the /ads skill, the backstop) → every change in the change log (by `autopilot`) → one Telegram report through the business's bot. Verdicts use this month's numbers per campaign.
 
-**Per ad.** Inside a campaign that stays on, every running ad is compared with its best running sibling (same budget, audience and goal), on the most meaningful number they all have: cost per lead when any ad has a lead, else cost per landing page view, else link click rate. No verdict before `ad_min_impressions`; the weak ones are paused, the best one never is, so a campaign always keeps an ad. The Paid ads page shows the same call per ad (verdict column, with the reason) in the campaign's ad table, which opens by itself when a running campaign has several ads, and a Pause ad / Resume ad button per row (Meta). `paid <p> pause meta <ad_id>` pauses one ad from the CLI.
+**Per ad.** Inside a campaign that stays on, every running ad is compared with its best running sibling (same budget, audience and goal), on the most meaningful number they all have: cost per lead when any ad has a lead, else cost per landing page view, else link click rate. No verdict before `ad_min_impressions`; the weak ones are paused, the best one never is, so a campaign always keeps an ad. Campaigns shows the same call on every ad's card (verdict, reason, the numbers it's judged on, the ad's 28-day diagnosis from `perf`, links to its Facebook / Instagram post and Ads Manager, Pause ad / Resume ad). The cards open by themselves when a running campaign has several ads. There is no separate ad page. `paid <p> pause meta <ad_id>` pauses one ad from the CLI.
 
 The cap check counts a new budget for every day left in the month, so a test's daily budget must fit `cap / 31` on the 1st (a $5/day test doesn't fit a $150 cap). An unreadable listed account blocks every check: take it out of `paid.platforms` until it works. A/B tests need the `meta-ads` connector signed in for Claude Code (`/mcp`).
+
+## Ad history
+
+`data/paid/<profile>-ad-history.json`, updated by every pull: every ad the business ever ran, deleted and archived ones included (Meta's `effective_status` filter), with its text, picture, links, first/last seen, all-time totals, the autopilot's last verdict, the change-log lines that paused or resumed it, and `note`, the owner's own verdict. Not a dashboard page (Ads Manager browses old ads); it is what Claude reads before writing new ads (the /ads skill, step 2):
+
+```
+python -m viral_scout paid <profile> history                    # best cost per lead first
+python -m viral_scout paid <profile> note <ad_id> "ugly for ads"  # keep why the owner stopped it
+```
 
 ## Change log
 
