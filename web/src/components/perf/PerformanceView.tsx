@@ -233,11 +233,13 @@ function RecordCard({ r, defs }: { r: PerfRecord; defs: Map<string, KpiDef> }) {
         })}
       </dl>
 
-      {r.curve && (
+      {r.curve ? (
         <div className="mt-3">
-          <RetentionChart curve={r.curve} duration={r.duration} />
+          <RetentionChart curve={r.curve} duration={r.duration} platform={r.platform} />
           {r.curve_summary && <p className="mt-1 text-xs text-muted">{r.curve_summary}</p>}
         </div>
+      ) : (
+        <p className="mt-3 rounded-lg border border-dashed border-line px-3 py-2 text-[11px] text-muted">No retention chart: {noCurve(r)}</p>
       )}
 
       <div className="mt-3 rounded-xl bg-panel-2 p-3 text-sm">
@@ -260,7 +262,7 @@ function RecordCard({ r, defs }: { r: PerfRecord; defs: Map<string, KpiDef> }) {
 
       {r.diagnosis.caveats.length + r.notes.length > 0 && (
         <details className="mt-2 text-xs text-muted">
-          <summary className="cursor-pointer">Caveats ({r.diagnosis.caveats.length + r.notes.length})</summary>
+          <summary className="cursor-pointer">Caveats ({r.diagnosis.caveats.length + r.notes.length + (r.view_definition ? 1 : 0)})</summary>
           <ul className="mt-1 list-disc space-y-0.5 pl-5">
             {[...r.diagnosis.caveats, ...r.notes].map((c) => <li key={c}>{c}</li>)}
             {r.view_definition && <li>{r.view_definition}</li>}
@@ -303,4 +305,15 @@ function EmptyState({ name, local }: { name: string; local: boolean }) {
       <p className="mt-3">No keys? Import a CSV export instead (below).</p>
     </div>
   );
+}
+
+/** Why a card has no retention chart: what the platform's API gives (or doesn't) for this kind of post. */
+function noCurve(r: PerfRecord): string {
+  if (r.kind === "paid")
+    return r.duration ? "Meta reports no 25/50/75/100% play counts for this ad yet (too few plays)." : "a photo or text ad has no video to watch through.";
+  if (r.platform === "instagram") return "Instagram's API gives no retention curve for reels, only the average watch time and the skip rate (shown above as the hook rate).";
+  if (r.platform === "tiktok") return "TikTok's export has no retention curve.";
+  if (r.platform === "youtube") return "YouTube gives the curve for the 10 most-viewed videos per pull; this one wasn't among them.";
+  if (r.platform === "facebook") return "Meta returned no curve for this reel (it needs read_insights and a few plays).";
+  return "the source doesn't report one.";
 }

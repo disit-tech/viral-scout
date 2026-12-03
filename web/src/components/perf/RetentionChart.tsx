@@ -4,7 +4,9 @@ import { useState } from "react";
 import type { Curve } from "@/lib/perf";
 
 /** Retention curve (% of the starting audience still watching) with drop-off markers. Plain SVG, one y-axis. */
-export default function RetentionChart({ curve, duration }: { curve: Curve; duration: number | null }) {
+const SOURCE: Record<string, string> = { youtube: "YouTube audience retention", facebook: "Facebook reel retention", instagram: "Instagram retention", tiktok: "TikTok retention" };
+
+export default function RetentionChart({ curve, duration, platform }: { curve: Curve; duration: number | null; platform?: string }) {
   const [hover, setHover] = useState<number | null>(null);
   const W = 320, H = 150, L = 34, R = 10, T = 10, B = 24;
   const yMax = Math.max(100, Math.ceil(curve.peak / 25) * 25);
@@ -62,7 +64,7 @@ export default function RetentionChart({ curve, duration }: { curve: Curve; dura
         </div>
       )}
       <figcaption className="mt-1 text-[11px] text-muted">
-        {curve.source === "retention" ? "YouTube audience retention" : "From 25/50/75/100% view counts"} · shaded = biggest drops (points lost)
+        {curve.source === "retention" ? (SOURCE[platform ?? ""] ?? "Audience retention") : "From 25/50/75/100% view counts"} · shaded = biggest drops (points lost)
         {curve.peak > 100 ? " · above 100% = rewatched" : ""}
       </figcaption>
     </figure>

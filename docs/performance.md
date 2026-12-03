@@ -53,7 +53,7 @@ This is Google's installed-app flow with a loopback redirect and PKCE. The old c
 
 ### Meta and TikTok tokens
 
-- **Meta:** Meta for Developers → create an app (Business type) with the Marketing API product → Business Settings → System users → add a system user, assign your ad account with "View performance", generate a token with `ads_read`. `META_AD_ACCOUNT_ID` is `act_…` or just the number from Ads Manager.
+- **Meta:** Meta for Developers → create an app (Business type) with the Marketing API product → Business Settings → System users → add a system user, assign your ad account with "View performance", generate a token with `ads_read`. `META_AD_ACCOUNT_ID` is `act_…` or just the number from Ads Manager. Each business names its own account: `perf.meta_ad_account_id` (or `paid.accounts.meta`), and `perf.tiktok_advertiser_id` (or `paid.accounts.tiktok`). The `.env` value is only a default for the token's owner and is **not** used for a profile without its own: one token sees every business's account, so falling back to it showed one business's ads as another's (fixed 2026-12-02). Such a profile lists the source as skipped and drops ad records an earlier pull took from the default.
 - **TikTok:** TikTok for Business developers → create an app with the Reporting scope → authorize it on your advertiser account → exchange the auth code for a long-term access token. `TIKTOK_ADVERTISER_ID` is in Ads Manager's account info.
 - **Instagram insights:** the existing Graph API token, with `instagram_manage_insights` added (and `instagram_manage_comments` for comment sentiment).
 

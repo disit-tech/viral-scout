@@ -60,12 +60,21 @@ def own_keys(cfg):
 
 def pull(cfg, store, errors, skipped, quiet=False):
     p, _, _ = settings(cfg)
-    # One token can see several ad accounts: a profile picks its own (perf.meta_ad_account_id /
-    # perf.tiktok_advertiser_id), else the .env defaults apply.
+    # One token can see several ad accounts, so each business names its own: perf.meta_ad_account_id /
+    # perf.tiktok_advertiser_id, else paid.accounts.meta / .tiktok. No fallback to the .env defaults: they belong to ONE
+    # business, and a profile without its own account would show (and judge) that business's ads as its own
+    # (same rule as paid/core.py settings()).
     import os
-    for key, env in (("meta_ad_account_id", "META_AD_ACCOUNT_ID"), ("tiktok_advertiser_id", "TIKTOK_ADVERTISER_ID")):
-        if p.get(key):
-            os.environ[env] = str(p[key])
+    paid_acc = ((cfg.get("paid") or {}).get("accounts")) or {}
+    no_account = set()
+    for key, env, src, alt in (("meta_ad_account_id", "META_AD_ACCOUNT_ID", "meta_ads", "meta"),
+                               ("tiktok_advertiser_id", "TIKTOK_ADVERTISER_ID", "tiktok_ads", "tiktok")):
+        acc = p.get(key) or paid_acc.get(alt)
+        if acc:
+            os.environ[env] = str(acc)
+        else:
+            os.environ.pop(env, None)
+            no_account.add(src)
     # The business's own posting keys (publish <p> connect …, data/publish/<p>/keys.env) win over the shared .env:
     # the shared IG/YouTube keys belong to ONE account, so without this every business would read that account.
     for env, std in own_keys(cfg).items():
@@ -76,6 +85,12 @@ def pull(cfg, store, errors, skipped, quiet=False):
     pulled = {}
     for name, mod, label, need in SOURCES:
         if wanted and name not in wanted:
+            continue
+        if name in no_account:
+            store.replace_source(name, [])           # drop records an earlier pull took from the shared default
+            field = "meta_ad_account_id" if name == "meta_ads" else "tiktok_advertiser_id"
+            skipped.append(f"{label}: needs {need.split(' + ')[0]} and this business's own ad account (perf.{field} or "
+                           f"paid.accounts); the shared .env default isn't used, it belongs to another business.")
             continue
         m = _module(mod)
         if not m.available():
