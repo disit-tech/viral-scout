@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { marked } from "marked";
 import { isLocal, loadProfile, profileNames } from "@/lib/data";
@@ -27,7 +28,9 @@ export default async function SwipePage({ params }: { params: Promise<{ name: st
         <h2 className="text-lg font-semibold">Swipe file</h2>
         <p className="mb-4 mt-0.5 max-w-3xl text-sm text-muted">
           Videos and competitor ads you saved, from idea to posted. Each card is a note in the Obsidian vault; moving it here
-          changes its status there. Save more with the <b className="text-text">Save</b> button on a video or an ad.
+          changes its status there. Save more with the <b className="text-text">Save</b> button on a{" "}
+          <Link href={`/p/${name}/videos`} className="text-rise hover:underline">video</Link> or an{" "}
+          <Link href={`/p/${name}/ads`} className="text-rise hover:underline">ad</Link>.
         </p>
         <SwipeBoard notes={profile.swipe} profile={profile.name} local={isLocal} />
       </section>

@@ -1,6 +1,7 @@
 "use client";
 
 import { Fragment, useEffect, useMemo, useState } from "react";
+import GoTo from "@/components/GoTo";
 import Link from "next/link";
 import type { Item } from "@/lib/types";
 import { age, ago, num, tier, times, when } from "@/lib/format";
@@ -29,8 +30,8 @@ const LAYOUT_KEYS = ["show", "view", "group", "sort", "dir"];
 
 // The views of the posts, each computed from every post (not a top-N list) and ranked its own way ("best first").
 const num0 = (v: number | null | undefined) => v ?? 0;
-const SHOWS: { id: Show; label: string; hint: string; empty: string; pick: (all: Item[]) => Item[] }[] = [
-  { id: "all", label: "All posts", hint: "Everything the runs found and kept, fastest first.", empty: "No posts yet: run the scout first.",
+const SHOWS: { id: Show; label: string; hint: string; empty: string; go?: [string, string]; pick: (all: Item[]) => Item[] }[] = [
+  { id: "all", label: "All posts", hint: "Everything the runs found and kept, fastest first.", empty: "No posts yet: run the scout first.", go: ["runs#run-videos", "Go to scout runs"],
     pick: (all) => all.filter((i) => !i.dismissed).sort((a, b) => num0(b.per_day) - num0(a.per_day)) },
   { id: "outliers", label: "Outliers", hint: "3× or more of the creator's usual: the format worked, not just the account. Posts with no creator baseline (e.g. single links) can't be outliers.",
     empty: "No outliers yet. They need a creator baseline, which comes with searches and watch lists.",
@@ -44,7 +45,7 @@ const SHOWS: { id: Show; label: string; hint: string; empty: string; pick: (all:
     empty: "No tracked links. Press Track on a post (or, in a terminal: python -m viral_scout add <profile> <url>).",
     pick: (all) => all.filter((i) => i.tracked).sort((a, b) => num0(reach(b)) - num0(reach(a))) },
   { id: "own", label: "Your posts", hint: "Your own posts against your own usual (Settings → Videos → your channels).",
-    empty: "No posts of your own yet. Add your channels in Settings → Videos.",
+    empty: "No posts of your own yet. Add your channels in Settings → Videos.", go: ["settings#videos", "Add your channels"],
     pick: (all) => all.filter((i) => i.own) },
 ];
 const LEGACY_TAB: Record<string, Show> = { outliers: "outliers", by_day: "fastest", rising: "rising", seeds: "tracked", own: "own" };
@@ -295,7 +296,10 @@ export default function PostsBoard({ items: allItems, profile, local, run, onCha
         onHide={(c) => setF((x) => ({ ...x, hide: [...x.hide, c], creator: x.creator === c ? "all" : x.creator }))} />
 
       {list.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-line p-8 text-center text-muted">{items.length ? "Nothing matches the filters." : current.empty}</div>
+        <div className="rounded-xl border border-dashed border-line p-8 text-center text-muted">
+          <p>{items.length ? "Nothing matches the filters." : current.empty}</p>
+          {!items.length && current.go && <div className="mt-3"><GoTo href={`/p/${profile}/${current.go[0]}`}>{current.go[1]}</GoTo></div>}
+        </div>
       ) : f.view === "cards" ? (
         <>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">

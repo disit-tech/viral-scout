@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import GoTo from "@/components/GoTo";
 import { TerminalHint } from "@/components/RunButton";
 import Link from "next/link";
 import type { SwipeNote } from "@/lib/types";
@@ -32,10 +33,13 @@ export default function SwipeBoard({ notes, profile, local }: { notes: SwipeNote
   if (!items.length) {
     return (
       <div className="rounded-xl border border-dashed border-line p-8 text-center text-muted">
-        <p>Nothing saved yet. Press <b>Save</b> on a post in{" "}
-          <a href={`/p/${profile}/videos`} className="text-rise underline">Viral videos</a> or on an ad in{" "}
-          <a href={`/p/${profile}/ads`} className="text-rise underline">Competitors&apos; ads</a>.</p>
-        <div className="mt-3"><TerminalHint command={`python -m viral_scout save ${profile} <post ID or URL>`} /></div>
+        <p className="text-base text-text">Nothing saved yet.</p>
+        <p className="mt-1">Open a list, press <b>Save</b> on the posts or ads worth copying, and they land here.</p>
+        <div className="mt-4 flex flex-wrap justify-center gap-2">
+          <GoTo href={`/p/${profile}/videos?show=outliers`} primary>Go to viral videos</GoTo>
+          <GoTo href={`/p/${profile}/ads`}>Go to competitors&apos; ads</GoTo>
+        </div>
+        <div className="mt-4"><TerminalHint command={`python -m viral_scout save ${profile} <post ID or URL>`} /></div>
       </div>
     );
   }

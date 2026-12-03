@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import GoTo from "@/components/GoTo";
 import RunButton from "@/components/RunButton";
 import { demandNames, geoLabel, loadDemand, type DemandTerm } from "@/lib/demand";
 import { isLocal, loadProfile, profileNames } from "@/lib/data";
@@ -34,8 +35,10 @@ export default async function DemandPage({ params }: { params: Promise<{ name: s
       <div className="space-y-3">
         {isLocal && <SetupNeeds profile={name} sections={["demand"]} title="Search demand needs" />}
         <div className="rounded-xl border border-dashed border-line p-8 text-center text-sm text-muted">
-          <p>No search demand yet. Add the services to track and the area in Settings → Search demand, then:</p>
-          <div className="mt-3 flex justify-center">
+          <p className="text-base text-text">No search demand yet.</p>
+          <p className="mt-1">Tell it which services to track and for which area, then read the demand.</p>
+          <div className="mt-4 flex flex-wrap items-start justify-center gap-3">
+            <GoTo href={`/p/${name}/settings#demand`} primary>Set services and area</GoTo>
             <RunButton profile={name} job="demand" label="Read search demand" cost="about $0.005 per term" command={`python -m viral_scout demand ${name}`} local={isLocal} />
           </div>
         </div>
