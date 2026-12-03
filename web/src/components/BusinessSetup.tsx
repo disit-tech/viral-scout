@@ -172,10 +172,12 @@ export default function BusinessSetup({ profile }: { profile: string }) {
         <p className="text-muted">Empty = posts as your profile; a company Page number (from linkedin.com/company/12345678/admin) posts as the Page.</p>
         <div className="flex gap-2">
           <input className={field} placeholder="Company Page number (optional)" value={org} onChange={(e) => setOrg(e.target.value)} />
-          <button className={btn} disabled={!!busy || !st.prereqs.LINKEDIN_CLIENT_ID} onClick={() => act("li", { action: "connect-linkedin", org })}>
+          <button className={btn} disabled={!!busy || !(org.trim() ? st.prereqs.LINKEDIN_PAGE_CLIENT_ID : st.prereqs.LINKEDIN_CLIENT_ID)} onClick={() => act("li", { action: "connect-linkedin", org })}>
             {busy === "li" ? "Opening…" : "Connect LinkedIn"}</button>
         </div>
-        {!st.prereqs.LINKEDIN_CLIENT_ID && <Need keys={["LINKEDIN_CLIENT_ID", "LINKEDIN_CLIENT_SECRET"]} how="/docs/publish-and-jobs#auto-mode" />}
+        {org.trim()
+          ? !st.prereqs.LINKEDIN_PAGE_CLIENT_ID && <Need keys={["LINKEDIN_PAGE_CLIENT_ID", "LINKEDIN_PAGE_CLIENT_SECRET"]} how="/docs/publish-and-jobs#auto-mode" />
+          : !st.prereqs.LINKEDIN_CLIENT_ID && <Need keys={["LINKEDIN_CLIENT_ID", "LINKEDIN_CLIENT_SECRET"]} how="/docs/publish-and-jobs#auto-mode" />}
       </Card>
 
       <Card id="threads" title="5. Threads" badge={<Badge s={on("threads") ? "own" : "none"} own="connected" />}>

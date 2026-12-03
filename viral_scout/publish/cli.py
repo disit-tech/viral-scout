@@ -166,7 +166,7 @@ def main(argv):
     if a.cmd == "connect":
         from . import connect
         if a.check:
-            err = connect.check(cfg, "meta-login" if a.service == "meta" and a.login else a.service)
+            err = connect.check(cfg, "meta-login" if a.service == "meta" and a.login else a.service, getattr(a, "org", None))
             print(json.dumps({"ok": not err, "error": err}))
             return 0 if not err else 1
         try:

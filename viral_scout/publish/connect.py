@@ -9,7 +9,8 @@ data/publish/<profile>/keys.env, git-ignored), never to the shared .env:
             A Page token made from a long-lived user token does not expire.
   google    a Google sign-in for the business's channel (YouTube upload + comments) → YOUTUBE_CLIENT_ID/SECRET/
             REFRESH_TOKEN. The OAuth client is YOUTUBE_CLIENT_ID or YT_OAUTH_CLIENT_ID from the shared .env.
-  linkedin  a LinkedIn sign-in (app: LINKEDIN_CLIENT_ID/SECRET in the shared .env, redirect http://127.0.0.1:8766/)
+  linkedin  a LinkedIn sign-in (app: LINKEDIN_CLIENT_ID/SECRET in the shared .env, redirect http://127.0.0.1:8766/;
+            as a company Page: LINKEDIN_PAGE_CLIENT_ID/SECRET, a second app holding only the Community Management API)
             → LINKEDIN_ACCESS_TOKEN (60 days), LINKEDIN_TOKEN_EXPIRES, LINKEDIN_AUTHOR (the member, or --org ID
             for a company Page: needs the Community Management API product).
 """
@@ -189,12 +190,13 @@ def google(cfg, open_browser=True, timeout=300):
 # ───────────── LinkedIn ─────────────
 def linkedin(cfg, org=None, open_browser=True, timeout=300):
     config.load_env()
-    cid, sec = os.environ.get("LINKEDIN_CLIENT_ID"), os.environ.get("LINKEDIN_CLIENT_SECRET")
+    # Two apps: LinkedIn grants the Community Management API (Page posting) only to an app with no other product,
+    # so a Page sign-in uses LINKEDIN_PAGE_CLIENT_* and asks only for Page scopes (no openid/profile there).
+    pre = "LINKEDIN_PAGE_" if org else "LINKEDIN_"
+    cid, sec = os.environ.get(pre + "CLIENT_ID"), os.environ.get(pre + "CLIENT_SECRET")
     if not cid or not sec:
-        raise ConnectError("LINKEDIN_CLIENT_ID / LINKEDIN_CLIENT_SECRET missing: create an app at "
-                           "linkedin.com/developers (products: Sign In with LinkedIn using OpenID Connect + Share on "
-                           f"LinkedIn; Community Management API for a company Page), redirect http://127.0.0.1:{LI_PORT}/")
-    scopes = ["openid", "profile", "w_member_social"] + (["w_organization_social", "r_organization_admin"] if org else [])
+        raise ConnectError(f"{pre}CLIENT_ID / {pre}CLIENT_SECRET missing: " + _li_how(org))
+    scopes = ["w_organization_social", "r_organization_admin"] if org else ["openid", "profile", "w_member_social"]
     state = secrets.token_urlsafe(16)
     srv, got = loopback.server(LI_PORT, state)
     redirect = f"http://127.0.0.1:{LI_PORT}/"
@@ -224,7 +226,15 @@ def linkedin(cfg, org=None, open_browser=True, timeout=300):
     return [f"LinkedIn: posts as {author} → LINKEDIN_* ({f})", f"The token expires {expires}: run this again before then."]
 
 
-def check(cfg, service):
+def _li_how(org):
+    if org:
+        return ("create a second app at linkedin.com/developers holding only the Community Management API (LinkedIn "
+                f"reviews it), redirect http://127.0.0.1:{LI_PORT}/, and put its keys on the Setup page.")
+    return ("create an app at linkedin.com/developers (products: Share on LinkedIn + Sign In with LinkedIn using "
+            f"OpenID Connect), redirect http://127.0.0.1:{LI_PORT}/, and put its keys on the Setup page.")
+
+
+def check(cfg, service, org=None):
     """Why a sign-in can't start yet ("" = it can). The dashboard asks before it opens a browser."""
     env = keys_for(cfg)
     if service == "meta" and not env.get("META_USER_TOKEN"):
@@ -238,9 +248,10 @@ def check(cfg, service):
     if service == "tiktok" and not (env.get("TIKTOK_POST_CLIENT_KEY") and env.get("TIKTOK_POST_CLIENT_SECRET")):
         return ("No TikTok app yet: put TIKTOK_POST_CLIENT_KEY and TIKTOK_POST_CLIENT_SECRET on the Setup page "
                 "(TikTok step 1 on the Posting page says how to make them).")
-    if service == "linkedin" and not (env.get("LINKEDIN_CLIENT_ID") and env.get("LINKEDIN_CLIENT_SECRET")):
-        return ("No LinkedIn app yet: put LINKEDIN_CLIENT_ID and LINKEDIN_CLIENT_SECRET on the Setup page "
-                "(LinkedIn step 1 on the Posting page says how to make them).")
+    pre = "LINKEDIN_PAGE_" if org else "LINKEDIN_"
+    if service == "linkedin" and not (env.get(pre + "CLIENT_ID") and env.get(pre + "CLIENT_SECRET")):
+        return (f"No LinkedIn {'Page ' if org else ''}app yet: {_li_how(org)} "
+                "(the LinkedIn steps on the Posting page say how).")
     return ""
 
 

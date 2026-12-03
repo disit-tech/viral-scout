@@ -61,6 +61,7 @@ def build(cfg, now=None):
             for p, names in KEYS.items()}
     # The shared app keys each Connect button needs first (names → set or not; values never leave here).
     prereqs = {k: bool(env.get(k)) for k in ("META_APP_ID", "META_APP_SECRET", "META_USER_TOKEN", "LINKEDIN_CLIENT_ID", "LINKEDIN_CLIENT_SECRET",
+                                          "LINKEDIN_PAGE_CLIENT_ID", "LINKEDIN_PAGE_CLIENT_SECRET",
                                           "TIKTOK_POST_CLIENT_KEY", "TIKTOK_POST_CLIENT_SECRET")}
     prereqs["GOOGLE_CLIENT"] = bool((env.get("YOUTUBE_CLIENT_ID") or env.get("YT_OAUTH_CLIENT_ID")) and
                                     (env.get("YOUTUBE_CLIENT_SECRET") or env.get("YT_OAUTH_CLIENT_SECRET")))

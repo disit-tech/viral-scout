@@ -16,7 +16,7 @@ type Status = {
     challenges: { enabled: boolean; dm: boolean; reply_text: string; reply_text_instagram: string };
     film_job: boolean; posts_job: boolean;
   };
-  prereqs: Record<"META_APP_ID" | "META_APP_SECRET" | "META_USER_TOKEN" | "LINKEDIN_CLIENT_ID" | "LINKEDIN_CLIENT_SECRET" | "GOOGLE_CLIENT" | "TIKTOK_POST_CLIENT_KEY" | "TIKTOK_POST_CLIENT_SECRET", boolean>;
+  prereqs: Record<"META_APP_ID" | "META_APP_SECRET" | "META_USER_TOKEN" | "LINKEDIN_CLIENT_ID" | "LINKEDIN_CLIENT_SECRET" | "LINKEDIN_PAGE_CLIENT_ID" | "LINKEDIN_PAGE_CLIENT_SECRET" | "GOOGLE_CLIENT" | "TIKTOK_POST_CLIENT_KEY" | "TIKTOK_POST_CLIENT_SECRET", boolean>;
   handles: Record<string, string>;
   queue: string; posts_queue: string; films: Row[]; posts: Row[]; keys: Record<string, Key>; warnings: string[];
   published: { time: string; platform: string; permalink?: string; id?: string; video?: string; post?: string; mode?: string; caption?: string }[];
@@ -275,9 +275,14 @@ export default function PostingView({ profile }: { profile: string }) {
                 <Ext href="https://www.linkedin.com/developers/apps/new">linkedin.com/developers → Create app</Ext> (it asks for a LinkedIn company Page: use the business&apos;s, or create one first).
                 Tab <b>Products</b>: request <b>Share on LinkedIn</b> and <b>Sign In with LinkedIn using OpenID Connect</b> (both are instant).
                 Tab <b>Auth</b>: add the redirect URL <code>http://127.0.0.1:8766/</code>, then copy Client ID and Primary Client Secret into <SetupKey k="LINKEDIN_CLIENT_ID" /> and <SetupKey k="LINKEDIN_CLIENT_SECRET" /> on the Setup page.</> },
-              { done: !!st.keys.linkedin?.connected, text: <>Press Connect and sign in. Empty box = posts go out as <b>your profile</b>. To post as the <b>company Page</b>, type its number (from the admin URL <code>linkedin.com/company/12345678/admin</code>); that also needs the <i>Community Management API</i> product, which LinkedIn reviews.
+              { done: st.prereqs.LINKEDIN_PAGE_CLIENT_ID && st.prereqs.LINKEDIN_PAGE_CLIENT_SECRET, text: <>
+                <i>Only to post as the company Page.</i> LinkedIn gives the <b>Community Management API</b> only to an app with no other product, so <Ext href="https://www.linkedin.com/developers/apps/new">create a second app</Ext> for the same Page.
+                Tab <b>Settings</b>: verify the app (a Page admin opens the link). Tab <b>Products</b>: request <b>Community Management API</b> (LinkedIn reviews it and asks for a business verification form; takes days).
+                Tab <b>Auth</b>: the same redirect URL <code>http://127.0.0.1:8766/</code>, then copy its keys into <SetupKey k="LINKEDIN_PAGE_CLIENT_ID" /> and <SetupKey k="LINKEDIN_PAGE_CLIENT_SECRET" />.</> },
+              { done: !!st.keys.linkedin?.connected, text: <>Press Connect and sign in. Empty box = posts go out as <b>your profile</b> (step 1&apos;s app). To post as the <b>company Page</b>, type its number (from the admin URL <code>linkedin.com/company/12345678/admin</code>): that sign-in uses step 2&apos;s app.
                 <input className={`${field} mt-1.5`} placeholder="Company Page id (optional)" value={org} onChange={(e) => setOrg(e.target.value)} />
-                <button className={`${btn} mt-1.5`} disabled={!!busy || !(st.prereqs.LINKEDIN_CLIENT_ID && st.prereqs.LINKEDIN_CLIENT_SECRET)} title={st.prereqs.LINKEDIN_CLIENT_ID ? "" : "Do step 1 first"}
+                <button className={`${btn} mt-1.5`} disabled={!!busy || !(org.trim() ? st.prereqs.LINKEDIN_PAGE_CLIENT_ID && st.prereqs.LINKEDIN_PAGE_CLIENT_SECRET : st.prereqs.LINKEDIN_CLIENT_ID && st.prereqs.LINKEDIN_CLIENT_SECRET)}
+                  title={(org.trim() ? st.prereqs.LINKEDIN_PAGE_CLIENT_ID : st.prereqs.LINKEDIN_CLIENT_ID) ? "" : org.trim() ? "Do step 2 first" : "Do step 1 first"}
                   onClick={() => act("li", { action: "connect-linkedin", org })}>{busy === "li" ? "Opening…" : "Connect LinkedIn"}</button></> },
               { done: !!st.keys.linkedin?.connected && !st.warnings.length, text: <>The LinkedIn sign-in lasts 60 days. This page and the posting job warn you a week before; then press Connect again.</> },
             ]} />
