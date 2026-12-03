@@ -19,6 +19,14 @@ how to verify each item, and the quirks of Meta's screens (the uneditable "daily
 emails for paused ads, the CAPI token wizard) are in
 [`.claude/skills/ads/meta-readiness.md`](../.claude/skills/ads/meta-readiness.md).
 
+## Ad strategy
+
+How Claude decides what an ad says and to whom: the package of features over one quality, content per funnel stage
+(TOFU rankings and stories, MOFU tutorials and lessons, BOFU before/after and case studies), the funnel worked
+backward from the jobs wanted to the budget, the offer ladder (lead magnet → tripwire → main product → upsell →
+return path) and a growth audit of the business with SMART growth points. All in
+[`.claude/skills/ads/strategy.md`](../.claude/skills/ads/strategy.md).
+
 ## Two ways in
 
 Claude and the dashboard reach the accounts differently, because the dashboard can't use Claude's connectors:

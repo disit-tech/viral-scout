@@ -44,6 +44,9 @@ Competitors' ads are the ads scout (`/viral-scout <profile> ads`); this skill is
 Read-only. Follow `audit.md` in this skill's folder: measurement first, then each platform, every check pass / fail /
 unknown / n/a with its evidence, the 3 most important fixes, saved to the vault. Change nothing.
 
+For the business around the account (competitors' packaging, offers, prices, negative reviews, the sales funnel's
+conversion and cost per step, SMART growth points), use the growth audit in `strategy.md` section 5.
+
 ## Steps
 
 1. **State.** `python -m viral_scout paid <profile> status` (pull first if the snapshot is older than a day):
@@ -54,7 +57,9 @@ unknown / n/a with its evidence, the 3 most important fixes, saved to the vault.
    CTR, CPA, fatigue). The business: `profiles/<profile>.yaml` (`business`, `studio`) and its vault notes.
 3. **Read the account** through the connector (Meta: the `meta-ads` MCP; Google: `paid status` or the `google-ads`
    MCP; TikTok: `paid status`). Pixel / conversion event set up? Existing audiences? Past winners?
-4. **Plan** in a few lines: objective → optimization event, budget and schedule, geo (radius / zips / metro),
+4. **Plan** in a few lines (read `strategy.md` first: funnel stage, offer rung, package features, the funnel
+   decomposition that sets the budget): funnel stage (TOFU / MOFU / BOFU) and the offer it sells, objective →
+   optimization event, budget and schedule, geo (radius / zips / metro),
    audience (broad + the brief's signals; exclusions such as current customers), placements, 2–3 creatives with
    hook / primary text (first 125 characters carry it) / headline ≤ 40 / CTA / landing URL with UTM
    (`utm_source=facebook&utm_medium=paid&utm_campaign=<slug>`), what success looks like (target cost per result
