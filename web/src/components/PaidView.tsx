@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useState } from "react";
 import { flashId } from "@/lib/flash";
 import { ago, when } from "@/lib/format";
-import { MANUAL_PLATFORMS, PLATFORM_NAMES, usd, type Account, type AdRow, type Brief, type Campaign, type Economics, type Paid, type PaidPlatform } from "@/lib/paid-format";
+import { FunnelPlanner, StageSplit, StageTag } from "@/components/PaidFunnel";
+import { MANUAL_PLATFORMS, PLATFORM_NAMES, usd, type Account, type AdRow, type Brief, type Campaign, type Economics, type FunnelStage, type Pacing, type Paid, type PaidPlatform } from "@/lib/paid-format";
 
 const GOALS = ["leads", "sales", "traffic", "awareness", "messages", "calls"];
 type Msg = { ok: boolean; text: string } | null;
@@ -78,16 +79,24 @@ export default function PaidView({ paid, local }: { paid: Paid; local: boolean }
         {msg && <p className={`mt-2 text-sm ${msg.ok ? "text-above" : "text-mega"}`}>{msg.text}</p>}
       </section>
 
+      {paid.snapshot?.pacing && !paid.snapshot.pacing.error && <PacingCard p={paid.snapshot.pacing} />}
+
       {local && <SetupChecklist paid={paid} onRead={() => act("pull", { action: "pull" })} busy={busy} />}
 
       <AskClaude paid={paid} local={local} busy={busy} onAsk={(extra) => act("ask", { action: "ask", extra })} />
 
       <EconCtx.Provider value={paid.economics ?? {}}>
-        {paid.platforms.map((pl) => (
-          <AccountCard key={pl} platform={pl} account={paid.snapshot?.platforms[pl]} accountId={paid.accounts[pl]}
-            local={local} busy={busy} act={act} />
-        ))}
+        <StagesCtx.Provider value={paid.stages ?? {}}>
+          {paid.platforms.map((pl) => (
+            <AccountCard key={pl} platform={pl} account={paid.snapshot?.platforms[pl]} accountId={paid.accounts[pl]}
+              local={local} busy={busy} act={act} />
+          ))}
+        </StagesCtx.Provider>
       </EconCtx.Provider>
+
+      <StageSplit paid={paid} />
+
+      <FunnelPlanner paid={paid} />
 
       <ManualCard account={paid.snapshot?.platforms.manual} local={local} busy={busy} act={act} />
 
@@ -402,6 +411,7 @@ function ManualCard({ account, local, busy, act }: { account?: Account; local: b
 function Row({ c, platform, local, busy, act }: { c: Campaign; platform: PaidPlatform; local: boolean; busy: string; act: (key: string, body: object) => void }) {
   const key = `${platform}:${c.id}`;
   const [open, setOpen] = useState(false);
+  const stages = useContext(StagesCtx);
   const ads = c.ads ?? [];
   const budget = c.daily_budget ? `${usd(c.daily_budget, 2)}/day` : c.budget_remaining ? `${usd(c.budget_remaining, 2)} left` : "—";
   return (
@@ -413,6 +423,7 @@ function Row({ c, platform, local, busy, act }: { c: Campaign; platform: PaidPla
             <span className="text-muted">{open ? "▾" : "▸"}</span> {c.name} <span className="text-muted">· {ads.length} ad{ads.length > 1 ? "s" : ""}</span>
           </button>
         ) : c.name}
+        <StageTag c={c} overrides={stages} />
       </td>
       <td className={`pr-3 ${c.running ? "text-above" : "text-muted"}`}>{c.running ? "▶ running" : `⏸ ${c.status.toLowerCase()}`}</td>
       <td className="pr-3 whitespace-nowrap">{budget}{c.budget_level !== "campaign" && c.daily_budget ? <span className="text-muted"> ({c.budget_level}s)</span> : null}</td>
@@ -457,7 +468,101 @@ function Row({ c, platform, local, busy, act }: { c: Campaign; platform: PaidPla
 
 const n = (v: number | null | undefined) => (v == null ? "—" : v.toLocaleString("en-US"));
 
+/** Pacing ("hand on the pulse"): yesterday and the month to date against the plan, from the last pull
+ *  (viral_scout/paid/pacing.py; the plan comes from the site's monthly revenue goal and paid.economics). */
+const TILE: Record<string, { box: string; text: string; bar: string }> = {
+  rise: { box: "border-rise bg-rise/10", text: "text-rise", bar: "bg-rise" },
+  above: { box: "border-above bg-above/10", text: "text-above", bar: "bg-above" },
+  accent: { box: "border-accent bg-accent/10", text: "text-accent", bar: "bg-accent" },
+  violet: { box: "border-[#b48cff] bg-[#b48cff]/10", text: "text-[#b48cff]", bar: "bg-[#b48cff]" },
+  viral: { box: "border-viral bg-viral/10", text: "text-viral", bar: "bg-viral" },
+  mega: { box: "border-mega bg-mega/10", text: "text-mega", bar: "bg-mega" },
+};
+
+function PacingCard({ p }: { p: Pacing }) {
+  const y = p.yesterday, m = p.mtd, pt = p.plan_to_date, pl = p.plan;
+  const share = p.days_gone / p.days_in_month;
+  const fmt = (v: number | null | undefined, money = false) =>
+    v == null ? "—" : money ? usd(v, v < 100 ? 2 : 0) : v.toLocaleString("en-US", { maximumFractionDigits: 1 });
+  // On pace = at or above the plan to date (spend: at or below). Colour: green on pace, amber 50-99%, red under 50%.
+  const tone = (have: number, want: number | null | undefined, lowerIsBetter = false) => {
+    if (!want) return "rise";
+    const r = lowerIsBetter ? want / Math.max(have, 0.01) : have / want;
+    return r >= 1 ? "above" : r >= 0.5 ? "viral" : "mega";
+  };
+  const rows: { k: string; have: number; want?: number | null; month?: number | null; money?: boolean; lower?: boolean }[] = [
+    { k: "Spend", have: m.spend, want: pt.spend, month: pl.spend, money: true, lower: true },
+    { k: "Leads", have: m.leads, want: pt.leads, month: pl.leads },
+    { k: "Sales", have: m.sales, want: pt.sales, month: pl.sales },
+    { k: "Sales $", have: m.sales_usd, want: pt.revenue_usd, month: pl.revenue_usd, money: true },
+  ];
+  const max = Math.max(1, ...p.days.map((d) => d.spend));
+  return (
+    <section className="rounded-2xl border border-line bg-panel p-5">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="font-semibold">Pacing <span className="text-sm font-normal text-muted">· hand on the pulse</span></h2>
+        <span className="text-[11px] text-muted">yesterday = {p.date} · day {p.days_gone} of {p.days_in_month} · updated each pull, sent to Telegram each morning</span>
+      </div>
+
+      <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-6">
+        {[
+          { k: "Spend", v: fmt(y.spend, true), c: "rise" },
+          { k: "Leads", v: fmt(y.leads), c: "above" },
+          { k: "Cost per lead", v: fmt(y.cpl, true), c: "accent" },
+          { k: "Conversion", v: y.conversion == null ? "—" : `${(y.conversion * 100).toFixed(1)}%`, c: "violet", sub: `${y.visitors} visitors` },
+          { k: "Sales", v: fmt(y.sales), c: "viral" },
+          { k: "Sales $", v: fmt(y.sales_usd, true), c: "mega" },
+        ].map((t) => (
+          <div key={t.k} className={`rounded-lg border-t-2 ${TILE[t.c].box} px-3 py-2`}>
+            <div className="text-[10px] uppercase tracking-wide text-muted">{t.k} · yesterday</div>
+            <div className={`text-xl font-bold leading-tight ${TILE[t.c].text}`}>{t.v}</div>
+            {t.sub && <div className="text-[10px] text-muted">{t.sub}</div>}
+          </div>
+        ))}
+      </div>
+
+      <div className="mt-4 text-[11px] uppercase tracking-wide text-muted">Month to date vs plan</div>
+      <div className="mt-1 space-y-2">
+        {rows.map((r) => {
+          const t = tone(r.have, r.want, r.lower);
+          const of = r.month ? Math.min(100, (r.have / r.month) * 100) : 0;
+          return (
+            <div key={r.k} className="grid grid-cols-[6rem_1fr_auto] items-center gap-3 text-sm">
+              <span className="text-muted">{r.k}</span>
+              <div className="relative h-3 overflow-hidden rounded-full bg-panel-2" title={r.month ? `month plan ${fmt(r.month, r.money)}` : ""}>
+                <div className={`h-full rounded-full ${TILE[t].bar}`} style={{ width: `${Math.max(of, r.have ? 2 : 0)}%` }} />
+                <div className="absolute inset-y-0 w-0.5 bg-text/70" style={{ left: `${share * 100}%` }} title="where the plan says we should be today" />
+              </div>
+              <span className="whitespace-nowrap text-right">
+                <span className={`font-semibold ${TILE[t].text}`}>{fmt(r.have, r.money)}</span>
+                <span className="text-muted"> / {fmt(r.want, r.money)} to date · {fmt(r.month, r.money)} month</span>
+              </span>
+            </div>
+          );
+        })}
+      </div>
+      <p className="mt-2 text-[11px] text-muted">
+        Cost per lead {fmt(m.cpl, true)} · conversion {m.conversion == null ? "—" : `${(m.conversion * 100).toFixed(1)}%`} ({m.visitors} visitors → {m.leads} leads
+        {m.ad_leads ? `, ${m.ad_leads} from Meta ads` : ""}). The white tick is where the plan says we should be today; green = on pace, amber = half way, red = behind.
+        Plan: {fmt(pl.revenue_usd, true)}/month goal ÷ average job = {fmt(pl.sales)} sales ÷ close rate = {fmt(pl.leads)} leads; spend = the cap.
+      </p>
+
+      <div className="mt-3 flex h-16 items-end gap-1" aria-label="spend and leads per day">
+        {p.days.map((d) => (
+          <div key={d.date} className="flex flex-1 flex-col items-center justify-end gap-0.5" title={`${d.date}: ${usd(d.spend, 2)} spent, ${d.leads} leads, ${d.visitors} visitors, ${d.sales} sales`}>
+            {d.leads > 0 && <span className="text-[10px] font-semibold text-above">{d.leads}</span>}
+            <div className="w-full max-w-6 rounded-t bg-rise/70" style={{ height: `${Math.max(2, (d.spend / max) * 44)}px` }} />
+            <span className="text-[9px] text-muted">{d.date.slice(8)}</span>
+          </div>
+        ))}
+      </div>
+      {p.notes.length > 0 && <p className="mt-2 text-[11px] text-mega">{p.notes.join(" · ")}</p>}
+    </section>
+  );
+}
+
 const EconCtx = createContext<Economics>({});
+const StagesCtx = createContext<Record<string, FunnelStage>>({});
 const pct = (a: number | null | undefined, b: number | null | undefined) => (a != null && b ? `${((a / b) * 100).toFixed(1)}%` : "—");
 const TYPICAL_LEAD_RATE = 0.05;   // a local-service landing page turns roughly 2-10% of visitors into a text, call or form
 

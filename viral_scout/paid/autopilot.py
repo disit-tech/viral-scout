@@ -160,6 +160,10 @@ def run(cfg, dry=False, ask=None, send=None, today=None):
     head = [f"{name} · paid ads · {mode}",
             f"This month: ${spent:.2f} spent, ${spent + future:.0f} projected of ${s['cap']:.0f} cap"]
     body = head + (["Changes:", *[f"  {x}" for x in changes]] if changes else ["No changes."]) + lines + ([test_note] if test_note else [])
+    pc = snap.get("pacing") or {}
+    if pc.get("days"):                               # Pacing: yesterday + month to date vs the plan (paid/pacing.py)
+        from . import pacing
+        body += ["", *pacing.text(cfg, pc).splitlines()]
     if not dry:
         _report(cfg, body, send)
     return body

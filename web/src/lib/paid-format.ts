@@ -24,7 +24,7 @@ export type Campaign = {
   daily_budget: number | null; budget_remaining: number | null; budget_level: string;
   start?: string | null; stop?: string | null; month_spend: number; impressions: number; clicks: number;
   results: number | null; cost_per_result: number | null; platform?: string; spend_reported?: boolean;
-  landing_page_views?: number | null;
+  landing_page_views?: number | null; warm?: boolean;
 };
 export type Account = {
   ok: boolean; account?: string; name?: string; currency?: string; account_status?: string | number; month_spend?: number;
@@ -32,11 +32,18 @@ export type Account = {
 };
 export type LogRow = { at: string; by: string; action: string; platform: string; campaign: string; amount_usd: number | null; text: string };
 export type Brief = { goal?: string; daily_budget_usd?: number; geo?: string; audience?: string; offer?: string; landing?: string; notes?: string };
+export type PacingTotals = { spend: number; clicks: number; page_views: number; leads: number; ad_leads: number; visitors: number;
+  sales: number; sales_usd: number; cpl: number | null; conversion: number | null };
+export type PacingPlan = { revenue_usd?: number | null; spend?: number | null; sales?: number | null; leads?: number | null };
+export type Pacing = { date: string; month: string; days_gone: number; days_in_month: number; notes: string[]; error?: string;
+  days: (Omit<PacingTotals, "cpl" | "conversion"> & { date: string; pixel_leads: number })[];
+  yesterday: PacingTotals; mtd: PacingTotals; plan: PacingPlan; plan_to_date: PacingPlan };
 export type Economics = { job_value_usd?: number; margin?: number; close_rate?: number; orders_per_customer?: number };
+export type FunnelStage = "tofu" | "mofu" | "bofu";
 export type Paid = {
-  economics?: Economics;
+  economics?: Economics; stages?: Record<string, FunnelStage>;
   profile: string; cap: number; platforms: PaidPlatform[]; accounts: Partial<Record<PaidPlatform, string>>; brief: Brief;
-  snapshot: { pulled: string; platforms: Partial<Record<PaidPlatform | "manual", Account>> } | null;
+  snapshot: { pulled: string; platforms: Partial<Record<PaidPlatform | "manual", Account>>; pacing?: Pacing } | null;
   month: { spent: number; running: number; projected: number; days_left: number; check: string;
     rows: { platform: string; campaign: string; id: string; to_spend: number }[] };
   log: LogRow[];

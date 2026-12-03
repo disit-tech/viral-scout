@@ -1,7 +1,9 @@
 """python -m viral_scout paid <profile> <command>     (and: paid auth google  →  Google Ads login, refresh token in .env)
 
   pull                               read every connected ad account → data/paid/<profile>.json + the dashboard
-  status                             what's running, spend this month, the cap
+  pacing [--send]                    yesterday + month to date vs the plan (spend, leads, cost per lead, conversion, sales);
+                                   --send posts it to the business's Telegram bot
+status                             what's running, spend this month, the cap
   cap <daily_usd> [--lifetime <usd>] would a new campaign with this budget fit under the monthly cap? (exit 0 yes, 3 no)
   pause  <platform> <campaign_id>    always allowed
   resume <platform> <campaign_id>    only if the month stays under the cap
@@ -54,6 +56,11 @@ def pull(cfg, quiet=False):
             a = snap["platforms"]["manual"]
             print(f"  {core.NAMES['manual']}: {sum(c['running'] for c in a['campaigns'])} running, "
                   f"${a['month_spend']:.2f} this month")
+    try:                                             # Pacing: yesterday + month to date vs the plan (best effort)
+        from . import pacing
+        snap["pacing"] = pacing.compute(cfg)
+    except Exception as err:  # noqa: BLE001
+        snap["pacing"] = {"error": str(err)[:300]}
     core.save(cfg, snap)
     export(cfg)
     return snap
@@ -67,7 +74,7 @@ def export(cfg, out=None):
     spent, future, rows = core.committed(snap)
     ok, msg, nums = core.check(cfg, snap) if snap else (False, "not pulled yet", {})
     data = {"profile": cfg["name"], "cap": s["cap"], "platforms": s["platforms"], "accounts": s["accounts"],
-            "brief": s["brief"], "economics": s["economics"], "snapshot": snap, "month": {"spent": spent, "running": future, "rows": rows,
+            "brief": s["brief"], "economics": s["economics"], "stages": s["stages"], "snapshot": snap, "month": {"spent": spent, "running": future, "rows": rows,
                                                                "projected": round(spent + future, 2),
                                                                "days_left": core.days_left(), "check": msg},
             "log": core.read_log(cfg)}
@@ -267,6 +274,15 @@ def main(argv):
                         f"${c['budget_remaining']:.2f} left" if c.get("budget_remaining") else "no budget read")
                     print(f"  {'▶' if c['running'] else '⏸'} {c['name']} [{c['id']}] {b} · ${c['month_spend']:.2f} this month"
                           + (f" · {c['results']:.0f} results, ${c['cost_per_result']:.2f} each" if c.get("results") else ""))
+        return 0
+    if cmd == "pacing":                              # the morning report; --send also posts it to the business's bot
+        from . import pacing
+        from ..publish import notify
+        p = pacing.compute(cfg)
+        msg = pacing.text(cfg, p)
+        print(msg)
+        if "--send" in args:
+            print("sent:", notify._deliver(cfg, f"Pacing {p['date']}", msg))
         return 0
     if cmd == "cap":
         if not args:
