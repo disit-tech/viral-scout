@@ -19,6 +19,9 @@ profiles/<name>.yaml:
       margin: 0.5                 # share of the job value left after materials and labour
       close_rate: 0.3             # share of leads that become a paid job
       orders_per_customer: 1.5    # jobs one customer buys over their lifetime (1 + repeat rate), for LTV
+    stages:                       # optional: funnel stage per campaign (id or exact name) when the guess is wrong
+      "120210000000000000": tofu  # tofu | mofu | bofu. Guess: reach / views / engagement = tofu, retargeting = mofu,
+                                  # leads / sales = bofu (.claude/skills/ads/strategy.md section 2)
 
 The Meta and TikTok account ids fall back to perf.meta_ad_account_id / perf.tiktok_advertiser_id. There is no
 fallback to the .env defaults on purpose: one token sees every business's account, and a wrong default would show
@@ -57,6 +60,7 @@ def settings(cfg):
         "accounts": acc,
         "brief": dict(p.get("brief") or {}),
         "economics": dict(p.get("economics") or {}),
+        "stages": {str(k): str(v).lower() for k, v in (p.get("stages") or {}).items() if str(v).lower() in ("tofu", "mofu", "bofu")},
     }
 
 

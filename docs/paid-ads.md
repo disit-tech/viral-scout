@@ -27,6 +27,20 @@ backward from the jobs wanted to the budget, the offer ladder (lead magnet → t
 return path) and a growth audit of the business with SMART growth points. All in
 [`.claude/skills/ads/strategy.md`](../.claude/skills/ads/strategy.md).
 
+The Paid ads page shows two parts of it:
+
+- **Stage tags and Spend by funnel stage.** Each campaign gets a TOFU / MOFU / BOFU tag (hover it for the reason):
+  `paid.stages` in the profile first, then `tofu` / `mofu` / `bofu` or "retarget" in the campaign name, then the
+  objective (reach, views, engagement, traffic = TOFU; leads, sales, Google Search, Performance Max = BOFU). On
+  Meta, a reach or traffic campaign whose ad sets target a custom audience counts as MOFU. The card splits this
+  month's spend by stage and says when a stage is missing (nothing building warm audiences, or reach with nothing
+  after it).
+- **Funnel planner.** Type the jobs you want this month; it works back through close rate, lead rate, landing rate,
+  click rate and CPM to the budget, and compares it with the cap and with profit after ads
+  (`paid.economics`). Rates come from this month's campaigns once there's enough data (1,000 impressions, 50 clicks,
+  3 leads), otherwise rough benchmarks; each is labelled and editable. It names the cheapest step to fix: the one
+  whose move to a realistic good level cuts the budget most. Nothing is saved or spent.
+
 ## Two ways in
 
 Claude and the dashboard reach the accounts differently, because the dashboard can't use Claude's connectors:
@@ -87,6 +101,8 @@ paid:
     offer: "free outage checklist"
     landing: https://example.com/checklist
     notes: "never mention prices"
+  stages:                       # optional: funnel stage per campaign (id or exact name), when the guess is wrong
+    "Spring retargeting": mofu  # tofu | mofu | bofu
 ```
 
 Edit it on the Paid ads page (**Brief, cap and accounts**). Meta and TikTok ids fall back to `perf.meta_ad_account_id` / `perf.tiktok_advertiser_id`.

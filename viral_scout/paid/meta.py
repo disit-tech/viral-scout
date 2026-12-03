@@ -109,11 +109,13 @@ def pull(account, goal="leads"):
     info = _call("GET", act, {"fields": "name,currency,account_status,amount_spent,spend_cap"})
     camps = _all(f"{act}/campaigns", {"fields": "id,name,status,effective_status,objective,daily_budget,lifetime_budget,"
                                                 "budget_remaining,start_time,stop_time,created_time"})
-    sets = _all(f"{act}/adsets", {"fields": "campaign_id,effective_status,daily_budget,lifetime_budget,budget_remaining"})
+    sets = _all(f"{act}/adsets", {"fields": "campaign_id,effective_status,daily_budget,lifetime_budget,budget_remaining,"
+                                            "targeting{custom_audiences}"})
     ins = _all(f"{act}/insights", {"level": "campaign", "date_preset": "this_month",
                                    "fields": "campaign_id,spend,impressions,reach,clicks,inline_link_clicks,actions"})
     by_ins = {i["campaign_id"]: i for i in ins}
     set_budget = {}
+    warm = {s["campaign_id"] for s in sets if (s.get("targeting") or {}).get("custom_audiences")}   # retargeting
     for s in sets:                       # ad-set budgets (no campaign budget): count the running ones
         if s.get("effective_status") != "ACTIVE":
             continue
@@ -132,7 +134,7 @@ def pull(account, goal="leads"):
         remaining = None if daily else (_money(c.get("budget_remaining")) if c.get("lifetime_budget") else sb.get("remaining") or None)
         rows.append({
             "id": c["id"], "name": c.get("name", ""), "status": c.get("effective_status") or c.get("status"),
-            "running": c.get("effective_status") == "ACTIVE", "objective": c.get("objective"),
+            "running": c.get("effective_status") == "ACTIVE", "objective": c.get("objective"), "warm": c["id"] in warm,
             "daily_budget": daily, "budget_remaining": remaining, "budget_level": "campaign" if c.get("daily_budget") or c.get("lifetime_budget") else "ad set",
             "start": c.get("start_time"), "stop": c.get("stop_time"), "created": c.get("created_time"),
             "month_spend": round(spend, 2), "impressions": int(float(i.get("impressions") or 0)),

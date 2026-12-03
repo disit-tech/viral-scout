@@ -49,8 +49,10 @@ Work it backward: jobs wanted this month ÷ close rate = leads needed; ÷ lead r
 to impressions and the budget (impressions × CPM ÷ 1,000). Compare the result with the monthly cap. If the budget
 the funnel needs is far above the cap, say so and propose the cheapest step to fix (usually the lead rate on the
 landing page or the close rate) instead of spending more. The weakest step against its benchmark is where the next
-test goes. Offer the owner the table as a spreadsheet when it helps them plan; `paid.economics` (job value, margin,
-close rate) in the profile holds the business half.
+test goes. The dashboard's Paid ads page has this as the **Funnel planner** (own rates once there's enough data,
+benchmarks before, the cheapest step to fix); point the owner there, or offer the table as a spreadsheet.
+`paid.economics` (job value, margin, close rate) in the profile holds the business half. Campaign stages show as
+TOFU / MOFU / BOFU tags there too; correct a wrong guess in `paid.stages`.
 
 ## 4. Product matrix (offer ladder)
 
