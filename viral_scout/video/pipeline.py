@@ -215,7 +215,7 @@ def write_report(v: dict, job: Path, edit: dict, info: dict, master: Path, still
         "", "## Before posting",
         "- Watch it once with sound. Every on-screen number needs a real source (cards with `ADD SOURCE` are not ready).",
         "- Sources on cards: " + (", ".join(srcs) if srcs else "none"),
-        f"- AI voice or realistic AI visuals → platform AI label ON and last caption line: \"{v['ai_label']}\". "
+        "- AI voice or realistic AI visuals → turn the platform's AI label ON when posting (no disclosure line in the caption). "
         "Own voice + cards: no label needed.",
         "- Compliance check on the captions and description" + (f" against `{compliance}`" if compliance else "") + ".",
         f"- Technical check: `python -m viral_scout check {v['name']} \"{master}\"`.",

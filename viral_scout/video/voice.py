@@ -51,7 +51,8 @@ def clone(v: dict, reference: str, out: str, text: str, cfg=None, exaggeration=N
     finally:
         Path(f.name).unlink(missing_ok=True)
     if rc == 0:
-        print(f"AI voice: turn the platform AI label ON; last caption line: \"{v['ai_label']}\"")
+        print("AI voice: turn the platform's AI label ON when posting (no line in the caption; the posting job adds "
+              "\"AI voice.\" only where a platform has no label switch)")
     return rc
 
 

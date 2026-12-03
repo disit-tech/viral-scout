@@ -190,4 +190,4 @@ report: {top: 25, hooks: 20, transcripts: 40}   # hooks shown / transcripts fetc
 #   vocabulary: {'\bcity ?power\b': CityPower, '\bkwh\b': kWh}   # caption fixes (regex: text), or a list of words to keep spelled as written
 #   stat_units: [kwh, "homes?"]         # extra units that turn a number into a stat card
 #   cta_card: {big: "", pill: "Link in bio"}             # big defaults to studio.cta.text
-#   ai_label: "AI voice."                 # last caption line; for a clone of the owner: "AI voice of me. -{owner}"
+#   ai_label: "AI voice."                 # what the posting job adds on platforms without an AI label switch

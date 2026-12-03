@@ -232,7 +232,10 @@ def films(cfg, now, dry=False, run_node=None):
                 out.append(f"film {row['title']} → {', '.join(pp['auto'])}: exit {code}" + (f"\n{log[-600:]}" if code else ""))
             if want_threads:              # after the others, so it can link to the Reel / Short
                 try:
-                    text = core.parse_caption(cap.read_text(encoding="utf-8"))["threads"]
+                    c = core.parse_caption(cap.read_text(encoding="utf-8"))
+                    text = c["threads"]
+                    if c["ai"] and not re.search(r"\bAI\b", text):   # Threads has no API AI label: say it plainly
+                        text = text.rstrip() + "\n\nAI voice."
                     out.append(f"film {row['title']} → threads: {_threads(cfg, text, film_link(cfg, video.name, s), video.name, 'video', dry)}")
                 except Exception as e:
                     out.append(f"film {row['title']} → threads: {str(e)[:300]}")

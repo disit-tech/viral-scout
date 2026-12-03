@@ -39,6 +39,12 @@ for (const k of ["video-url", "cover-url"]) if (flags[k] && !/^https:\/\//.test(
 
 const caption = parseCaption(readFileSync(flags["caption-file"], "utf8"));
 const ai = caption.ai || Boolean(flags["ai-label"]);
+// AI disclosure: YouTube gets its API flag (containsSyntheticMedia). Facebook and Instagram have no confirmed API
+// label switch, so an AI-made video gets a plain "AI voice." line there unless the caption already says AI.
+// Captions themselves carry no disclosure line (owner, 2026-12-02): the platform's own label is the disclosure.
+const AI_LINE = "AI voice.";
+const disclose = (text) => (ai && !/\bAI\b/.test(text) ? `${text.trimEnd()}\n\n${AI_LINE}` : text);
+for (const p of ["facebook", "instagram"]) caption[p] = disclose(caption[p]);
 const only = (flags.only ?? PLATFORMS.join(",")).split(",").map((s) => s.trim().toLowerCase());
 const bad = only.filter((p) => !PLATFORMS.includes(p));
 if (bad.length) die(`Unknown network: ${bad.join(", ")} (use ${PLATFORMS.join(", ")})`);
@@ -76,7 +82,6 @@ if (info) {
 if (size > 300 * 1024 * 1024) skip.instagram = `${(size / 1048576).toFixed(0)} MB is over Instagram's 300 MB`;
 const problems = captionProblems(caption);
 if (problems.length) die(`Caption: ${problems.join("; ")}`);
-if (ai && !/\bAI\b/.test(caption.instagram)) warn.push('AI-made video: Instagram has no API label, so the caption must say it (last line, e.g. "AI voice.")');
 
 const env = {
   instagram: ["INSTAGRAM_ACCESS_TOKEN", "INSTAGRAM_USER_ID"],
