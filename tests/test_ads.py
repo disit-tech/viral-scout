@@ -437,6 +437,20 @@ class ApifyLinkedinAdLibraryShape(unittest.TestCase):
         self.assertEqual([a.id for a in keep], ["1706758756", "3"])
         self.assertEqual(dropped["off_topic"], 1)
 
+    def test_linkedin_exclusions_and_word_start(self):
+        from viral_scout.ads.run import on_topic
+        cfg = {"linkedin": {"topic": ["resident", "make ready"], "exclude_advertisers": ["^Hiring Co$"],
+                            "exclude_words": ["join our team"]}}
+        mk = lambda i, adv, body: sources._linkedin_ad(dict(self.ROW, adId=i, advertiserName=adv, body=body,
+                                                            headline="", clickUrl=""), "US")
+        ads = [mk("1", "Exec Co", "Our vice president speaks"),          # "resident" inside "president": off topic
+               mk("2", "Hiring Co", "make ready crews"),                  # excluded advertiser (LinkedIn only)
+               mk("3", "Ops Co", "Make ready techs: join our team"),     # excluded phrase
+               mk("4", "Turn Co", "Residents move in Friday")]           # kept
+        keep, dropped = on_topic(ads, cfg)
+        self.assertEqual([a.id for a in keep], ["4"])
+        self.assertEqual(dropped, {"excluded": 2, "off_topic": 1})
+
 
 class ApifySpendCap(unittest.TestCase):
     def setUp(self):

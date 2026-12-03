@@ -121,27 +121,40 @@ def on_topic(ads, cfg_ads):
     found (a keyword like "handyman near me" also returns drama apps and games). Competitor searches are kept."""
     topic = _topic_words(cfg_ads.get("topic"))
     li = cfg_ads.get("linkedin") or {}
-    li_topic = _topic_words(li["topic"]) if "topic" in li else topic   # LinkedIn has its own audience and words
-    excl = []
-    for p in cfg_ads.get("exclude_advertisers") or []:
-        try:
-            excl.append(re.compile(str(p), re.I))
-        except re.error:
-            excl.append(re.compile(re.escape(str(p)), re.I))
+    # LinkedIn has its own audience: its own topic words (matched at a word start, so "resident" isn't "president"),
+    # plus ads.linkedin.exclude_advertisers and exclude_words (phrases like "franchise model", "join our team").
+    li_topic = [re.compile(r"\b" + re.escape(t)) for t in _topic_words(li["topic"])] if "topic" in li else None
+    li_words = _topic_words(li.get("exclude_words"))
+    excl, li_excl = _regexes(cfg_ads.get("exclude_advertisers")), _regexes(li.get("exclude_advertisers"))
     keep, dropped = [], {"excluded": 0, "off_topic": 0}
     for a in ads:
-        if any(p.search(a.advertiser or "") for p in excl):
+        is_li = a.source == "apify_linkedin"
+        text = " ".join(str(x or "") for x in (a.advertiser, a.body, a.title, a.link_url, a.link_caption,
+                                               a.landing_domain)).lower()
+        if any(p.search(a.advertiser or "") for p in excl + (li_excl if is_li else [])) or \
+                (is_li and any(w in text for w in li_words)):
             dropped["excluded"] += 1
             continue
-        words = li_topic if a.source == "apify_linkedin" else topic
-        if words and not _competitor_query(a):
-            text = " ".join(str(x or "") for x in (a.advertiser, a.body, a.title, a.link_url, a.link_caption,
-                                                   a.landing_domain)).lower()
-            if not any(t in text for t in words):
+        if not _competitor_query(a):
+            if is_li and li_topic is not None:
+                hit = any(p.search(text) for p in li_topic)
+            else:
+                hit = not topic or any(t in text for t in topic)
+            if not hit:
                 dropped["off_topic"] += 1
                 continue
         keep.append(a)
     return keep, dropped
+
+
+def _regexes(patterns):
+    out = []
+    for p in patterns or []:
+        try:
+            out.append(re.compile(str(p), re.I))
+        except re.error:
+            out.append(re.compile(re.escape(str(p)), re.I))
+    return out
 
 
 def scout_ads(cfg, quiet=False):
