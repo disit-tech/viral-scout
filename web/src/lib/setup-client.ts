@@ -28,3 +28,25 @@ export function blockers(data: SetupData | null, profile: string, job: string): 
   if (!sec) return [];
   return sec.items.filter((i) => !i.done && !i.optional && (i.id !== "run" || job === "ads-rescore"));
 }
+
+/** The items a button needs that are missing. ids: a program from the global list ("claude", "ffmpeg", "whisper") or
+ *  "<section>.<item>" of the business (e.g. "business.vault"). Optional items never block. */
+export function missingFor(data: SetupData | null, profile: string, ids: string[]): SetupItem[] {
+  if (!data) return [];
+  const secs = data.profiles[profile]?.sections ?? [];
+  return ids.flatMap((id) => {
+    const [sec, item] = id.includes(".") ? id.split(".") : [null, id];
+    const it = sec ? secs.find((s) => s.id === sec)?.items.find((i) => i.id === item) : data.global.find((i) => i.id === item);
+    return it && !it.done && !it.optional ? [it] : [];
+  });
+}
+
+/** Where a missing setup item is fixed: the settings field, the key on Setup, or a page. Install commands have no
+ *  page: they show as text with the command in the tooltip. */
+export function fixHref(fix: Fix | null, profile: string): string | null {
+  if (!fix) return null;
+  if (fix.kind === "field") return `/p/${encodeURIComponent(profile)}/settings#f-${fix.path}`;
+  if (fix.kind === "key") return `/setup?use=${fix.use}#key-${fix.name}`;
+  if (fix.kind === "page" || fix.kind === "doc") return fix.href;
+  return null;
+}

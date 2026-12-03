@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { NeedsFirst, useNeeds } from "@/components/Needs";
 import type { Item } from "@/lib/types";
 import { cli, runAction, type ActionBody } from "./actions";
 
@@ -10,6 +11,7 @@ export default function PostActions({ item, profile, local }: { item: Item; prof
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [note, setNote] = useState("");
+  const need = useNeeds(profile, ["business.vault"], local);   // the swipe file is a folder in the vault
 
   async function act(body: ActionBody, patch: Partial<typeof state>) {
     if (!local) {
@@ -30,7 +32,7 @@ export default function PostActions({ item, profile, local }: { item: Item; prof
           <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Why it works (optional)"
             className="w-48 rounded-lg border border-line bg-panel px-2 py-1.5 text-sm outline-none focus:border-accent" />
         )}
-        <button disabled={!!busy || state.saved} onClick={() => act({ profile, action: "save", ref: item.id, note: note || undefined }, { saved: true, tracked: true })}
+        <button disabled={!!busy || state.saved || need.length > 0} onClick={() => act({ profile, action: "save", ref: item.id, note: note || undefined }, { saved: true, tracked: true })}
           className="rounded-lg bg-accent px-3 py-1.5 text-sm font-semibold text-ink disabled:opacity-60">
           {state.saved ? "✓ In swipe file" : busy === "save" ? "Saving…" : "Save to swipe file"}
         </button>
@@ -43,6 +45,7 @@ export default function PostActions({ item, profile, local }: { item: Item; prof
           {state.dismissed ? "Dismissed" : "Dismiss"}
         </button>
       </div>
+      {!state.saved && <NeedsFirst missing={need} profile={profile} />}
       {msg && <p className="max-w-md break-all text-right text-xs text-muted">{msg}</p>}
     </div>
   );

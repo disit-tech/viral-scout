@@ -1,12 +1,14 @@
 "use client";
 
 import { useState } from "react";
+import { useNeeds } from "@/components/Needs";
 import type { Check } from "@/lib/types";
 import ScorecardView from "./ScorecardView";
 
 const ICON = { pass: "✅", warn: "⚠️", fail: "❌" };
 
 export default function CheckVideo({ profiles, past }: { profiles: string[]; past: (Check & { profile: string })[] }) {
+  const noFfmpeg = useNeeds("", ["ffmpeg"]);
   const [profile, setProfile] = useState(profiles[0] ?? "");
   const [platform, setPlatform] = useState("any");
   const [file, setFile] = useState<File | null>(null);
@@ -45,7 +47,7 @@ export default function CheckVideo({ profiles, past }: { profiles: string[]; pas
         <label className="text-sm">Your video<br />
           <input type="file" accept="video/*" onChange={(e) => setFile(e.target.files?.[0] ?? null)} className="mt-1 text-sm" />
         </label>
-        <button disabled={busy || !file} className="rounded-lg bg-accent px-4 py-2 font-semibold text-ink disabled:opacity-50">
+        <button disabled={busy || !file || noFfmpeg.length > 0} title={noFfmpeg.length ? "Needs FFmpeg first: see the box above" : undefined} className="rounded-lg bg-accent px-4 py-2 font-semibold text-ink disabled:opacity-50">
           {busy ? "Checking… (up to a minute)" : "Check it"}
         </button>
         {err && <p className="w-full text-sm text-mega">{err}</p>}

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useNeeds } from "@/components/Needs";
 import Link from "next/link";
 import type { Item } from "@/lib/types";
 import { age, ago, num, tier, times, when } from "@/lib/format";
@@ -28,6 +29,7 @@ export default function PostCard({ item, profile, local, run, onChange }: {
   const detail = `/p/${profile}/v/${encodeURIComponent(item.id)}`;
   const scanned = lastScanned(item, run);
   const seen = firstSeen(item);
+  const noVault = useNeeds(profile, ["business.vault"], local);
 
   async function act(body: ActionBody, patch: Partial<Item>) {
     if (!local) {
@@ -123,7 +125,8 @@ export default function PostCard({ item, profile, local, run, onChange }: {
         )}
 
         <div className="mt-auto flex flex-wrap gap-1.5 pt-1">
-          <Btn disabled={!!busy || item.saved} onClick={() => act({ profile, action: "save", ref: item.id }, { saved: true, tracked: true })}>
+          <Btn disabled={!!busy || item.saved || noVault.length > 0} title={noVault.length ? `Needs first: ${noVault[0].label} (Setup)` : undefined}
+            onClick={() => act({ profile, action: "save", ref: item.id }, { saved: true, tracked: true })}>
             {item.saved ? "✓ Saved" : busy === "save" ? "Saving…" : "Save"}
           </Btn>
           {!item.tracked && (
@@ -151,9 +154,9 @@ function Metric({ label, value, tone }: { label: string; value: string; tone?: s
   );
 }
 
-function Btn({ children, onClick, disabled, subtle }: { children: React.ReactNode; onClick: () => void; disabled?: boolean; subtle?: boolean }) {
+function Btn({ children, onClick, disabled, subtle, title }: { children: React.ReactNode; onClick: () => void; disabled?: boolean; subtle?: boolean; title?: string }) {
   return (
-    <button onClick={onClick} disabled={disabled}
+    <button onClick={onClick} disabled={disabled} title={title}
       className={`rounded-lg border px-2.5 py-1 text-xs transition disabled:cursor-default disabled:opacity-60 ${subtle ? "border-line text-muted hover:text-text" : "border-accent/50 text-accent hover:bg-accent/10"}`}>
       {children}
     </button>

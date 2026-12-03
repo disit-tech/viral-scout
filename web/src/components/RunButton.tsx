@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { blockers, loadSetup, type Fix, type SetupItem } from "@/lib/setup-client";
+import { blockers, loadSetup, type SetupItem } from "@/lib/setup-client";
+import { NeedsFirst } from "@/components/Needs";
 
 type Job = { status: "running" | "done" | "failed"; error?: string; updated?: string };
 export type RunJob = "videos" | "videos-full" | "ads-rescore" | "perf" | "ads" | "demand";
@@ -72,15 +73,7 @@ export default function RunButton({ profile, job, label, command, local, cost, h
       {state?.status === "failed" && <span className="text-[11px] text-mega">Last run failed: {state.error?.slice(0, 120)}</span>}
       {ran && state?.status === "done" && !msg && <span className="text-[11px] text-above">Done, data refreshed</span>}
       {msg && <span className="break-all text-[11px] text-muted">{msg}</span>}
-      {blocked && needs && (
-        <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-viral">
-          Needs first:
-          {missing.map((m) => {
-            const href = fixHref(m.fix, profile);
-            return href ? <a key={m.id} href={href} className="underline hover:text-text">{m.label}</a> : <span key={m.id}>{m.label}</span>;
-          })}
-        </span>
-      )}
+      {blocked && needs && <NeedsFirst missing={missing} profile={profile} />}
       {hint && !blocked && <TerminalHint command={command} />}
     </span>
   );
@@ -101,11 +94,3 @@ export function TerminalHint({ command, prefix = "or in a terminal" }: { command
   );
 }
 
-/** Where a missing setup item is fixed: the settings field, the key on Setup, or a page. */
-function fixHref(fix: Fix | null, profile: string): string | null {
-  if (!fix) return null;
-  if (fix.kind === "field") return `/p/${encodeURIComponent(profile)}/settings#f-${fix.path}`;
-  if (fix.kind === "key") return `/setup?use=${fix.use}#key-${fix.name}`;
-  if (fix.kind === "page" || fix.kind === "doc") return fix.href;
-  return null;
-}

@@ -56,7 +56,17 @@ def tools():
         _item("claude", "Claude Code CLI", _claude(), _cmd("npm install -g @anthropic-ai/claude-code"), _claude() or "not on PATH"),
         _item("ffmpeg", "FFmpeg (reads the video file)", shutil.which("ffmpeg"), _cmd("winget install Gyan.FFmpeg"),
               shutil.which("ffmpeg") or "not on PATH"),
+        _item("whisper", "faster-whisper (transcribes videos locally, free)", _whisper(), _cmd("pip install faster-whisper"),
+              "" if _whisper() else "not installed"),
     ]
+
+
+def _whisper():
+    try:
+        from . import whisper
+        return whisper.available()
+    except Exception:  # noqa: BLE001
+        return False
 
 
 def _vault():

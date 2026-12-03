@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { NeedsFirst, useNeeds } from "@/components/Needs";
 import { useEffect, useState } from "react";
 
 /** Local-dashboard button: Claude (headless, the owner's subscription) scores one post on the 20-criteria
@@ -10,6 +11,7 @@ export default function ScoreButton({ profile, id, scored }: { profile: string; 
   const [busy, setBusy] = useState(false);
   const [started, setStarted] = useState(0);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const need = useNeeds(profile, ["claude"]);
 
   async function run() {
     setBusy(true);
@@ -26,7 +28,7 @@ export default function ScoreButton({ profile, id, scored }: { profile: string; 
   return (
     <div className="space-y-1.5">
       <div className="flex flex-wrap items-center gap-2">
-        <button disabled={busy} onClick={run}
+        <button disabled={busy || need.length > 0} onClick={run}
           className="rounded-lg border border-accent/60 px-3 py-1.5 text-sm text-accent hover:bg-accent/10 disabled:opacity-40"
           title="Runs the Claude Code CLI headless with this post's numbers, hook, transcript, comments and first frame. Uses your Claude subscription.">
           {busy ? "Claude is scoring… (about a minute)" : scored ? "Score again" : "Score with AI"}{" "}
@@ -34,6 +36,7 @@ export default function ScoreButton({ profile, id, scored }: { profile: string; 
         </button>
         <a href="/activity" target="_blank" className="text-xs text-rise hover:underline">watch on Activity ↗</a>
       </div>
+      <NeedsFirst missing={need} profile={profile} />
       {busy && <Elapsed since={started} />}
       {msg && <p className={`text-xs ${msg.ok ? "text-above" : "text-mega"}`}>{msg.text}</p>}
     </div>
