@@ -193,7 +193,7 @@ export default async function Overview({ params }: { params: Promise<{ name: str
           state={freshness(perf?.date, Boolean(setup?.perf || setup?.own || perf))} last={perf?.date}
           what="Your own videos and ads against benchmarks: hook rate, retention, CTR, CPA, ROAS, and what to fix first."
           stats={[["records", num(perf?.records.length ?? 0)], ["goal", perf?.goal ?? "—"], ["own channels", num(setup?.own ?? 0)], ["ad account", setup?.perf ? "linked" : "—"]]}
-          footer={<span>Run with <code className="text-text">python -m viral_scout perf {name}</code> (Meta / YouTube APIs, free) or import a CSV.</span>} />
+          footer={<span className="flex flex-col gap-1"><span>Free (Meta / YouTube APIs), or import a CSV on the page.</span><RunButton profile={name} job="perf" label="Pull my numbers now" command={`python -m viral_scout perf ${name}`} local={isLocal} /></span>} />
 
         <Card title="Ideas & swipe file" need={isLocal ? <SetupNeeds compact profile={name} sections={["ideas"]} /> : null} href={`${base}/swipe`} settings={`${base}/settings#business`}
           state={(profile?.ideas.length ?? 0) || swipe.length ? "fresh" : "never"} last={profile?.ideas[0]?.date ?? null} lastLabel="latest note"

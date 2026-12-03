@@ -1,6 +1,7 @@
 "use client";
 
 import RunButton from "@/components/RunButton";
+import PerfImport from "./PerfImport";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import type { Kpi, KpiDef, Perf, PerfRecord, Test } from "@/lib/perf";
@@ -39,7 +40,7 @@ export default function PerformanceView({ perf, local, fixed }: { perf: Perf; lo
       <Header perf={perf} kinds={fixed ? [] : kinds} kind={kind} setKind={setKind} fixed={fixed} local={local} />
 
       {!perf.records.length && local && <SetupNeeds profile={perf.name} sections={["performance"]} title="Your performance needs" />}
-      {!perf.records.length && <EmptyState name={perf.name} />}
+      {!perf.records.length && <EmptyState name={perf.name} local={local} />}
 
       {acc && (
         <section>
@@ -149,7 +150,7 @@ function Header({ perf, kinds, kind, setKind, fixed, local }: { perf: Perf; kind
           </div>
         )}
       </div>
-      <RunButton profile={perf.name} job="perf" label="Refresh now" command={`python -m viral_scout perf ${perf.name}`} local={local} />
+      {perf.records.length > 0 && <RunButton profile={perf.name} job="perf" label="Refresh now" command={`python -m viral_scout perf ${perf.name}`} local={local} />}
       {kinds.length > 0 && (
         <div role="tablist" aria-label="Organic or paid" className="flex rounded-lg border border-line p-0.5 text-sm">
           {(["organic", "paid"] as Kind[]).map((k) => (
@@ -272,11 +273,11 @@ function RecordCard({ r, defs }: { r: PerfRecord; defs: Map<string, KpiDef> }) {
 
 function ImportHelp({ name, local }: { name: string; local: boolean }) {
   return (
-    <details className="rounded-2xl border border-line bg-panel p-4" open={false}>
+    <details id="import" className="scroll-mt-20 rounded-2xl border border-line bg-panel p-4" open={false}>
       <summary className="cursor-pointer font-semibold">Import a CSV (no keys needed)</summary>
       <div className="mt-3 space-y-2 text-sm text-muted">
-        <p>Export from the platform, then run on your PC{local ? "" : " (the published site is read-only)"}:</p>
-        <pre className="overflow-x-auto rounded-lg bg-panel-2 p-2 text-xs text-text">python -m viral_scout perf import {name} export.csv --source meta|tiktok|youtube|generic</pre>
+        <p>Export from the platform (how, below), pick where it came from and import it:</p>
+        <PerfImport name={name} local={local} />
         <ul className="list-disc space-y-1 pl-5 text-xs">
           <li><strong className="text-text">Meta Ads Manager</strong>: Ads tab → Columns: add Video engagement + Conversions (3-second video plays, ThruPlays, Video plays at 25–100%, Link clicks, Landing page views, Purchases, Purchases conversion value) → Reports → Export table data (.csv). Break down by Day for fatigue.</li>
           <li><strong className="text-text">TikTok Ads Manager</strong>: Ads → Custom columns: Video views, 2-second / 6-second video views, Video views at 25–100%, Average play time per video view, Clicks (destination), Conversions → Export. Add “By Day” for fatigue.</li>
@@ -289,13 +290,17 @@ function ImportHelp({ name, local }: { name: string; local: boolean }) {
   );
 }
 
-function EmptyState({ name }: { name: string }) {
+function EmptyState({ name, local }: { name: string; local: boolean }) {
   return (
     <div className="rounded-2xl border border-dashed border-line p-8 text-center text-sm text-muted">
       <p className="text-base text-text">No performance data yet.</p>
-      <p className="mt-1">Add your own keys on <Link href="/setup" className="text-rise underline">Setup</Link> (Instagram insights, YouTube Analytics, Meta ads, TikTok ads) and run</p>
-      <pre className="mx-auto mt-2 w-fit rounded-lg bg-panel-2 px-3 py-1.5 text-xs text-text">python -m viral_scout perf {name}</pre>
-      <p className="mt-2">or import a CSV export (below).</p>
+      <p className="mt-1">Connect your accounts on <Link href="/setup" className="text-rise underline">Setup</Link> (Instagram insights, YouTube Analytics, Meta ads, TikTok ads), then pull your numbers.</p>
+      {local ? <p className="mt-1">Use <b>Pull now</b> in the list above.</p> : (
+        <div className="mt-3 flex justify-center">
+          <RunButton profile={name} job="perf" label="Pull my numbers (free)" command={`python -m viral_scout perf ${name}`} local={local} />
+        </div>
+      )}
+      <p className="mt-3">No keys? Import a CSV export instead (below).</p>
     </div>
   );
 }

@@ -41,7 +41,7 @@ const SHOWS: { id: Show; label: string; hint: string; empty: string; pick: (all:
     empty: "Needs two runs at least an hour apart (ideally a day) to measure growth.",
     pick: (all) => all.filter((i) => !i.dismissed && num0(i.rise_per_day) > 0).sort((a, b) => num0(b.rise_per_day) - num0(a.rise_per_day)) },
   { id: "tracked", label: "Tracked", hint: "Links you sent or saved, re-measured every run.",
-    empty: "No tracked links. Use the Track button on a post, or python -m viral_scout add <profile> <url>.",
+    empty: "No tracked links. Press Track on a post (or, in a terminal: python -m viral_scout add <profile> <url>).",
     pick: (all) => all.filter((i) => i.tracked).sort((a, b) => num0(reach(b)) - num0(reach(a))) },
   { id: "own", label: "Your posts", hint: "Your own posts against your own usual (Settings → Videos → your channels).",
     empty: "No posts of your own yet. Add your channels in Settings → Videos.",

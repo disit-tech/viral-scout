@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import RunButton from "@/components/RunButton";
 import Link from "next/link";
 import type { Profile } from "@/lib/types";
 import { num, when } from "@/lib/format";
@@ -67,13 +68,21 @@ export default function RunsView({ profile, ads, demand, local }: { profile: Pro
 
       <Section id="videos" title="🎬 Videos run" when_={profile?.runs[0]?.ts ?? profile?.date ?? null}
         summary={profile ? `${num(profile.runs[0]?.items ?? profile.items.length)} posts kept · ${plural(profile.runs[0]?.errors ?? profile.errors.length, "error")}` : "No videos run yet."}
-        usage={profile?.usage} budget={profile?.budget} link={profile ? { href: `/p/${name}/videos`, label: "Open videos →" } : undefined}>
+        usage={profile?.usage} budget={profile?.budget} link={profile ? { href: `/p/${name}/videos`, label: "Open videos →" } : undefined}
+        actions={<>
+          <RunButton profile={name} job="videos" label="Run now: YouTube only (free)" command={`python -m viral_scout run ${name} --free`} local={local} />
+          <RunButton profile={name} job="videos-full" label="Full run with TikTok" cost="Apify credits for TikTok" command={`python -m viral_scout run ${name}`} local={local} />
+        </>}>
         {profile && <VideoRun profile={profile} local={local} setKeys={setKeys} />}
       </Section>
 
       <Section id="ads" title="📢 Ads run" when_={ads?.date ?? null}
         summary={ads ? `${num(ads.ads)} ads from ${num(ads.advertisers)} advertisers · ${plural(ads.errors.length, "error")}` : "No ads run yet."}
-        usage={ads?.usage} budget={ads?.budget} link={ads ? { href: `/p/${name}/ads`, label: "Open ads →" } : undefined}>
+        usage={ads?.usage} budget={ads?.budget} link={ads ? { href: `/p/${name}/ads`, label: "Open ads →" } : undefined}
+        actions={<>
+          <RunButton profile={name} job="ads" label="Find new ads now" cost="about $1–5 in Apify credits" command={`python -m viral_scout ads ${name}`} local={local} />
+          {ads && <RunButton profile={name} job="ads-rescore" label="Re-score last run (free)" command={`python -m viral_scout ads ${name} --rescore`} local={local} />}
+        </>}>
         {ads && (
           <div className="grid gap-4 lg:grid-cols-2">
             <Skipped lines={ads.skipped} setKeys={setKeys} text="Ad libraries the run couldn't read, and why." />
@@ -89,7 +98,8 @@ export default function RunsView({ profile, ads, demand, local }: { profile: Pro
 
       <Section id="demand" title="🔎 Search demand" when_={demand?.fetched ?? null}
         summary={demand ? `${plural(demand.terms, "term")} from Google Trends for ${demand.geo || "the area"} · ${plural(demand.errors.length, "error")}` : "Not fetched yet."}
-        usage={demand?.usage} link={demand ? { href: `/p/${name}/demand`, label: "Open search demand →" } : undefined}>
+        usage={demand?.usage} link={demand ? { href: `/p/${name}/demand`, label: "Open search demand →" } : undefined}
+        actions={<RunButton profile={name} job="demand" label="Refresh search demand now" cost="about $0.005 per term" command={`python -m viral_scout demand ${name}`} local={local} />}>
         {demand && (demand.skipped.length > 0 || demand.errors.length > 0) && (
           <div className="grid gap-4 lg:grid-cols-2">
             {demand.skipped.length > 0 && <Skipped lines={demand.skipped} setKeys={setKeys} text="Parts of the refresh that were left out." />}
@@ -101,9 +111,9 @@ export default function RunsView({ profile, ads, demand, local }: { profile: Pro
   );
 }
 
-function Section({ id, title, when_, summary, usage, budget, link, children }: {
+function Section({ id, title, when_, summary, usage, budget, link, actions, children }: {
   id: string; title: string; when_: string | null; summary: string; usage?: Record<string, number>; budget?: string[];
-  link?: { href: string; label: string }; children?: React.ReactNode;
+  link?: { href: string; label: string }; actions?: React.ReactNode; children?: React.ReactNode;
 }) {
   return (
     <section id={`run-${id}`} className="scroll-mt-20 space-y-3">
@@ -115,6 +125,7 @@ function Section({ id, title, when_, summary, usage, budget, link, children }: {
         <p className="mt-1 text-muted"><span className="text-text">{when_ ? when(when_) : "never"}</span> · {summary}</p>
         {usageText(usage).length > 0 && <p className="mt-1 text-xs text-muted">Used: {usageText(usage).join(" · ")}</p>}
         {budget?.map((b) => <p key={b} className="mt-2 text-viral">⚠️ {b}</p>)}
+        {actions && <div className="mt-3 flex flex-wrap items-start gap-x-6 gap-y-3 border-t border-line pt-3">{actions}</div>}
       </div>
       {children}
     </section>

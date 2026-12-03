@@ -1,4 +1,5 @@
 import Link from "next/link";
+import RunButton from "@/components/RunButton";
 import { adsNames, isLocal, loadAds, profileNames } from "@/lib/data";
 import SetupNeeds from "@/components/SetupNeeds";
 import { when } from "@/lib/format";
@@ -41,9 +42,11 @@ export default async function AdsPage({ params }: { params: Promise<{ name: stri
         <div className="space-y-3">
           {isLocal && <SetupNeeds profile={name} sections={["ads"]} title="Ads scout needs" />}
           <div className="rounded-xl border border-dashed border-line p-8 text-center text-muted">
-            No ads run yet. Add competitors or keyword searches in <Link href={`/p/${name}/settings#ads`} className="text-rise underline">Settings → Ads</Link>, then run{" "}
-            <code className="text-text">python -m viral_scout ads {name}</code>. Sources without keys are listed as skipped;
-            see the Setup page and docs/ads-scout.md.
+            <p>No ads run yet. Add competitors or keyword searches in <Link href={`/p/${name}/settings#ads`} className="text-rise underline">Settings → Ads</Link>, then:</p>
+            <div className="mt-3 flex justify-center">
+              <RunButton profile={name} job="ads" label="Find competitors' ads" cost="about $1–5 in Apify credits" command={`python -m viral_scout ads ${name}`} local={isLocal} />
+            </div>
+            <p className="mt-3 text-xs">Sources without keys are listed as skipped; see the Setup page and docs/ads-scout.md. It also runs every Monday on the schedule.</p>
           </div>
         </div>
       )}

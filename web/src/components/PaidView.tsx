@@ -308,7 +308,7 @@ function AccountCard({ platform, account, accountId, local, busy, act }: {
         </p>
       )}
       {account?.ok && account.note && <p className="mt-2 text-viral">{account.note}</p>}
-      {platform === "google" && <p className="mt-1 text-[11px] text-muted">Local Services ads (&quot;Google Guaranteed&quot;, pay per lead) show here too once set up on Google: they live in the same account. Read and changed through the official Google Ads API (login: <code>python -m viral_scout paid auth google</code>). Campaigns on a shared budget can be paused here; their budget is changed in Google Ads, since it moves every campaign on it.</p>}
+      {platform === "google" && <p className="mt-1 text-[11px] text-muted">Local Services ads (&quot;Google Guaranteed&quot;, pay per lead) show here too once set up on Google: they live in the same account. Read and changed through the official Google Ads API: sign in under <Link href="/setup#connect" className="text-rise hover:underline">Setup → Connect Google</Link> (or in a terminal: <code>python -m viral_scout paid auth google</code>). Campaigns on a shared budget can be paused here; their budget is changed in Google Ads, since it moves every campaign on it.</p>}
       {account?.ok && (
         <>
           <p className="mt-2 text-muted">{usd(account.month_spend, 2)} this month · {camps.filter((c) => c.running).length} running of {camps.length} campaigns</p>

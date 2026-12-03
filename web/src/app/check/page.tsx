@@ -1,4 +1,5 @@
 import { isLocal, loadIndex, loadProfile } from "@/lib/data";
+import { TerminalHint } from "@/components/RunButton";
 import CheckVideo from "@/components/CheckVideo";
 import type { Check } from "@/lib/types";
 import SetupNeeds from "@/components/SetupNeeds";
@@ -25,7 +26,8 @@ export default async function CheckPage() {
       {isLocal && <div className="mt-4"><SetupNeeds tools={["ffmpeg"]} title="Check a video needs" /></div>}
       {isLocal ? <CheckVideo profiles={profiles.map((p) => p.name)} past={past} /> : (
         <div className="mt-6 rounded-xl border border-dashed border-line p-8 text-center text-muted">
-          Checks run on your PC: open the local dashboard, or run <code className="text-text">python -m viral_scout check &lt;profile&gt; &lt;file&gt;</code>.
+          <p>Checks run on your PC: open the local dashboard there, where this page has the upload.</p>
+          <div className="mt-3"><TerminalHint prefix="or on your PC, in a terminal" command="python -m viral_scout check <profile> <video-file>" /></div>
         </div>
       )}
     </div>

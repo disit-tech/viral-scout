@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import RunButton from "@/components/RunButton";
 import { demandNames, geoLabel, loadDemand, type DemandTerm } from "@/lib/demand";
 import { isLocal, loadProfile, profileNames } from "@/lib/data";
 import SetupNeeds from "@/components/SetupNeeds";
@@ -33,8 +34,10 @@ export default async function DemandPage({ params }: { params: Promise<{ name: s
       <div className="space-y-3">
         {isLocal && <SetupNeeds profile={name} sections={["demand"]} title="Search demand needs" />}
         <div className="rounded-xl border border-dashed border-line p-8 text-center text-sm text-muted">
-          No search demand yet. Add the services to track and the area in Settings → Search demand, then run{" "}
-          <code className="text-text">python -m viral_scout demand {name}</code> (about $0.005 per term via Apify).
+          <p>No search demand yet. Add the services to track and the area in Settings → Search demand, then:</p>
+          <div className="mt-3 flex justify-center">
+            <RunButton profile={name} job="demand" label="Read search demand" cost="about $0.005 per term" command={`python -m viral_scout demand ${name}`} local={isLocal} />
+          </div>
         </div>
       </div>
     );
@@ -125,8 +128,9 @@ export default async function DemandPage({ params }: { params: Promise<{ name: s
         How it&apos;s read: 5 years of weekly values averaged into one year (smoothed over 5 weeks). A season is a peak at
         least 15% above the term&apos;s yearly average; it starts after the last week below average and ends at the last week
         above it. &quot;Now vs normal&quot; compares the last 4 weeks with what this time of year usually looks like. Refreshed
-        weekly with the ads run (about $0.005 per term via Apify): <code>python -m viral_scout demand {name}</code>.
+        weekly with the ads run (about $0.005 per term via Apify).
       </p>
+      <RunButton profile={name} job="demand" label="Refresh search demand now" cost="about $0.005 per term" command={`python -m viral_scout demand ${name}`} local={isLocal} />
     </div>
   );
 }

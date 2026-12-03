@@ -4,10 +4,13 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
 type Job = { status: "running" | "done" | "failed"; error?: string; updated?: string };
+export type RunJob = "videos" | "videos-full" | "ads-rescore" | "perf" | "ads" | "demand";
 
-/** "Run now" for a free job (api/run). Off the local dashboard it copies the CLI command instead. */
-export default function RunButton({ profile, job, label, command, local }: {
-  profile: string; job: "videos" | "ads-rescore" | "perf"; label: string; command: string; local: boolean;
+/** A Run button for a dashboard job (api/run), with the same thing as a terminal command underneath ("or in a
+ *  terminal", with Copy), so every action has a button first and the command second. `cost` marks a paid run
+ *  (Apify credits): it asks before starting. Off the local dashboard (read-only) the button copies the command. */
+export default function RunButton({ profile, job, label, command, local, cost, hint = true }: {
+  profile: string; job: RunJob; label: string; command: string; local: boolean; cost?: string; hint?: boolean;
 }) {
   const router = useRouter();
   const [state, setState] = useState<Job | null>(null);
@@ -36,11 +39,12 @@ export default function RunButton({ profile, job, label, command, local }: {
   async function start() {
     if (!local) {
       await navigator.clipboard?.writeText(command).catch(() => undefined);
-      setMsg(`Copied: ${command}`);
+      setMsg(`Read-only here: copied the command to run on your PC`);
       return;
     }
+    if (cost && !window.confirm(`${label}: this is a paid run (${cost}). Run it now?`)) return;
     setMsg(null);
-    const r = await fetch("/api/run", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ profile, job }) })
+    const r = await fetch("/api/run", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ profile, job, confirm: !!cost }) })
       .then((x) => x.json()).catch(() => ({ ok: false, output: "request failed" }));
     if (!r.ok) { setMsg(r.output ?? "Could not start"); return; }
     setState({ status: "running" });
@@ -49,16 +53,33 @@ export default function RunButton({ profile, job, label, command, local }: {
   }
 
   const running = state?.status === "running";
+  if (!profile) return null;
   return (
-    <span className="inline-flex flex-col items-start gap-1">
+    <span className="inline-flex flex-col items-start gap-1 text-left">
       <button onClick={start} disabled={running}
         className="rounded-lg border border-accent/50 px-2.5 py-1 text-xs text-accent hover:bg-accent/10 disabled:cursor-default disabled:opacity-60"
-        title={`Free: ${command}`}>
-        {running ? "Running… (see Activity)" : `▶ ${label}`}
+        title={cost ? `Paid: ${cost}` : "Free"}>
+        {running ? "Running… (see Activity)" : `▶ ${label}`}{cost && !running ? <span className="ml-1 text-[10px] opacity-70">· {cost}</span> : null}
       </button>
-      {(ran || state?.status === "failed") && state?.status === "failed" && <span className="text-[11px] text-mega">Last run failed: {state.error?.slice(0, 120)}</span>}
+      {state?.status === "failed" && <span className="text-[11px] text-mega">Last run failed: {state.error?.slice(0, 120)}</span>}
       {ran && state?.status === "done" && !msg && <span className="text-[11px] text-above">Done, data refreshed</span>}
       {msg && <span className="break-all text-[11px] text-muted">{msg}</span>}
+      {hint && <TerminalHint command={command} />}
+    </span>
+  );
+}
+
+/** "or in a terminal: <command> [Copy]": the other way to do what a button does (run from the viral-scout folder). */
+export function TerminalHint({ command, prefix = "or in a terminal" }: { command: string; prefix?: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <span className="inline-flex max-w-full flex-wrap items-center gap-1 text-[11px] text-muted" title="Run it from the viral-scout folder">
+      {prefix}:
+      <code className="break-all rounded bg-panel-2 px-1.5 py-0.5 text-text">{command}</code>
+      <button type="button" className="rounded border border-line px-1.5 hover:bg-panel-2 hover:text-text"
+        onClick={() => { navigator.clipboard?.writeText(command); setCopied(true); setTimeout(() => setCopied(false), 1500); }}>
+        {copied ? "copied" : "copy"}
+      </button>
     </span>
   );
 }

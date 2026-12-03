@@ -1,4 +1,5 @@
 import { isLocal } from "@/lib/data";
+import { TerminalHint } from "@/components/RunButton";
 import NewProject from "@/components/NewProject";
 
 export const metadata = { title: "New business" };
@@ -18,8 +19,8 @@ export default function NewPage() {
       </p>
       {isLocal ? <NewProject /> : (
         <div className="mt-6 rounded-xl border border-dashed border-line p-8 text-center text-muted">
-          Runs happen on your PC. Open the local dashboard (<code className="text-text">cd web &amp;&amp; npm run dev</code>) or run
-          <code className="mx-1 text-text">python -m viral_scout new &lt;name&gt; --keywords &quot;a; b&quot; --run</code>.
+          <p>Runs happen on your PC: open the local dashboard there, where this page has the form.</p>
+          <div className="mt-3"><TerminalHint prefix="or on your PC, in a terminal" command={'python -m viral_scout new <name> --keywords "a; b" --run'} /></div>
         </div>
       )}
     </div>

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { TerminalHint } from "@/components/RunButton";
 import { loadIndex } from "@/lib/data";
 import { when } from "@/lib/format";
 import BusinessGrid from "@/components/BusinessGrid";
@@ -22,9 +23,8 @@ export default async function Home() {
 
       {profiles.length === 0 ? (
         <div className="rounded-xl border border-dashed border-line p-10 text-center text-muted">
-          No business yet. <Link href="/new" className="text-rise underline">+ New business</Link> describes it and starts the first run;
-          or run <code className="text-text">python -m viral_scout run &lt;profile&gt;</code>, then{" "}
-          <code className="text-text">python -m viral_scout export</code>.
+          <p>No business yet. <Link href="/new" className="rounded-lg bg-accent px-3 py-1.5 text-sm font-semibold text-ink hover:opacity-90">+ New business</Link> describes it and starts the first run.</p>
+          <div className="mt-3"><TerminalHint command={'python -m viral_scout new <name> --keywords "a; b" --run'} /></div>
         </div>
       ) : (
         <BusinessGrid profiles={profiles} />

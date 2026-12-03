@@ -46,8 +46,24 @@ def main(argv=None):
             return 2
         from . import activity, demand
         cfg = config.load(argv[1])
-        with activity.track(cfg["name"], "demand", argv):
-            return demand.cli(cfg, force="--force" in argv, quiet="--quiet" in argv)
+        from pathlib import Path as _P
+        sf = _P(argv[argv.index("--status-file") + 1]) if "--status-file" in argv[:-1] else None
+
+        def status(**kw):                          # dashboard jobs (api/run): running / done / failed
+            if sf:
+                import json as _json
+                from datetime import datetime as _dt
+                sf.parent.mkdir(parents=True, exist_ok=True)
+                sf.write_text(_json.dumps({"profile": cfg["name"], "updated": _dt.now().isoformat(), **kw}), encoding="utf-8")
+        status(status="running")
+        try:
+            with activity.track(cfg["name"], "demand", argv):
+                code = demand.cli(cfg, force="--force" in argv, quiet="--quiet" in argv)
+        except Exception as err:
+            status(status="failed", error=str(err)[:500])
+            raise
+        status(status="done" if not code else "failed", **({} if not code else {"error": f"exit {code}"}))
+        return code
     if argv and argv[0] in ("publish", "jobs", "notes"):   # studio: publishing, unattended jobs, owner notes
         if argv[0] == "notes":
             from .notes import cli as notes_cli

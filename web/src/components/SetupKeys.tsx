@@ -80,7 +80,7 @@ export default function SetupKeys() {
   const isSet = (n: string) => keys.some((k) => k.name === n && k.set);
   return (
     <div className="mt-6 space-y-8">
-      <Connections isSet={isSet} onDone={load} />
+      <div id="connect" className="scroll-mt-20"><Connections isSet={isSet} onDone={load} /></div>
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-xl border border-line bg-panel px-4 py-3 text-sm">
         {tiers.map((t) => {
           const done = t.keys.filter((k) => k.set || k.has_default).length;   // some settings work on their defaults
