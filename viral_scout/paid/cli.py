@@ -10,6 +10,7 @@ status                             what's running, spend this month, the cap
   budget <platform> <campaign_id> <daily_usd>   only if the month stays under the cap
   history                            every ad ever run (also stopped/deleted), best cost per lead first: read before new ads
   note <ad_id> "<text>"              keep the owner's verdict on an ad in the history ("ugly for ads")
+  tag <ad_id> +tag -tag              fix an ad's tags (auto: service, offer, angle, voice, format); by-tag results at 10+ ads
   log <action> "<text>" [--platform p] [--campaign id] [--amount usd]   record a change made elsewhere (e.g. Claude
                                      launching through Meta's ads MCP)
   manual [add|spent|stop …]          campaigns run by hand on Nextdoor, Yelp, Thumbtack… (no API): counted in the cap
@@ -356,6 +357,14 @@ def main(argv):
         from . import history
         print(history.summary(cfg))
         return 0
+    if cmd == "tag":                                # +tag / -tag on one ad of the history (auto tags can be removed)
+        from . import history
+        if len(args) < 2:
+            print("paid <profile> tag <ad_id> +tag [-tag …]")
+            return 2
+        tags = history.tag(cfg, args[0], args[1:])
+        print(", ".join(tags) if tags is not None else f"ad {args[0]} isn't in the history yet (run paid {cfg['name']} pull)")
+        return 0 if tags is not None else 2
     if cmd == "note":                               # the owner's verdict on one ad, kept in the history
         from . import history
         if len(args) < 2:

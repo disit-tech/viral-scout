@@ -52,6 +52,23 @@ class History(unittest.TestCase):
         self.assertLess(text.index("title pricey"), text.index("title none"))
         self.assertIn("($10.00 each)", text)
 
+    def test_tags_auto_manual_and_by_tag(self):
+        ads = [ad(f"l{i}", 10, 1500, lpv=10, res=i % 2, body="Skip the ladder. Holiday lights from $199, takedown is free.") for i in range(6)]
+        ads += [ad(f"g{i}", 20, 1500, lpv=4, body="Black grout? Free quote by photo.") for i in range(4)]
+        history.update(self.cfg, snap(ads))
+        h = history.load(self.cfg)
+        self.assertIn("service:lights", h["l0"]["tags"])
+        self.assertIn("offer:free-takedown", h["l0"]["tags"])
+        self.assertNotIn("service:lights", h["g0"]["tags"])
+        self.assertEqual(history.tag(self.cfg, "g0", ["+offer:photo-quote", "-offer:free-quote"]).count("offer:free-quote"), 0)
+        text = history.by_tag(history.load(self.cfg))
+        self.assertIn("By tag (10 ads", text)
+        self.assertLess(text.index("service:lights"), text.index("service:grout"))   # lights brought leads, grout none
+
+    def test_by_tag_waits_for_enough_ads(self):
+        history.update(self.cfg, snap([ad("a", 10, 5000, res=1)]))
+        self.assertIn("waits for 10 ads", history.by_tag(history.load(self.cfg)))
+
     def test_unknown_ad_note_is_refused(self):
         self.assertFalse(history.note(self.cfg, "nope", "x"))
 

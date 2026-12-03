@@ -55,8 +55,9 @@ conversion and cost per step, SMART growth points), use the growth audit in `str
 2. **Own history first:** `python -m viral_scout paid <profile> history`: every ad this business ever ran, deleted ones
    included, best cost per lead first, with all-time totals, the text, why each one stopped and the owner's own
    verdicts (`owner:` lines). Build on what brought leads or cheap page views; never rebuild an angle, format or
-   creative the owner rejected there. When the owner rejects or deletes an ad, keep why:
-   `paid <profile> note <ad_id> "<their words>"`.
+   creative the owner rejected there. Its "By tag" block (from 10 ads with 1,000+ impressions) says which services,
+   offers and angles bring leads cheapest: lead with those. When the owner rejects or deletes an ad, keep why:
+   `paid <profile> note <ad_id> "<their words>"`; fix a wrong auto tag with `paid <profile> tag <ad_id> +x -y`.
 3. **Context** (read, don't run paid tools): MCP `viral-scout` → `ads_results` (competitors' long-running angles,
    offers, hooks), `demand_results` (what people search now, start-posting-by dates), `perf_results` (own ads:
    CTR, CPA, fatigue). The business: `profiles/<profile>.yaml` (`business`, `studio`) and its vault notes.

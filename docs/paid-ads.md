@@ -270,7 +270,14 @@ The cap check counts a new budget for every day left in the month, so a test's d
 ```
 python -m viral_scout paid <profile> history                    # best cost per lead first
 python -m viral_scout paid <profile> note <ad_id> "ugly for ads"  # keep why the owner stopped it
+python -m viral_scout paid <profile> tag <ad_id> +angle:winter -offer:price-shown   # fix the automatic tags
 ```
+
+Every ad is tagged automatically from its own text (the campaign name only when the text names no service):
+`service:` lights / grout / handyman, `offer:` price-shown / free-quote / free-takedown / guarantee, `angle:` ladder /
+tangle-storage / no-damage / vs-permanent / local, `voice:owner`, `format:video` (`AUTO_TAGS` in paid/history.py).
+From 10 ads with 1,000+ impressions, `history` opens with a **By tag** block: ads, spend, click rate, cost per page
+view and cost per lead per tag, cheapest lead first. Before that, one lucky ad would decide the ranking.
 
 ## Change log
 
