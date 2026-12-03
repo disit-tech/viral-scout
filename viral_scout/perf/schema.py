@@ -17,6 +17,8 @@ FIELDS = {
     "thumbnail": "thumbnail URL, if known",
     "creative_id": "ad creative id (paid)",
     "campaign": "campaign name (paid)",
+    "status": "the ad's status now (paid): ACTIVE, PAUSED, DELETED…",
+    "links": "{facebook, instagram, preview, manage}: where the ad runs and Meta's preview (paid)",
     "published": "ISO date the post went live (organic)",
     "date_start": "reporting period start (YYYY-MM-DD)",
     "date_stop": "reporting period end (YYYY-MM-DD)",
@@ -59,7 +61,7 @@ FIELDS = {
 }
 
 NUMERIC = [k for k in FIELDS if k not in {
-    "key", "source", "platform", "kind", "id", "title", "url", "thumbnail", "creative_id", "campaign",
+    "key", "source", "platform", "kind", "id", "title", "url", "thumbnail", "creative_id", "campaign", "status", "links",
     "published", "date_start", "date_stop", "retention", "comment_texts", "daily", "view_definition", "notes"}]
 
 VIEW_DEFINITIONS = {

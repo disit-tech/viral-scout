@@ -5,7 +5,8 @@ just the number).
 
   GET /act_{id}/insights?level=ad&time_range=…              one row per ad for the period
   GET /act_{id}/insights?level=ad&time_increment=1          daily rows for fatigue (frequency vs CTR)
-  GET /?ids=<ad ids>&fields=creative{id,name,thumbnail_url,video_id}
+  GET /{ad_id}?fields=effective_status,preview_shareable_link,creative{…}   one call per ad: the image, the
+      Facebook post, the Instagram permalink (the batched ?ids= lookup is gone since v26.0)
 
 3-second video plays are the 'video_view' entry in `actions`; leads, purchases and landing page views are also
 `actions` entries, purchase value is in `action_values`. If the API rejects a field (renamed or deprecated in a
@@ -151,18 +152,27 @@ def pull(cfg, errors):
                     "date": d.get("date_start"), "impressions": _num(d.get("impressions")), "reach": _num(d.get("reach")),
                     "frequency": _num(d.get("frequency")), "clicks": _num(d.get("clicks")),
                     "link_clicks": _num(d.get("inline_link_clicks")), "spend": _num(d.get("spend"))}]
-    ids = [r["id"] for r in recs.values()]
-    for i in range(0, len(ids), 50):
-        d = _get("", {"ids": ",".join(ids[i:i + 50]), "fields": "creative{id,name,thumbnail_url,video_id}"}, errors)
+    acc = account().removeprefix("act_")
+    for r in recs.values():
+        d = _get(r["id"], {"fields": "effective_status,preview_shareable_link,creative{id,thumbnail_url,image_url,video_id,"
+                                     "effective_object_story_id,instagram_permalink_url}"}, errors)
         if not d or "_error" in d:
+            if d:
+                errors.append(f"meta ads creative {r['id']}: {d['_error'][:120]}")
             continue
-        for ad_id, v in d.items():
-            c = (v or {}).get("creative") or {}
-            r = recs.get(f"meta_ads:{ad_id}")
-            if r:
-                r["creative_id"], r["thumbnail"] = c.get("id"), c.get("thumbnail_url")
-                if c.get("video_id"):
-                    vd = _get(c["video_id"], {"fields": "length"}, [])
-                    if vd and "_error" not in vd and vd.get("length"):
-                        r["duration"] = _num(vd["length"])
+        c = d.get("creative") or {}
+        r["creative_id"], r["thumbnail"] = c.get("id"), c.get("image_url") or c.get("thumbnail_url")
+        r["status"] = d.get("effective_status")
+        story = c.get("effective_object_story_id")
+        r["links"] = {k: v for k, v in {
+            "facebook": f"https://www.facebook.com/{story}" if story else None,
+            "instagram": c.get("instagram_permalink_url"),
+            "preview": d.get("preview_shareable_link"),
+            "manage": f"https://adsmanager.facebook.com/adsmanager/manage/ads?act={acc}&selected_ad_ids={r['id']}",
+        }.items() if v}
+        r["url"] = r["links"].get("facebook") or r["url"]
+        if c.get("video_id"):
+            vd = _get(c["video_id"], {"fields": "length"}, [])
+            if vd and "_error" not in vd and vd.get("length"):
+                r["duration"] = _num(vd["length"])
     return list(recs.values())

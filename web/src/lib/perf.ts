@@ -20,6 +20,8 @@ export type PerfRecord = {
   title: string | null;
   url: string | null;
   thumbnail: string | null;
+  status?: string | null;   // paid: the ad's status now (ACTIVE, PAUSED, DELETED…)
+  links?: { facebook?: string; instagram?: string; preview?: string; manage?: string } | null;   // paid: where it runs
   campaign: string | null;
   duration: number | null;
   published: string | null;

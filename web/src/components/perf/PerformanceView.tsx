@@ -179,10 +179,15 @@ function RecordCard({ r, defs }: { r: PerfRecord; defs: Map<string, KpiDef> }) {
   return (
     <article className="rounded-2xl border border-line bg-panel p-4">
       <div className="flex items-start gap-3">
-        {r.thumbnail && (
+        {r.thumbnail && (r.kind === "paid" ? (
+          <a href={r.links?.preview || r.thumbnail} target="_blank" rel="noreferrer" title="Open Meta's preview of this ad" className="shrink-0">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={r.thumbnail} alt="The ad's image" className="h-28 w-28 rounded-lg object-cover ring-1 ring-line" loading="lazy" />
+          </a>
+        ) : (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={r.thumbnail} alt="" className="h-16 w-12 shrink-0 rounded-md object-cover" loading="lazy" />
-        )}
+        ))}
         <div className="min-w-0 flex-1">
           <h3 className="font-semibold leading-snug">
             {r.url ? <a href={r.url} target="_blank" rel="noreferrer" className="hover:underline">{r.title || r.id}</a> : (r.title || r.id)}
@@ -192,6 +197,19 @@ function RecordCard({ r, defs }: { r: PerfRecord; defs: Map<string, KpiDef> }) {
             {r.duration ? ` · ${Math.round(r.duration)} s` : ""}{r.campaign ? ` · ${r.campaign}` : ""}
             {r.date_start ? ` · ${r.date_start}${r.date_stop && r.date_stop !== r.date_start ? ` → ${r.date_stop}` : ""}` : ""}
           </p>
+          {r.kind === "paid" && (r.status || r.links) && (
+            <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px]">
+              {r.status && (
+                <span className={`rounded-full px-2 py-0.5 ${r.status === "ACTIVE" ? "bg-above/15 text-above" : "bg-panel-2 text-muted"}`}>
+                  {r.status === "ACTIVE" ? "▶ running" : `⏸ ${r.status.toLowerCase().replace(/_/g, " ")}`}
+                </span>
+              )}
+              {([["facebook", "on Facebook"], ["instagram", "on Instagram"], ["preview", "Meta preview"], ["manage", "Ads Manager"]] as const).map(([k, label]) =>
+                r.links?.[k] ? (
+                  <a key={k} href={r.links[k]} target="_blank" rel="noreferrer" className="rounded-full border border-line px-2 py-0.5 text-rise hover:bg-panel-2">{label} ↗</a>
+                ) : null)}
+            </div>
+          )}
         </div>
       </div>
 
