@@ -219,6 +219,8 @@ reward: https://…              what they get (default publish.link)
 ## Instagram / ## Facebook / ## YouTube / ## LinkedIn   per-platform text
 ```
 
+A platform without its own section gets the default text, except **LinkedIn**: a text post without `## LinkedIn` skips LinkedIn (`core.OWN_SECTION_ONLY`). LinkedIn usually has another audience (businesses), so the default text is never sent there.
+
 ### Comment challenges
 
 "Comment GUIDE and we'll send you the checklist": autopost answers each qualifying comment once with `challenges.reply_text`. Public replies use `instagram_manage_comments` / `pages_manage_engagement` / YouTube `force-ssl`. `dm: true` tries a private reply first; Meta allows those to people outside the app's own testers only after App Review of `instagram_manage_messages` / `pages_messaging`. LinkedIn comments are not read (restricted API). "Tag 2 friends" is Instagram only: Facebook demotes tag-bait posts, and prizes or money are never promised (that is a promotion with its own legal rules).

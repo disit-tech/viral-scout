@@ -120,7 +120,13 @@ def parse_caption(text):
            "reward": meta.get("reward", "")}
     for p in KNOWN:
         out[p] = "\n".join(parts.get(p, [])).strip() or base
+    out["sections"] = {p for p in parts if p != "base" and "\n".join(parts[p]).strip()}   # platforms with their own text
     return out
+
+
+# Platforms that never get the default caption: no own `## <Platform>` section = the post skips them.
+# LinkedIn speaks to businesses (property managers, landlords, offices), not the homeowners the default text is for.
+OWN_SECTION_ONLY = ("linkedin",)
 
 
 def hashtags(s):

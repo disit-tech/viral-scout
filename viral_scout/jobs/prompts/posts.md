@@ -32,6 +32,7 @@ reward: <url>               (only for a challenge)
 - Facts: re-verify every number today on its official source (WebSearch/WebFetch); a claim you cannot verify is cut. Compliance check as for scripts.
 - Photo: only real photos of the business from the vault or the business repo folders (the business rules say where), or a still you make from one of its films with `{{video}} still …`. No stock photos of strangers presented as the business, no AI images presented as real jobs. No photo fits: a text post.
 - The business's voice and the CTA rules from the business rules below.
+- **LinkedIn is its own audience**: write `## LinkedIn` for the readers the business rules name for LinkedIn (usually other businesses), about their problem, never a reworded homeowner post. When the day's topic has no honest angle for them, leave the `## LinkedIn` section out: the post then skips LinkedIn (it never falls back to the default text).
 
 ### 3. Queue
 Add one row per post to `{{posts_queue}}`: `| <tomorrow> | <title> | `<full path of the post file>` | {{queue_status}} |`. The n-th row of a date posts at the n-th time of publish.posts.times.

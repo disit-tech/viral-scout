@@ -270,7 +270,10 @@ def posts(cfg, now, dry=False, run_node=None):
             continue
         cap = core.parse_caption(f.read_text(encoding="utf-8"))
         rest = resting(ps, cfg, now)          # posts.every_days: this post skips a resting platform for good
-        want = [p for p in plats if p not in rest]
+        own = [p for p in plats if p in core.OWN_SECTION_ONLY and p not in cap["sections"]]
+        if own:
+            out.append(f"post {row['title']}: skips {', '.join(own)} (no own ## section in the post)")
+        want = [p for p in plats if p not in rest and p not in own]
         todo = [p for p in want if (p, f.name) not in done]
         if rest & set(plats) and todo:
             out.append(f"post {row['title']}: skips {', '.join(sorted(rest & set(plats)))} (posts.every_days)")
