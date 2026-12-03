@@ -8,23 +8,8 @@ import RunButton, { TerminalHint, type RunJob } from "@/components/RunButton";
  *  Drop it on any page: <SetupNeeds profile="x" sections={["demand"]} />. It renders nothing when that's all set up,
  *  and nothing on the published (read-only) site. */
 
-type Fix =
-  | { kind: "key"; name: string; use: string }
-  | { kind: "field"; path: string }
-  | { kind: "page"; href: string }
-  | { kind: "doc"; href: string }
-  | { kind: "command"; text: string };
-export type SetupItem = { id: string; label: string; done: boolean; optional: boolean; detail: string; fix: Fix | null };
-export type SetupSection = { id: string; title: string; href: string; optional?: boolean; open: number; total: number; items: SetupItem[] };
-export type SetupData = { global: SetupItem[]; profiles: Record<string, { display: string; error?: string; sections: SetupSection[] }> };
-
-let cache: Record<string, Promise<SetupData | null>> = {};
-export function loadSetup(profile = ""): Promise<SetupData | null> {
-  cache[profile] ??= fetch(`/api/setup-check${profile ? `?profile=${encodeURIComponent(profile)}` : ""}`)
-    .then((r) => (r.ok ? r.json() : null)).then((d) => (d && !d.error ? d : null)).catch(() => null);
-  return cache[profile];
-}
-export const resetSetup = () => { cache = {}; };
+import { loadSetup, type Fix, type SetupData, type SetupItem } from "@/lib/setup-client";
+export { loadSetup, resetSetup, type SetupData, type SetupItem, type SetupSection } from "@/lib/setup-client";
 
 const btn = "whitespace-nowrap rounded border border-line px-2 py-0.5 text-xs text-rise hover:bg-panel-2";
 
@@ -51,7 +36,7 @@ export function FixButton({ fix, profile }: { fix: Fix | null; profile?: string 
   if (fix.kind === "doc") return <Link href={fix.href} className={btn}>How →</Link>;
   const a = asAction(fix.text);
   if (a && "job" in a && profile)
-    return <RunButton profile={profile} job={a.job} label={a.label} cost={a.cost} command={fix.text} local hint={false} />;
+    return <RunButton profile={profile} job={a.job} label={a.label} cost={a.cost} command={fix.text} local hint={false} needs={false} />;
   if (a && "href" in a)
     return <span className="flex items-center gap-2"><Link href={a.href} className={btn}>{a.label}</Link><TerminalHint prefix="or" command={fix.text} /></span>;
   return (
