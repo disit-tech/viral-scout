@@ -154,6 +154,26 @@ class AutopostTest(Base):
         self.assertEqual(cmd[cmd.index("--photo") + 1], str(post.parent / "tip.jpg"))
         self.assertIn("📤 posted", q.read_text(encoding="utf-8"))
 
+    def test_text_posts_every_days_rests_a_platform(self):
+        cfg = self.profile({"auto_post": {"linkedin": True, "facebook": True},
+                            "posts": {"enabled": True, "times": ["10:00"], "platforms": ["linkedin", "facebook"],
+                                      "every_days": {"linkedin": 3}}})
+        d = auto.data_dir(cfg)
+        d.mkdir(parents=True, exist_ok=True)
+        (d / "published.jsonl").write_text(json.dumps({"time": "2026-11-17T16:00:00Z", "platform": "linkedin", "post": "old.md"}) + "\n",
+                                           encoding="utf-8")
+        post = self.vd / "05 Marketing" / "Social" / "posts" / "2026-11-18-1-tip.md"
+        post.write_text("## LinkedIn\nLI\n## Facebook\nFB\n", encoding="utf-8")
+        q = Path(core.settings(cfg)["posts_queue"])
+        q.write_text(f"| date | title | post | status |\n|---|---|---|---|\n| 2026-11-18 | Tip | `{post}` | ✅ auto |\n", encoding="utf-8")
+        node = FakeNode(cfg)
+        out = auto.posts(cfg, datetime(2026, 11, 18, 10, 1), run_node=node)
+        cmd = node.calls[0]
+        self.assertEqual(cmd[cmd.index("--only") + 1], "facebook")            # LinkedIn posted yesterday: rests
+        self.assertTrue(any("skips linkedin" in l for l in out))
+        self.assertIn("📤 posted", q.read_text(encoding="utf-8"))             # done without LinkedIn, not retried
+        self.assertEqual(auto.resting(core.settings(cfg)["posts"], cfg, datetime(2026, 11, 20, 10, 1)), set())
+
     def test_schedule_adds_autopost_task(self):
         names = [t["name"] for t in schedule.plan(self.profile())]
         self.assertIn("viral-scout demo.autopost", names)

@@ -43,6 +43,29 @@ def published(cfg):
     return out
 
 
+def last_posted(cfg):
+    """{platform: date of its latest post} from published.jsonl (UTC date of the log time)."""
+    f = data_dir(cfg) / "published.jsonl"
+    out = {}
+    if f.exists():
+        for line in f.read_text(encoding="utf-8").splitlines():
+            try:
+                r = json.loads(line)
+                d = date.fromisoformat(str(r.get("time", ""))[:10])
+            except ValueError:
+                continue
+            if r.get("platform") and d > out.get(r["platform"], date.min):
+                out[r["platform"]] = d
+    return out
+
+
+def resting(ps, cfg, now):
+    """Platforms whose posts.every_days pace says not today (e.g. {linkedin: 3}: one post every 3 days)."""
+    every = ps.get("every_days") or {}
+    last = last_posted(cfg)
+    return {p for p, n in every.items() if p in last and (now.date() - last[p]).days < int(n or 1)}
+
+
 def set_status(path, match, status):
     """Replace the last cell of the queue line that contains `match` (the mp4 or post file path)."""
     p = Path(path)
@@ -246,7 +269,11 @@ def posts(cfg, now, dry=False, run_node=None):
             out.append(f"post {row['title']}: file not found {f}")
             continue
         cap = core.parse_caption(f.read_text(encoding="utf-8"))
-        todo = [p for p in plats if (p, f.name) not in done]
+        rest = resting(ps, cfg, now)          # posts.every_days: this post skips a resting platform for good
+        want = [p for p in plats if p not in rest]
+        todo = [p for p in want if (p, f.name) not in done]
+        if rest & set(plats) and todo:
+            out.append(f"post {row['title']}: skips {', '.join(sorted(rest & set(plats)))} (posts.every_days)")
         if todo:
             sent += 1
         if "threads" in todo:             # text only: Threads takes photos from a public URL alone
@@ -269,7 +296,7 @@ def posts(cfg, now, dry=False, run_node=None):
                 _remember_challenge(cfg, cap, f.name, before)
             out.append(f"post {row['title']} → {', '.join(todo)}: exit {code}" + (f"\n{log[-600:]}" if code else ""))
             done = published(cfg)
-        if not [p for p in plats if (p, f.name) not in done] and not dry:
+        if not [p for p in want if (p, f.name) not in done] and not dry:
             set_status(s["posts_queue"], row["file"], f"📤 posted {now:%Y-%m-%d} (auto)")
     return out
 

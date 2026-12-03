@@ -178,7 +178,7 @@ publish:
   approval: auto            # every finished film/post is queued as "✅ auto"
   per_day: 2
   times: ["11:30", "18:30"] # film 1 and film 2 of a date
-  posts: {enabled: true, per_day: 1, times: ["09:30"], platforms: [linkedin, facebook]}
+  posts: {enabled: true, per_day: 1, times: ["09:30"], platforms: [linkedin, facebook], every_days: {linkedin: 3}}   # every_days: a platform gets at most 1 post per N days; a post on a resting day skips it
   challenges: {enabled: true}
 jobs:
   film: {enabled: true, buffer: 4}
