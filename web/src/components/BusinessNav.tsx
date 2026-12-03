@@ -34,9 +34,10 @@ export default function BusinessNav({ name, counts }: { name: string; counts: Pa
         href: `${base}/performance`, match: (p) => p.startsWith(`${base}/performance`) && !p.startsWith(`${base}/performance/ads`) },
     ] },
     { key: "paid", label: "Paid ads", hint: "your own ads: campaigns, how each ad does, whether they pay", pages: [
-      page("paid", "Campaigns", "campaigns, the cap, Pacing, the brief"),
-      page("performance/ads", "Ad performance", "each ad: hook rate, ThruPlays, CTR, CPA against your medians"),
-      page("economics", "Funnel & economics", "scorecard, funnel, unit economics, planner"),
+      // Three questions, each number on one page only (owner 2026-12-02: "why duplicated?").
+      page("paid", "Campaigns", "Today: what's running, spend against the cap, and keep or pause for every ad."),
+      page("performance/ads", "Ad diagnosis", "Why an ad works or not over the last 28 days: where people drop off, what to test next."),
+      page("economics", "Profit & planning", "Do the ads pay? Cost-per-lead limits, profit per job, and the budget for the jobs you want."),
     ] },
     { key: "settings", label: "Settings", hint: "this business's profile, keys and connections", pages: [
       page("settings", "Profile", "what the scout searches, the business, the paid block"),
@@ -77,6 +78,10 @@ export default function BusinessNav({ name, counts }: { name: string; counts: Pa
           })}
         </div>
       )}
+      {active.key === "paid" && (() => {
+        const cur = active.pages.find((p) => p.match(path));
+        return cur?.hint ? <p className="pt-1.5 text-xs text-muted">{cur.hint}</p> : null;
+      })()}
     </nav>
   );
 }

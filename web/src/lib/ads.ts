@@ -8,14 +8,14 @@ export const OFFER: Record<string, string> = {
 };
 export const SOURCE: Record<string, string> = {
   meta_api: "Meta API", tiktok_api: "TikTok API", apify_meta: "Facebook / Instagram",
-  apify_tiktok_top: "TikTok Top Ads", apify_google: "Google",
+  apify_tiktok_top: "TikTok Top Ads", apify_google: "Google", apify_linkedin: "LinkedIn",
 };
 /** Where an ad's url opens: the public page of the ad in its own library. */
 export const LIBRARY: Record<string, string> = {
   meta_api: "Meta Ad Library", apify_meta: "Meta Ad Library", apify_google: "Google Ads Transparency",
-  tiktok_api: "TikTok Ad Library", apify_tiktok_top: "TikTok Creative Center",
+  tiktok_api: "TikTok Ad Library", apify_tiktok_top: "TikTok Creative Center", apify_linkedin: "LinkedIn Ad Library",
 };
-export const SOURCE_SHORT: Record<string, string> = { meta_api: "FB", tiktok_api: "TT", apify_meta: "FB", apify_tiktok_top: "TT", apify_google: "G" };
+export const SOURCE_SHORT: Record<string, string> = { meta_api: "FB", tiktok_api: "TT", apify_meta: "FB", apify_tiktok_top: "TT", apify_google: "G", apify_linkedin: "IN" };
 
 export const advName = (a: AdItem) => a.advertiser || "Unknown advertiser";
 export const competitorSearch = (a: AdItem) => a.found_by.some((x) => x.includes("advertiser") || x.includes("google"));
@@ -77,12 +77,13 @@ export function copyBreakdown(a: AdItem): CopyBreakdown {
   const text = [a.body, a.title].filter(Boolean).join("\n").trim();
   const primary = (a.body || a.title || "").trim();
   const google = a.source === "apify_google";
-  const limit = google ? 90 : 125;
+  const linkedin = a.source === "apify_linkedin";
+  const limit = google ? 90 : linkedin ? 150 : 125;
   const hook = (a.hook || "").trim();
   return {
     text, chars: text.length, words: text ? text.split(/\s+/).length : 0,
     visible: primary.slice(0, limit), cut: primary.slice(limit), visibleLimit: limit,
-    limitLabel: google ? "a Google description shows up to 90 characters" : "Facebook/Instagram show about 125 characters before \"See more\"",
+    limitLabel: google ? "a Google description shows up to 90 characters" : linkedin ? "LinkedIn shows about 150 characters before \"…more\"" : "Facebook/Instagram show about 125 characters before \"See more\"",
     hookFits: hook ? hook.length <= limit : null,
     problem: hits(PROBLEM, text), proof: hits(PROOF, text), urgency: hits(URGENCY, text), money: hits(MONEY, text),
     questions: (text.match(/\?/g) ?? []).length, emoji: (text.match(EMOJI) ?? []).length,

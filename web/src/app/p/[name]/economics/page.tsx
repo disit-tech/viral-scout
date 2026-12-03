@@ -8,7 +8,7 @@ export async function generateStaticParams() {
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ name: string }> }) {
-  return { title: `Funnel & economics · ${(await params).name}` };
+  return { title: `Profit & planning · ${(await params).name}` };
 }
 
 const empty = (name: string): Paid => ({

@@ -43,10 +43,10 @@ export default function PerformanceView({ perf, local, fixed }: { perf: Perf; lo
       {!perf.records.length && local && <SetupNeeds profile={perf.name} sections={["performance"]} title="Your performance needs" />}
       {!perf.records.length && <EmptyState name={perf.name} local={local} />}
 
-      {acc && (
+      {acc && kind !== "paid" && (
         <section>
           <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-muted">
-            KPIs · {kind === "paid" ? "paid" : "organic"} · {acc.records} {kind === "paid" ? "ads" : "videos"}
+            KPIs · organic · {acc.records} videos
           </h2>
           <p className="mb-3 text-xs text-muted">Big number = account total (Σ numerators ÷ Σ denominators). Small = median video, the benchmark used below. Hover a card for the formula and denominator.</p>
           <div className="space-y-4">
@@ -70,26 +70,11 @@ export default function PerformanceView({ perf, local, fixed }: { perf: Perf; lo
         </section>
       )}
 
-      {kind === "paid" && Object.keys(perf.unit_economics).length > 0 && (
+      {perf.records.length > 0 && kind !== "paid" && (
         <section className="rounded-2xl border border-line bg-panel p-4">
-          <h2 className="mb-2 font-semibold">Unit economics</h2>
-          <div className="grid gap-2 sm:grid-cols-3 lg:grid-cols-6">
-            {Object.entries(perf.unit_economics).map(([k, v]) => (
-              <div key={k} className="rounded-lg bg-panel-2 p-2.5" title={`${v.formula}. ${v.note}`}>
-                <div className="text-[11px] text-muted">{k.replaceAll("_", " ")}</div>
-                <div className="text-lg font-semibold tabular-nums">{k === "break_even_roas" ? fmtKpi("x", v.value) : fmtKpi("money", v.value)}</div>
-                <div className="text-[10px] text-muted">{v.formula}</div>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {perf.records.length > 0 && (
-        <section className="rounded-2xl border border-line bg-panel p-4">
-          <h2 className="mb-2 font-semibold">{kind === "paid" ? `Paid priorities (goal: ${perf.priorities.goal})` : "Organic priorities"}</h2>
+          <h2 className="mb-2 font-semibold">Organic priorities</h2>
           <ol className="grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
-            {perf.priorities[kind].map((p, i) => (
+            {perf.priorities.organic.map((p, i) => (
               <li key={p.what}><span className="text-muted">{i + 1}.</span> <strong>{p.what}</strong>{p.why ? <span className="text-muted"> · {p.why}</span> : null}</li>
             ))}
           </ol>
@@ -98,7 +83,7 @@ export default function PerformanceView({ perf, local, fixed }: { perf: Perf; lo
 
       {rows.length > 0 && (
         <section>
-          <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted">{kind === "paid" ? "Ads" : "Videos"}: the 5 tests, retention and diagnosis</h2>
+          <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted">{kind === "paid" ? "Each ad: where people drop off" : "Videos: the 5 tests, retention and diagnosis"}</h2>
           <div className="grid gap-4 xl:grid-cols-2">
             {rows.map((r) => <RecordCard key={r.key} r={r} defs={defs} />)}
           </div>
@@ -139,8 +124,11 @@ function Header({ perf, kinds, kind, setKind, fixed, local }: { perf: Perf; kind
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div className="min-w-0">
         <p className="max-w-3xl text-sm text-muted">
-          {fixed === "organic" ? "Your own reels, shorts and TikToks" : fixed === "paid" ? "Your own ads, ad by ad" : "Your own videos and ads"}, from official APIs and your own exports, against <strong className="text-text">your own medians</strong>, not industry averages.
-          {fixed === "paid" ? <> Complete days only{lastDay ? <>, through <strong className="text-text">{lastDay}</strong></> : ""}: today&apos;s numbers are on Campaigns. Whether the ads pay for themselves is on Funnel &amp; economics.</> : ""}
+          {fixed === "paid" ? <>
+            Every ad you ran in the last {perf.days} days, finished days only{lastDay ? <> (through <strong className="text-text">{lastDay}</strong>)</> : ""}: where people drop off (seen → clicked → page → lead) and, for video ads, where they stop watching.
+            Keep or pause and today&apos;s numbers: <Link href={`/p/${perf.name}/paid`} className="text-rise hover:underline">Campaigns</Link>.
+            Whether ads pay: <Link href={`/p/${perf.name}/economics`} className="text-rise hover:underline">Profit &amp; planning</Link>.
+          </> : <>{fixed === "organic" ? "Your own reels, shorts and TikToks" : "Your own videos and ads"}, from official APIs and your own exports, against <strong className="text-text">your own medians</strong>, not industry averages.</>}
           {" "}Updated {new Date(perf.date).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })} · last {perf.days} days · goal {perf.goal}.
         </p>
         {stored.length > 0 && (
@@ -185,6 +173,9 @@ function KpiCard({ def, total, median, n }: { def: KpiDef; total?: Kpi; median?:
 
 function RecordCard({ r, defs }: { r: PerfRecord; defs: Map<string, KpiDef> }) {
   const p = r.diagnosis.problem;
+  // A photo ad has nothing to watch: the video tests are all n/a, so only its funnel is shown.
+  const photoAd = r.kind === "paid" && !r.duration;
+  const early = r.kind === "paid" && (r.impressions ?? 0) < 1000;
   return (
     <article className="rounded-2xl border border-line bg-panel p-4">
       <div className="flex items-start gap-3">
@@ -204,7 +195,7 @@ function RecordCard({ r, defs }: { r: PerfRecord; defs: Map<string, KpiDef> }) {
         </div>
       </div>
 
-      <div className="mt-3 grid grid-cols-5 gap-1" aria-label="The 5 tests">
+      {!photoAd && <div className="mt-3 grid grid-cols-5 gap-1" aria-label="The 5 tests">
         {r.tests.map((t) => {
           const s = STATUS[t.status];
           const unit = t.metric ? defs.get(t.metric)?.unit : undefined;
@@ -217,7 +208,7 @@ function RecordCard({ r, defs }: { r: PerfRecord; defs: Map<string, KpiDef> }) {
             </div>
           );
         })}
-      </div>
+      </div>}
 
       <dl className="mt-3 grid grid-cols-3 gap-x-3 gap-y-1 text-xs sm:grid-cols-4">
         {ROW_KPIS[r.kind].map((id) => {
@@ -248,7 +239,10 @@ function RecordCard({ r, defs }: { r: PerfRecord; defs: Map<string, KpiDef> }) {
       )}
 
       <div className="mt-3 rounded-xl bg-panel-2 p-3 text-sm">
-        {p ? (
+        {early ? (
+          <div className="text-xs"><span className="font-semibold text-muted">Too early to judge:</span> <span className="text-muted">
+            {(r.impressions ?? 0).toLocaleString("en-US")} impressions. Rates swing a lot under about 1,000, so there is no verdict yet.</span></div>
+        ) : p ? (
           <>
             <div className="font-semibold"><span className="text-mega">Biggest problem:</span> {p.title}</div>
             <div className="text-xs text-muted">{p.evidence}</div>

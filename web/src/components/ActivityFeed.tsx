@@ -28,7 +28,7 @@ type Data = { ok: boolean; now: string; jobs: Job[]; apify?: Apify; meta?: Meta;
 
 const KIND: Record<string, string> = { ads: "Ads scout", run: "Scouting run", perf: "Own performance" };
 const SOURCE: Record<string, string> = {
-  apify_meta: "Facebook / Instagram", apify_google: "Google", apify_tiktok_top: "TikTok Top Ads",
+  apify_meta: "Facebook / Instagram", apify_google: "Google", apify_tiktok_top: "TikTok Top Ads", apify_linkedin: "LinkedIn",
   meta_api: "Meta API (EU)", tiktok_api: "TikTok API (EEA)",
 };
 

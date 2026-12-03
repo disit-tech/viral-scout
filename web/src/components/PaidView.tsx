@@ -94,7 +94,7 @@ export default function PaidView({ paid, local }: { paid: Paid; local: boolean }
 
       <StageSplit paid={paid} />
       <p className="-mt-3 text-sm">
-        <Link href={`/p/${paid.profile}/economics`} className="text-rise hover:underline">Funnel &amp; economics →</Link>
+        <Link href={`/p/${paid.profile}/economics`} className="text-rise hover:underline">Profit &amp; planning →</Link>
         <span className="text-muted"> leads, cost per lead, CTR, CPA, ROI, LTV : CAC and the funnel planner on one page</span>
       </p>
 

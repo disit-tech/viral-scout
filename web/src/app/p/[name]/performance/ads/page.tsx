@@ -9,10 +9,10 @@ export async function generateStaticParams() {
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ name: string }> }) {
-  return { title: `Ad performance · ${(await params).name}` };
+  return { title: `Ad diagnosis · ${(await params).name}` };
 }
 
-/** Paid ads → Ad performance: the paid half of Your performance (hook rate, ThruPlays, CTR, CPA per ad). */
+/** Paid ads → Ad diagnosis: why each ad works or not over the last 28 days (funnel, video retention, what to test). */
 export default async function AdPerformancePage({ params }: { params: Promise<{ name: string }> }) {
   const { name } = await params;
   const perf = await loadPerf(name);

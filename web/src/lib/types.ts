@@ -151,7 +151,7 @@ export type IndexEntry = {
 /** One ad from the ads scout (web/data/ads/<profile>.json). Scores are proxies, not spend or ROAS. */
 export type AdItem = {
   key: string;
-  source: "meta_api" | "tiktok_api" | "apify_meta" | "apify_tiktok_top" | "apify_google" | string;
+  source: "meta_api" | "tiktok_api" | "apify_meta" | "apify_tiktok_top" | "apify_google" | "apify_linkedin" | string;
   id: string;
   advertiser: string;
   advertiser_id?: string;

@@ -71,7 +71,7 @@ export default function EconomicsView({ paid }: { paid: Paid }) {
       <section className="rounded-2xl border border-line bg-panel p-5">
         <div className="flex flex-wrap items-baseline justify-between gap-3">
           <div>
-            <h1 className="text-lg font-semibold">Funnel &amp; economics</h1>
+            <h1 className="text-lg font-semibold">Profit &amp; planning</h1>
             <p className="text-sm text-muted">Is the paid funnel making money? This month, from the last pull ({paid.snapshot?.pulled?.replace("T", " ").slice(0, 16) ?? "never"}).</p>
           </div>
           <label className="text-xs text-muted">Campaign{" "}
@@ -146,7 +146,7 @@ export default function EconomicsView({ paid }: { paid: Paid }) {
                 sub="contribution margin: revenue × margin − spend (est.)" />
             </div>
             <p className="mt-2 text-[11px] text-muted">
-              Same formulas as <Link href={`${base}/performance/ads`} className="text-rise hover:underline">Ad performance</Link> (docs/performance.md). First-job limits are the safe ones while
+              Same formulas as <Link href={`${base}/performance/ads`} className="text-rise hover:underline">Ad diagnosis</Link> (docs/performance.md). First-job limits are the safe ones while
               repeat business is a guess. ROI 200% on the first job is stricter than LTV : CAC 3 : 1 over the lifetime. From the profile&apos;s <code>economics</code> block:
               AOV {usd(e.avg_order_value!, 0)}, gross margin {Math.round(e.gross_margin! * 100)}%, lead-to-customer {Math.round(e.lead_to_customer_rate! * 100)}%{e.ltv ? `, LTV ${usd(e.ltv, 0)}` : ""}.
               {mer != null ? ` MER this month (all sales ÷ ad spend, every channel): ${mer.toFixed(1)}×.` : ""}
