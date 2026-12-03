@@ -8,7 +8,7 @@ Per day, from the 1st of yesterday's month through yesterday (the business's tim
 Derived: cost per lead = spend ÷ leads, conversion = leads ÷ visitors.
 
 The plan comes from the site's monthly revenue goal and paid.economics: sales needed = goal ÷ average job, leads
-needed = sales ÷ close rate, spend = the monthly cap. To date = the monthly plan × days gone ÷ days in month.
+needed = sales ÷ lead_to_customer_rate (economics block), spend = the monthly cap. To date = the monthly plan × days gone ÷ days in month.
 
 profiles/<name>.yaml (optional; without it only the Meta numbers show):
 
@@ -32,6 +32,14 @@ import requests
 from . import core
 
 META_SOURCES = ("facebook", "instagram", "fb", "ig", "meta")
+# UTM convention for paid social (docs/paid-ads.md): utm_medium=paid_social. Older links used cpc / paid / ads.
+PAID_MEDIUM = re.compile(r"^(paid[_-]?social|paid|cpc|ppc|ads?)$", re.I)
+# CRM statuses (the site's lib/crm.ts): the stages of the sales funnel after the lead.
+QUALIFIED = ("QUOTED", "BOOKED", "DONE", "PAID", "REFERRED")
+BOOKED = ("BOOKED", "DONE", "PAID")
+WON = ("PAID", "REFERRED")
+REPLY_SLA_MIN = 30          # speed to lead: after 30 minutes the odds of reaching a lead drop ~10× (revops)
+MIN_CLOSE_SAMPLE = 10       # ad leads needed before the measured close rate replaces the profile's estimate
 
 
 def _tz(cfg):
@@ -85,7 +93,7 @@ def _crm_days(crm, since_utc, tz):
     for created, src, medium, click in _query(crm, 'select createdAt, utmSource, utmMedium, adClick from "Lead" where createdAt >= ?', [since_utc]):
         r = row(_day(created, tz))
         r["leads"] += 1
-        meta_ad = (src or "").lower() in META_SOURCES and re.search(r"paid|cpc|ad", medium or "", re.I)
+        meta_ad = (src or "").lower() in META_SOURCES and PAID_MEDIUM.match((medium or "").strip())
         if meta_ad or '"fbclid"' in (click or "") or '"fbc"' in (click or ""):
             r["ad_leads"] += 1
     seen = {}
@@ -103,6 +111,38 @@ def _crm_days(crm, since_utc, tz):
         r["sales"] += 1
         r["sales_usd"] += float(fee or 0)
     return days
+
+
+def _is_meta_ad(src, medium, click):
+    return bool(((src or "").lower() in META_SOURCES and PAID_MEDIUM.match((medium or "").strip()))
+                or '"fbclid"' in (click or "") or '"fbc"' in (click or ""))
+
+
+def _crm_pipeline(crm, since_utc, now_utc):
+    """After the lead: stage counts for this month's leads, the measured close rate of Meta-ad leads (all time),
+    and speed to lead (first status change away from New, from the lead's notes). Counts and times only."""
+    rows = _query(crm, 'select status, utmSource, utmMedium, adClick, createdAt from "Lead"')
+    month = [r for r in rows if r[4] >= since_utc]
+    stages = {"leads": len(month), "qualified": sum(r[0] in QUALIFIED for r in month), "booked": sum(r[0] in BOOKED for r in month),
+              "won": sum(r[0] in WON for r in month), "lost": sum(r[0] == "LOST" for r in month)}
+    ad = [r for r in rows if _is_meta_ad(r[1], r[2], r[3])]
+    decided = [r for r in ad if r[0] in WON or r[0] == "LOST" or r[0] in QUALIFIED]
+    won = sum(r[0] in WON for r in ad)
+    close = {"ad_leads": len(ad), "won": won, "rate": round(won / len(ad), 3) if len(ad) >= MIN_CLOSE_SAMPLE else None,
+             "decided": len(decided)}
+    firsts = _query(crm, 'select l.createdAt, min(n.createdAt) from "Lead" l left join "LeadNote" n on n.leadId = l.id '
+                         'and n.kind = ? and n.body like ? where l.createdAt >= ? group by l.id', ["status", "New →%", since_utc])
+    mins, waiting = [], 0
+    for created, first in firsts:
+        t0 = datetime.fromisoformat(created.replace("Z", "+00:00"))
+        if first:
+            mins.append((datetime.fromisoformat(first.replace("Z", "+00:00")) - t0).total_seconds() / 60)
+        elif (now_utc - t0).total_seconds() > REPLY_SLA_MIN * 60:
+            waiting += 1
+    mins.sort()
+    speed = {"median_min": round(mins[len(mins) // 2]) if mins else None, "over_sla": sum(m > REPLY_SLA_MIN for m in mins),
+             "unanswered": waiting, "sla_min": REPLY_SLA_MIN, "n": len(mins)}
+    return {"stages": stages, "close": close, "speed": speed}
 
 
 def _meta_days(account, since, until):
@@ -136,7 +176,7 @@ def compute(cfg, today=None):
     first = y.replace(day=1)
     dim = calendar.monthrange(first.year, first.month)[1]
     s = core.settings(cfg)
-    econ = ((cfg.get("paid") or {}).get("economics")) or {}
+    econ = core.settings(cfg)["economics"]
     notes = []
     try:
         meta_d = _meta_days(s["accounts"].get("meta"), first.isoformat(), y.isoformat())
@@ -144,7 +184,7 @@ def compute(cfg, today=None):
         meta_d, _ = {}, notes.append(f"Meta: {str(err)[:150]}")
     manual_d = _manual_days(cfg, tz, first.isoformat())
     crm = _crm_settings(cfg)
-    crm_d = {}
+    crm_d, pipeline = {}, None
     if not crm:
         notes.append("no paid.crm in the profile: leads, visitors and sales not shown")
     elif not (crm["url"] and crm["token"]):
@@ -153,6 +193,7 @@ def compute(cfg, today=None):
         since_utc = datetime(first.year, first.month, 1, tzinfo=tz).astimezone(timezone.utc).isoformat()
         try:
             crm_d = _crm_days(crm, since_utc, tz)
+            pipeline = _crm_pipeline(crm, since_utc, datetime.now(timezone.utc))
         except Exception as err:  # noqa: BLE001
             notes.append(f"CRM: {str(err)[:150]}")
     days = []
@@ -172,16 +213,17 @@ def compute(cfg, today=None):
         return t
 
     goal = (crm or {}).get("goal") or (((cfg.get("paid") or {}).get("plan")) or {}).get("revenue_usd")
-    job = econ.get("job_value_usd")
+    job = econ.get("avg_order_value")
     plan = {"revenue_usd": goal, "spend": s["cap"] or None}
     if goal and job:
         plan["sales"] = round(goal / job, 1)
-        if econ.get("close_rate"):
-            plan["leads"] = round(plan["sales"] / econ["close_rate"], 1)
+        if econ.get("lead_to_customer_rate"):
+            plan["leads"] = round(plan["sales"] / econ["lead_to_customer_rate"], 1)
     share = len(days) / dim
     return {"date": y.isoformat(), "month": first.strftime("%Y-%m"), "days_gone": len(days), "days_in_month": dim,
             "days": days, "yesterday": total(days[-1:]), "mtd": total(days), "plan": plan,
-            "plan_to_date": {k: (round(v * share, 2) if v else None) for k, v in plan.items()}, "notes": notes}
+            "plan_to_date": {k: (round(v * share, 2) if v else None) for k, v in plan.items()}, "pipeline": pipeline,
+            "notes": notes}
 
 
 def text(cfg, p):
@@ -205,6 +247,16 @@ def text(cfg, p):
              f"• Sales {m['sales']}" + vs(m["sales"], pt.get("sales")),
              f"• Sales {usd(m['sales_usd'])}" + (f" / plan {usd(pt['revenue_usd'])} ({m['sales_usd'] / pt['revenue_usd'] * 100:.0f}%)"
                                                if pt.get("revenue_usd") else "")]
+    pp = p.get("pipeline")
+    if pp:
+        s, c, sp = pp["stages"], pp["close"], pp["speed"]
+        lines += ["", f"After the lead (this month's {s['leads']}): qualified {s['qualified']} · booked {s['booked']} · paid {s['won']} · lost {s['lost']}"]
+        if sp["n"] or sp["unanswered"]:
+            lines.append(f"• Reply time: median {sp['median_min']} min" + (f" · {sp['over_sla']} over {sp['sla_min']} min" if sp["over_sla"] else "")
+                         + (f" · ⚠ {sp['unanswered']} not answered yet" if sp["unanswered"] else ""))
+        lines.append(f"• Ad leads that paid: {c['won']} of {c['ad_leads']}" + (f" ({c['rate'] * 100:.0f}%)" if c["rate"] is not None
+                     else f" (close rate measured from {MIN_CLOSE_SAMPLE}; the profile's estimate until then)"))
+        lines.append("• Sales lag leads: this month's sales can come from last month's leads.")
     if p["notes"]:
         lines += ["", *[f"({n})" for n in p["notes"]]]
     return "\n".join(lines)

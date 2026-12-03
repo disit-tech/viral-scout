@@ -13,6 +13,8 @@ profiles/<name>.yaml:
       kill_multiple: 2.0        # pause when cost per result > target × this (or no result after target × this)
       zero_result_usd: null     # stricter, for short tests: pause once this much is spent with no result at all
       scale_pct: 20             # raise a winner's daily budget by this % (cost per result < target × 0.7)
+      scale_every_days: 4       # at most one raise per campaign in this many days: Meta's learning phase needs 3-5
+                                # days to settle after a budget change (marketingskills paid-ads: +20-30%, wait 3-5 days)
       max_daily_usd: 15         # never raise one campaign above this per day
       tests: true               # launch one A/B test when none ran for test_every_days and the cap has room
       test_daily_usd: 5
@@ -28,7 +30,7 @@ from datetime import datetime, timedelta
 from . import core
 
 DEFAULTS = {"enabled": False, "at": "08:30", "target_cost_usd": 40.0, "min_spend_usd": 20.0, "kill_multiple": 2.0,
-            "zero_result_usd": None, "scale_pct": 20, "max_daily_usd": 15.0, "tests": True, "test_daily_usd": 5.0, "test_every_days": 7}
+            "zero_result_usd": None, "scale_pct": 20, "scale_every_days": 4, "max_daily_usd": 15.0, "tests": True, "test_daily_usd": 5.0, "test_every_days": 7}
 BY = "autopilot"
 
 
@@ -110,6 +112,11 @@ def run(cfg, dry=False, ask=None, send=None, today=None):
             if v == "pause":
                 change("pause", plat, c, why, lambda p=plat, c=c, acc=accid: MODS[p].set_status(acc, c["id"], False))
             elif v == "scale" and c.get("daily_budget") and c.get("budget_level") == "campaign":
+                last = _last_budget_change(cfg, c["id"])
+                wait = float(a["scale_every_days"] or 0)
+                if last is not None and wait and (datetime.now() - last).total_seconds() < wait * 86400:
+                    lines.append(f"  not raised: last budget change {last:%Y-%m-%d}, waiting {wait:.0f} days for Meta's learning to settle")
+                    continue
                 new = round(min(c["daily_budget"] * (1 + float(a["scale_pct"]) / 100), float(a["max_daily_usd"])), 2)
                 if new <= c["daily_budget"]:
                     continue
@@ -167,6 +174,17 @@ def run(cfg, dry=False, ask=None, send=None, today=None):
     if not dry:
         _report(cfg, body, send)
     return body
+
+
+def _last_budget_change(cfg, cid):
+    """When this campaign's budget last changed (anyone: autopilot, dashboard, Claude), from the change log."""
+    for e in core.read_log(cfg, limit=500):            # newest first
+        if e.get("action") in ("budget", "launch") and str(e.get("campaign")) == str(cid) and e.get("at"):
+            try:
+                return datetime.fromisoformat(e["at"][:19])
+            except ValueError:
+                return None
+    return None
 
 
 def _ask(cfg, extra):

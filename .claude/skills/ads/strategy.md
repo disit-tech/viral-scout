@@ -51,7 +51,7 @@ the funnel needs is far above the cap, say so and propose the cheapest step to f
 landing page or the close rate) instead of spending more. The weakest step against its benchmark is where the next
 test goes. The dashboard's **Funnel & economics** page (`/p/<profile>/economics`) has this as the **Funnel planner** (own rates once there's enough data,
 benchmarks before, the cheapest step to fix); point the owner there, or offer the table as a spreadsheet.
-`paid.economics` (job value, margin, close rate) in the profile holds the business half. Campaign stages show as
+The profile's top-level `economics:` block (`avg_order_value`, `gross_margin`, `lead_to_customer_rate`, `ltv`; docs/performance.md) holds the business half; the CRM's measured close rate of ad leads replaces the estimate once there are 10. After the lead, track qualified → booked → paid and the reply time (Pacing): a lead answered after 30 minutes is far less likely to book, and that costs more than any ad metric. Campaign stages show as
 TOFU / MOFU / BOFU tags on the Paid ads page; correct a wrong guess in `paid.stages`.
 
 ## 4. Product matrix (offer ladder)

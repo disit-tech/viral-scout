@@ -556,6 +556,22 @@ function PacingCard({ p }: { p: Pacing }) {
           </div>
         ))}
       </div>
+      {p.pipeline && (
+        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg border border-line bg-panel-2/40 px-3 py-2 text-sm">
+          <span className="text-[11px] uppercase tracking-wide text-muted">After the lead</span>
+          {(["leads", "qualified", "booked", "won", "lost"] as const).map((k) => (
+            <span key={k}><span className={`font-semibold ${k === "won" ? "text-above" : k === "lost" ? "text-mega" : "text-text"}`}>{p.pipeline!.stages[k]}</span>
+              <span className="text-muted"> {k === "won" ? "paid" : k}</span></span>
+          ))}
+          <span className="text-muted">·</span>
+          <span title={`first status change away from New; over ${p.pipeline.speed.sla_min} min the odds of reaching the lead drop sharply`}>
+            reply <span className="font-semibold">{p.pipeline.speed.median_min == null ? "—" : `${p.pipeline.speed.median_min} min`}</span>
+            <span className="text-muted"> median</span>
+            {p.pipeline.speed.unanswered > 0 && <span className="font-semibold text-mega"> · {p.pipeline.speed.unanswered} not answered</span>}
+          </span>
+          <span className="text-muted">· ad leads that paid {p.pipeline.close.won} of {p.pipeline.close.ad_leads}</span>
+        </div>
+      )}
       {p.notes.length > 0 && <p className="mt-2 text-[11px] text-mega">{p.notes.join(" · ")}</p>}
     </section>
   );

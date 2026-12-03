@@ -66,6 +66,12 @@ def pull(cfg, quiet=False):
     return snap
 
 
+def _limits(econ):
+    """Max affordable CPA / CAC / CPL and break-even ROAS: the same function as Your performance (perf/kpis.py)."""
+    from ..perf import kpis
+    return {k: round(v["value"], 2) for k, v in kpis.unit_economics({k: v for k, v in econ.items() if isinstance(v, (int, float))}).items()}
+
+
 def export(cfg, out=None):
     """web/data/paid/<profile>.json: settings, the snapshot, the cap projection and the change log."""
     from ..export import WEB_DATA
@@ -73,8 +79,12 @@ def export(cfg, out=None):
     snap = core.load(cfg)
     spent, future, rows = core.committed(snap)
     ok, msg, nums = core.check(cfg, snap) if snap else (False, "not pulled yet", {})
+    econ = dict(s["economics"])
+    measured = ((((snap or {}).get("pacing") or {}).get("pipeline") or {}).get("close") or {}).get("rate")
+    if measured is not None:                     # the CRM's real close rate of ad leads replaces the profile's estimate
+        econ["lead_to_customer_rate"], econ["lead_to_customer_source"] = measured, "measured"
     data = {"profile": cfg["name"], "cap": s["cap"], "platforms": s["platforms"], "accounts": s["accounts"],
-            "brief": s["brief"], "economics": s["economics"], "stages": s["stages"], "snapshot": snap, "month": {"spent": spent, "running": future, "rows": rows,
+            "brief": s["brief"], "economics": econ, "limits": _limits(econ), "benchmarks": s["benchmarks"], "stages": s["stages"], "snapshot": snap, "month": {"spent": spent, "running": future, "rows": rows,
                                                                "projected": round(spent + future, 2),
                                                                "days_left": core.days_left(), "check": msg},
             "log": core.read_log(cfg)}

@@ -177,7 +177,7 @@ All rates are percentages. Every value in the JSON carries its numerator, denomi
 | ROAS | attributed revenue ÷ spend | revenue, else purchases × `avg_order_value` (marked as an estimate) |
 | MER | total revenue ÷ total marketing spend | `economics.total_revenue ÷ total_marketing_spend`; without them a blended ROAS proxy, labelled |
 | Contribution margin | revenue × gross margin − spend | needs `gross_margin` |
-| LTV:CAC | LTV ÷ CAC | needs `ltv` |
+| LTV:CAC | LTV × gross margin ÷ CAC | needs `ltv` (+ `gross_margin`; without it revenue LTV, labelled). Profit LTV, so 3:1 matches "Target CAC (3:1)" below |
 
 ### Max affordable CAC from unit economics
 
@@ -187,10 +187,11 @@ All rates are percentages. Every value in the JSON carries its numerator, denomi
 | Break-even ROAS | 1 ÷ gross margin | below it every attributed sale loses money (40% margin → 2.5×) |
 | Max CAC, lifetime | LTV × gross margin | break-even over the customer's life |
 | Target CAC (3:1) | LTV × gross margin ÷ 3 | room for overheads and profit |
-| Max CPL | LTV × gross margin × lead-to-customer rate | what a lead is worth at break-even |
+| Max CPL | LTV × gross margin × lead-to-customer rate | what a lead is worth at break-even over the customer's life |
+| Max CPL, first order | AOV × gross margin × lead-to-customer rate | break-even on the first job alone; the safe limit while repeat business is a guess |
 | Max CAC, payback | monthly revenue per customer × gross margin × payback months | CAC recovered within your payback window |
 
-Example: AOV 100, margin 40%, LTV 400, 20% of leads buy → max first-order CPA 40, break-even ROAS 2.5×, lifetime CAC limit 160, target CAC 53, max CPL 32.
+Example: AOV 100, margin 40%, LTV 400, 20% of leads buy → max first-order CPA 40, break-even ROAS 2.5×, lifetime CAC limit 160, target CAC 53, max CPL 32 (first order alone: 8), LTV:CAC at a CAC of 50 = 400 × 40% ÷ 50 = 3.2.
 
 ### Platform definitions differ
 

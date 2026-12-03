@@ -5,7 +5,8 @@ from unittest import mock
 from viral_scout.paid import pacing
 
 CFG = {"name": "acme", "display_name": "Acme Agency", "publish": {"timezone": "UTC"},
-       "paid": {"monthly_cap_usd": 310, "economics": {"job_value_usd": 500, "close_rate": 0.25},
+       "economics": {"avg_order_value": 500, "lead_to_customer_rate": 0.25},
+       "paid": {"monthly_cap_usd": 310,
                 "plan": {"revenue_usd": 6200}}}
 
 

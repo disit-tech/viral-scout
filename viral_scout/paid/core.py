@@ -14,14 +14,16 @@ profiles/<name>.yaml:
       offer: "free outage checklist"
       landing: https://example.com/checklist
       notes: ""
-    economics:                    # optional: for break-even maths on the Paid ads page (cost per lead / click you can afford)
-      job_value_usd: 350          # average first job a lead turns into
-      margin: 0.5                 # share of the job value left after materials and labour
-      close_rate: 0.3             # share of leads that become a paid job
-      orders_per_customer: 1.5    # jobs one customer buys over their lifetime (1 + repeat rate), for LTV
+    benchmarks:                   # optional: override the dashboard's rule-of-thumb benchmarks (web/src/lib/economics.ts)
+      source: "Meta peer benchmark, 2027-01, lead gen, low spend tier"
+      values: {ctr: {ok: 0.01, good: 0.018, plan: 0.014, text: "1.0–1.8%"}, cpm: {plan: 18}}
     stages:                       # optional: funnel stage per campaign (id or exact name) when the guess is wrong
       "120210000000000000": tofu  # tofu | mofu | bofu. Guess: reach / views / engagement = tofu, retargeting = mofu,
                                   # leads / sales = bofu (.claude/skills/ads/strategy.md section 2)
+
+Unit economics come from the profile's top-level `economics:` block, the same one Your performance uses
+(docs/performance.md: avg_order_value, gross_margin, ltv, lead_to_customer_rate, payback_months…). An older
+`paid.economics` (job_value_usd, margin, close_rate, orders_per_customer) still works and is mapped onto it.
 
 The Meta and TikTok account ids fall back to perf.meta_ad_account_id / perf.tiktok_advertiser_id. There is no
 fallback to the .env defaults on purpose: one token sees every business's account, and a wrong default would show
@@ -59,9 +61,25 @@ def settings(cfg):
         "platforms": [x for x in (p.get("platforms") or PLATFORMS) if x in PLATFORMS],
         "accounts": acc,
         "brief": dict(p.get("brief") or {}),
-        "economics": dict(p.get("economics") or {}),
+        "economics": economics(cfg),
+        "benchmarks": dict(p.get("benchmarks") or {}),
         "stages": {str(k): str(v).lower() for k, v in (p.get("stages") or {}).items() if str(v).lower() in ("tofu", "mofu", "bofu")},
     }
+
+
+LEGACY_ECON = {"job_value_usd": "avg_order_value", "margin": "gross_margin", "close_rate": "lead_to_customer_rate"}
+
+
+def economics(cfg):
+    """The profile's top-level economics block (numbers only), with an older paid.economics mapped onto it."""
+    e = {k: float(v) for k, v in (cfg.get("economics") or {}).items() if isinstance(v, (int, float)) and not isinstance(v, bool)}
+    old = ((cfg.get("paid") or {}).get("economics")) or {}
+    for k, new in LEGACY_ECON.items():
+        if old.get(k) and new not in e:
+            e[new] = float(old[k])
+    if old.get("orders_per_customer") and e.get("avg_order_value") and "ltv" not in e:
+        e["ltv"] = e["avg_order_value"] * float(old["orders_per_customer"])
+    return e
 
 
 def folder():

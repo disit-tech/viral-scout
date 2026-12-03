@@ -72,6 +72,12 @@ class Autopilot(unittest.TestCase):
         self.assertIn(("budget", 2, 2.4), calls)
         self.assertTrue(any(e["action"] == "pause" and e["by"] == "autopilot" for e in core.read_log(self.cfg)))
 
+    def test_one_raise_per_learning_period(self):
+        core.log(self.cfg, "budget", "c2: $2.00 → $2.40/day", "autopilot", "meta", "2")   # raised just now
+        calls, _, lines = self.go(self.snap(camp(2, 50, 2, daily=2.4)))
+        self.assertFalse(any(c[0] == "budget" for c in calls))
+        self.assertTrue(any("waiting 4 days" in l for l in lines))
+
     def test_no_raise_above_the_cap(self):
         calls, _, lines = self.go(self.snap(camp(2, 50, 2, daily=13)))   # $13→$15.6 × 31 days > the $500 cap
         self.assertFalse(any(c[0] == "budget" for c in calls))

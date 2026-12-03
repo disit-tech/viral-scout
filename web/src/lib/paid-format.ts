@@ -35,13 +35,26 @@ export type Brief = { goal?: string; daily_budget_usd?: number; geo?: string; au
 export type PacingTotals = { spend: number; clicks: number; page_views: number; leads: number; ad_leads: number; visitors: number;
   sales: number; sales_usd: number; cpl: number | null; conversion: number | null };
 export type PacingPlan = { revenue_usd?: number | null; spend?: number | null; sales?: number | null; leads?: number | null };
-export type Pacing = { date: string; month: string; days_gone: number; days_in_month: number; notes: string[]; error?: string;
+export type Pipeline = { stages: { leads: number; qualified: number; booked: number; won: number; lost: number };
+  close: { ad_leads: number; won: number; rate: number | null; decided: number };
+  speed: { median_min: number | null; over_sla: number; unanswered: number; sla_min: number; n: number } };
+export type Pacing = { pipeline?: Pipeline | null; date: string; month: string; days_gone: number; days_in_month: number; notes: string[]; error?: string;
   days: (Omit<PacingTotals, "cpl" | "conversion"> & { date: string; pixel_leads: number })[];
   yesterday: PacingTotals; mtd: PacingTotals; plan: PacingPlan; plan_to_date: PacingPlan };
-export type Economics = { job_value_usd?: number; margin?: number; close_rate?: number; orders_per_customer?: number };
+/** The profile's top-level economics block (docs/performance.md), shared with Your performance. */
+export type Economics = { avg_order_value?: number; gross_margin?: number; ltv?: number; lead_to_customer_rate?: number;
+  payback_months?: number; monthly_revenue_per_customer?: number; target_cpa?: number;
+  /** "measured" when the CRM's close rate of ad leads (10+) replaced the profile's estimate. */
+  lead_to_customer_source?: string };
+/** perf/kpis.py unit_economics(): what a customer, lead or click may cost. */
+export type Limits = Partial<Record<"max_cpa_first_order" | "break_even_roas" | "max_cac_lifetime" | "target_cac_3to1" | "max_cpl"
+  | "max_cpl_first_order" | "max_cac_payback" | "target_cpa", number>>;
 export type FunnelStage = "tofu" | "mofu" | "bofu";
 export type Paid = {
-  economics?: Economics; stages?: Record<string, FunnelStage>;
+  economics?: Economics;
+  limits?: Limits;
+  /** paid.benchmarks in the profile: overrides of web/src/lib/economics.ts DEFAULT_BENCH, and where they came from. */
+  benchmarks?: { source?: string; values?: Record<string, Record<string, number | string>> }; stages?: Record<string, FunnelStage>;
   profile: string; cap: number; platforms: PaidPlatform[]; accounts: Partial<Record<PaidPlatform, string>>; brief: Brief;
   snapshot: { pulled: string; platforms: Partial<Record<PaidPlatform | "manual", Account>>; pacing?: Pacing } | null;
   month: { spent: number; running: number; projected: number; days_left: number; check: string;

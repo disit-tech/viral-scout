@@ -115,7 +115,7 @@ def test_conversion_and_profit():
     assert approx(k["aov"]["value"], 120.0)
     assert approx(k["roas"]["value"], 2.4)
     assert approx(k["contribution_margin"]["value"], 2400 * 0.4 - 1000)   # −40: ROAS 2.4 but losing money
-    assert approx(k["ltv_cac"]["value"], 8.0)
+    assert approx(k["ltv_cac"]["value"], 3.2)                         # 400 × 40% ÷ 50: profit LTV, same basis as 3:1
     # Revenue estimated from AOV when not reported
     k2 = K.compute(paid("i", spend=500, purchases=10), econ)
     assert approx(k2["roas"]["value"], 2.0) and "estimate" in k2["roas"]["denominator"]
@@ -131,6 +131,7 @@ def test_unit_economics_and_mer():
     assert approx(ue["break_even_roas"]["value"], 2.5)
     assert approx(ue["max_cac_lifetime"]["value"], 160)
     assert approx(ue["max_cpl"]["value"], 32)
+    assert approx(ue["max_cpl_first_order"]["value"], 8)              # 100 × 40% × 20%
     assert approx(ue["max_cac_payback"]["value"], 120)
     m = K.mer({"total_revenue": 50_000, "total_marketing_spend": 10_000}, [])
     assert approx(m["value"], 5.0)

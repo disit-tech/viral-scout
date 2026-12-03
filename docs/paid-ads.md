@@ -6,7 +6,7 @@ Each business's own ad accounts on Meta (Facebook and Instagram), Google Ads and
 |---|---|
 | Dashboard | business page → **Paid ads** tile and tab (`/p/<profile>/paid`) |
 | Claude Code | `/ads <profile> [request]` (skill in `.claude/skills/ads/`) |
-| CLI | `python -m viral_scout paid <profile> pull \| status \| cap \| pause \| resume \| budget \| log \| ask \| enforce \| autopilot` |
+| CLI | `python -m viral_scout paid <profile> pull \| status \| pacing [--send] \| cap \| pause \| resume \| budget \| log \| ask \| enforce \| autopilot` |
 | Data | `data/paid/<profile>.json` (last read), `data/paid/<profile>-log.jsonl` (every change), `web/data/paid/<profile>.json` (dashboard) |
 
 ## Before the first Meta campaign: is the account ready?
@@ -35,23 +35,106 @@ The dashboard shows it on two pages, **Paid ads** (per campaign) and **Funnel & 
   Meta, a reach or traffic campaign whose ad sets target a custom audience counts as MOFU. The card splits this
   month's spend by stage and says when a stage is missing (nothing building warm audiences, or reach with nothing
   after it).
-- **Funnel & economics page** (one place, each number once):
-  - *Scorecard*: leads, cost per lead, CTR, CPA, ROI, each against its target (cost per lead for ROI 200% and
-    break-even, CPA for LTV : CAC = 3 : 1, ROI 200%+ = great). Grey under 1,000 impressions (too early), then green /
-    amber / red. Leads come from the CRM's Meta-ad leads when `paid.crm` is set (texts and calls included), else
-    the pixel. A campaign picker narrows it to one campaign (pixel leads only).
-  - *Funnel*: impressions → clicks → page views → leads → jobs (est.) → revenue (est.), each with the rate from
-    the step before and its benchmark, plus the cost per step.
-  - *Unit economics*: LTV = (average job − variable costs) × jobs per customer, LTV : CAC, break-even cost per lead
-    (job × margin × close rate), max cost per click, gross profit after ads. Inputs: `paid.economics`
-    (`job_value_usd`, `margin`, `close_rate`, `orders_per_customer`).
+- **Funnel & economics page** (one place, each number once). Formulas and names are the ones in
+  [performance.md](performance.md) ("E. Conversion and profit", "Max affordable CAC"); the limits are computed by
+  the same function (`perf/kpis.py` `unit_economics`) and exported as `limits`, so this page and Your performance
+  can't disagree. The math for the page lives in `web/src/lib/economics.ts`.
+  - *Scorecard*: leads, CPL, CTR, CPA / CAC, ROAS, ROI, each against its target: CPL ≤ max CPL (first job) ÷ 3 for
+    ROI 200%, CAC ≤ target CAC (3 : 1), ROAS 2× ok / 3× good / 5× excellent but never below break-even ROAS
+    (1 ÷ gross margin), ROI = contribution margin ÷ spend, 200%+ great. Grey under 1,000 impressions, then green /
+    amber / red. Leads come from the CRM's Meta-ad leads when `paid.crm` is set (texts and calls included), else the
+    pixel. A campaign picker narrows it to one campaign (pixel leads only until the UTM convention below is in use).
+  - *Funnel*: impressions → link clicks → page views → leads → customers (est.) → revenue (est.), each with the rate
+    from the step before and its benchmark, plus the cost per step.
+  - *Unit economics*: LTV and LTV : CAC (LTV × gross margin ÷ CAC), max CPL and max CAC for the first job and over
+    the lifetime, max cost per click, payback CAC, break-even ROAS, contribution margin, MER (Pacing's sales ÷ spend).
+    First-job limits are the safe ones while repeat business is a guess.
   - *Formula guide*: every formula with its benchmark and what a bad value means.
-  - The math lives in `web/src/lib/economics.ts`.
+  - Inputs: the profile's top-level `economics:` block (below). The lead-to-customer rate is replaced by the CRM's
+    measured close rate of Meta-ad leads once there are 10 of them.
 - **Funnel planner** (on the Funnel & economics page). Type the jobs you want this month; it works back through close rate, lead rate, landing rate,
   click rate and CPM to the budget, and compares it with the cap and with profit after ads
-  (`paid.economics`). Rates come from this month's campaigns once there's enough data (1,000 impressions, 50 clicks,
+  (`economics`). Rates come from this month's campaigns once there's enough data (1,000 impressions, 50 clicks,
   3 leads), otherwise rough benchmarks; each is labelled and editable. It names the cheapest step to fix: the one
   whose move to a realistic good level cuts the budget most. Nothing is saved or spent.
+
+### Unit economics: one block for the whole profile
+
+```yaml
+economics:                     # top level, shared with Your performance (docs/performance.md)
+  avg_order_value: 350         # the average first job
+  gross_margin: 0.5            # share of revenue left after materials and labour
+  lead_to_customer_rate: 0.3   # share of leads that become a paid job (replaced by the CRM's measured rate at 10+ ad leads)
+  ltv: 525                     # revenue per customer over their lifetime
+  payback_months: 3            # optional, with monthly_revenue_per_customer, for the payback CAC
+```
+
+An older `paid.economics` (`job_value_usd`, `margin`, `close_rate`, `orders_per_customer`) still works: it is mapped
+onto this block (`ltv` = job value × orders per customer).
+
+### Benchmarks
+
+The verdicts compare with rules of thumb for a small local-service Meta campaign (CTR 1–2%, landing rate 70%+, lead
+rate 2–10%, CPM $10–25, close 20–40%, frequency under 3), in `web/src/lib/economics.ts` `DEFAULT_BENCH`; the Funnel
+planner starts from the same values. Replace them per business when there's something better, e.g. Meta's own peer
+benchmark (`ads_insights_industry_benchmark` / `ads_insights_performance_vs_peers` in the /ads skill; both return
+nothing for a new, low-spend account):
+
+```yaml
+paid:
+  benchmarks:
+    source: "Meta peer benchmark, 2027-01, lead gen, low spend tier"
+    values: {ctr: {ok: 0.01, good: 0.018, plan: 0.014, text: "1.0–1.8%"}, cpm: {plan: 18}}
+```
+
+### UTM convention (paid social)
+
+Every ad's landing URL carries `utm_source=facebook` (or `instagram`) · `utm_medium=paid_social` ·
+`utm_campaign={{campaign.id}}` · `utm_content={{ad.id}}` (Meta fills the `{{…}}` macros; lowercase, no spaces).
+The CRM keeps them on the lead, so texts and calls that start from the site count per campaign and per ad, and Pacing
+counts a lead as a Meta-ad lead by `utm_medium` = `paid_social` (older links: `paid`, `cpc`, `ads`) or a Meta click id.
+
+### When a number is off (what to change first)
+
+| Off | Check, in this order |
+|---|---|
+| CPL / CAC above target | the landing page and offer (lead rate) → the audience → the creative's angle → the budget. Fixing the page is cheaper than buying more clicks |
+| CTR under 1% | a new hook or angle → the audience → creative fatigue (frequency over 3) |
+| CPM above $30 | a wider audience or more placements; the creative can't fix it |
+| Landing rate under 50% | page speed, a broken link, accidental clicks (placements) |
+| Leads but no jobs | speed to lead (Pacing's reply time; answer within 30 min), the quote, lost reasons |
+| Not enough data | under 1,000 impressions per ad or 3–5 days, judge nothing; Meta's lead optimization needs ~50 results a week, which a $150/month account can't reach: judge on the cheaper steps (CTR, landing rate, CPL) |
+
+Budget changes: +20–30% at a time, then wait 3–5 days (each change restarts Meta's learning). The autopilot keeps to
+this (`scale_every_days`).
+
+Not for a $150/month local business, even though the playbooks recommend them: a 40/35/25 TOFU/MOFU/BOFU budget split
+and three-stage retargeting (the warm audiences are too small), lookalike tiers, lead scoring with points, routing
+and SLA escalation chains (one person answers: "a real job in our area?" is the only qualification).
+
+## Pacing (hand on the pulse)
+
+Where the month stands against the plan, for yesterday and the month to date: spend (Meta per day + spend recorded
+by hand), leads, cost per lead, conversion (leads ÷ unique site visitors), sales and sales $. Then **after the lead**:
+this month's leads by CRM stage (qualified = quoted or further, booked, paid, lost), the reply time (median minutes
+from a lead coming in to its first status change away from New; leads still unanswered after 30 minutes are flagged)
+and how many Meta-ad leads ever paid (the measured close rate, used from 10 ad leads on). Sales lag leads: this
+month's sales can come from last month's leads.
+
+The plan comes from the site's monthly revenue goal: sales needed = goal ÷ `avg_order_value`, leads needed = sales ÷
+`lead_to_customer_rate`, spend = the cap; to date = × days gone ÷ days in the month. It shows as a card on the Paid ads
+page, in the morning autopilot report, and with `paid <p> pacing [--send]`.
+
+The CRM is read-only and only counts, dates and amounts (never names, phones or messages):
+
+```yaml
+paid:
+  crm:                                  # the website's CRM database (libsql / Turso)
+    env_file: D:/repo/site/.env.local   # the keys stay there, never in the profile
+    url_env: DATABASE_URL
+    token_env: DATABASE_AUTH_TOKEN
+    goal_env: MONTHLY_GOAL_USD          # the revenue goal (else paid.plan.revenue_usd)
+```
 
 ## Two ways in
 
@@ -164,13 +247,14 @@ paid:
     min_spend_usd: 20       # no verdict before this spend (this month)
     kill_multiple: 2.0      # pause above target × this, or no result after target × this spend
     scale_pct: 20           # winners (cost < target × 0.7): daily budget +20%, cap-checked
+    scale_every_days: 4     # at most one budget change per campaign in this many days (Meta's learning phase)
     max_daily_usd: 10       # never above this per campaign
     tests: true             # one A/B test every test_every_days when the cap has room
     test_daily_usd: 4
     test_every_days: 7
 ```
 
-Each run: read the accounts → pause losers → raise winners within the cap → resume campaigns the autopilot or the backstop paused for the cap once the month has room (not ones the owner touched since) → maybe one A/B test (`paid ask` with an A/B brief: headless Claude, the /ads skill, the backstop) → every change in the change log (by `autopilot`) → one Telegram report through the business's bot. Verdicts use this month's numbers per campaign.
+Each run: read the accounts → pause losers → raise winners within the cap (not within `scale_every_days` of their last budget change) → resume campaigns the autopilot or the backstop paused for the cap once the month has room (not ones the owner touched since) → maybe one A/B test (`paid ask` with an A/B brief: headless Claude, the /ads skill, the backstop) → every change in the change log (by `autopilot`) → one Telegram report through the business's bot. Verdicts use this month's numbers per campaign.
 
 The cap check counts a new budget for every day left in the month, so a test's daily budget must fit `cap / 31` on the 1st (a $5/day test doesn't fit a $150 cap). An unreadable listed account blocks every check: take it out of `paid.platforms` until it works. A/B tests need the `meta-ads` connector signed in for Claude Code (`/mcp`).
 

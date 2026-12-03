@@ -1,14 +1,17 @@
 "use client";
 
 import { useState } from "react";
+import { benchOf, type Bench } from "@/lib/economics";
 import { usd, type Campaign, type FunnelStage, type Paid, type PaidPlatform } from "@/lib/paid-format";
 
 /** Two cards from .claude/skills/ads/strategy.md: the funnel planner (jobs wanted → budget, worked backward from the
  *  account's own rates or benchmarks, against the cap) and spend by funnel stage (TOFU / MOFU / BOFU per campaign). */
 
-// Rough benchmarks for a small local-service campaign (rules of thumb, same as the Rates and formulas panel).
-const BENCH = { cpm: 15, ctr: 0.012, land: 0.75, lead: 0.05, close: 0.3 };
-const GOOD = { cpm: 12, ctr: 0.015, land: 0.8, lead: 0.08, close: 0.4 };   // a realistic "fixed" level for each step
+// Benchmarks come from web/src/lib/economics.ts (plus the profile's paid.benchmarks), shared with Funnel & economics.
+const pointsOf = (b: Bench) => ({
+  bench: { cpm: b.cpm.plan, ctr: b.ctr.plan, land: b.land.plan, lead: b.lead.plan, close: b.close.plan },
+  good: { cpm: b.cpm.fixed, ctr: b.ctr.fixed, land: b.land.fixed, lead: b.lead.fixed, close: b.close.fixed },
+});
 
 type Rates = { cpm: number; ctr: number; land: number; lead: number; close: number };
 type Key = keyof Rates;
@@ -44,19 +47,20 @@ const pctS = (v: number) => `${(v * 100).toFixed(v < 0.1 ? 1 : 0)}%`;
 
 export function FunnelPlanner({ paid }: { paid: Paid }) {
   const e = paid.economics ?? {};
+  const { bench: BENCH, good: GOOD } = pointsOf(benchOf(paid));
   const { own } = ownRates(paid);
   const start: Rates = {
     cpm: own.cpm ?? BENCH.cpm, ctr: own.ctr ?? BENCH.ctr, land: own.land ?? BENCH.land, lead: own.lead ?? BENCH.lead,
-    close: e.close_rate ?? BENCH.close,
+    close: e.lead_to_customer_rate ?? BENCH.close,
   };
   const [jobs, setJobs] = useState(10);
   const [r, setR] = useState<Rates>(start);
-  const src = (k: Key) => (k === "close" ? (e.close_rate ? "your close rate" : "benchmark") : own[k] != null ? "your account" : "benchmark");
+  const src = (k: Key) => (k === "close" ? (e.lead_to_customer_rate ? "your close rate" : "benchmark") : own[k] != null ? "your account" : "benchmark");
   const p = plan(jobs, r);
   const left = Math.max(0, paid.cap - paid.month.projected);
   const fits = paid.cap > 0 && p.budget <= paid.cap;
-  const revenue = e.job_value_usd ? jobs * e.job_value_usd : null;
-  const profit = revenue != null && e.margin ? revenue * e.margin - p.budget : null;
+  const revenue = e.avg_order_value ? jobs * e.avg_order_value : null;
+  const profit = revenue != null && e.gross_margin ? revenue * e.gross_margin - p.budget : null;
 
   // Weakest step: the one whose move to a realistic "good" level saves the most budget.
   const fixes = (["ctr", "land", "lead", "close", "cpm"] as Key[]).map((k) => {
@@ -136,7 +140,7 @@ export function FunnelPlanner({ paid }: { paid: Paid }) {
           <div className="text-xs text-muted">profit after ads</div>
           <div className={`text-xl font-semibold ${profit != null && profit < 0 ? "text-mega" : ""}`}>{profit != null ? usd(profit) : "—"}</div>
           <div className="text-xs text-muted">
-            {revenue != null && e.margin ? `${fmt(jobs)} × ${usd(e.job_value_usd)} × ${Math.round(e.margin * 100)}% margin − ads` : "add paid.economics (job value, margin) to the profile"}
+            {revenue != null && e.gross_margin ? `${fmt(jobs)} × ${usd(e.avg_order_value)} × ${Math.round(e.gross_margin * 100)}% margin − ads` : "add economics (avg_order_value, gross_margin) to the profile"}
           </div>
         </div>
       </div>

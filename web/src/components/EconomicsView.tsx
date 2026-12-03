@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { FunnelPlanner } from "@/components/PaidFunnel";
-import { BENCH, MIN_IMPRESSIONS, ROI_GREAT, campaignsOf, economy, judge, totals, type Verdict } from "@/lib/economics";
+import { MIN_IMPRESSIONS, ROI_GREAT, benchOf, campaignsOf, economy, judge, totals, type Verdict } from "@/lib/economics";
 import { usd, type Paid } from "@/lib/paid-format";
 
 /** Funnel & economics: is the paid funnel making money? Every number shows once:
@@ -35,15 +35,24 @@ export default function EconomicsView({ paid }: { paid: Paid }) {
   const [only, setOnly] = useState("");
   const e = paid.economics ?? {};
   const t = totals(paid, only || undefined);
-  const x = economy(t, e);
-  const hasEcon = !!(e.job_value_usd && e.margin && e.close_rate);
+  const BENCH = benchOf(paid);
+  const x = economy(t, e, paid.limits, BENCH);
+  const L = x.limits;
+  const hasEcon = !!(e.avg_order_value && e.gross_margin && e.lead_to_customer_rate);
   const base = `/p/${paid.profile}`;
+  const pm = paid.snapshot?.pacing?.mtd;
+  const mer = pm && pm.spend ? pm.sales_usd / pm.spend : null;   // MER: total revenue ÷ total marketing spend
 
   // 1. Scorecard
   const cplTone: Verdict = x.cpl == null ? (x.early ? "early" : "info") : x.cplForGreat && x.cpl <= x.cplForGreat ? "good"
-    : x.breakEvenCpl && x.cpl <= x.breakEvenCpl ? "ok" : "bad";
-  const cpaTone: Verdict = x.cpa == null ? (x.early ? "early" : "info") : x.ltv && x.cpa <= x.ltv / 3 ? "good" : x.ltv && x.cpa <= x.ltv ? "ok" : "bad";
+    : L.max_cpl_first_order && x.cpl <= L.max_cpl_first_order ? "ok" : "bad";
+  const cacTone: Verdict = x.cac == null ? (x.early ? "early" : "info") : L.target_cac_3to1 && x.cac <= L.target_cac_3to1 ? "good"
+    : L.max_cpa_first_order && x.cac <= L.max_cpa_first_order ? "ok" : "bad";
   const roiTone: Verdict = x.roi == null ? "info" : t.leads === 0 && x.early ? "early" : x.roi >= ROI_GREAT ? "good" : x.roi >= 0 ? "ok" : "bad";
+  // ROAS bands for local services (market-ads): 2× acceptable, 3× good, 5× excellent; on revenue, so below
+  // 1 ÷ gross margin (break_even_roas) it still loses money whatever the band says.
+  const roasTone: Verdict = x.roas == null ? "info" : t.leads === 0 && x.early ? "early"
+    : L.break_even_roas && x.roas < L.break_even_roas ? "bad" : x.roas >= 3 ? "good" : "ok";
 
   // 2. Funnel steps (strategy.md section 3)
   const steps: { label: string; count: string; rate?: string; rateName?: string; tone: Verdict; note?: string }[] = [
@@ -52,8 +61,9 @@ export default function EconomicsView({ paid }: { paid: Paid }) {
     { label: "Page views", count: n(t.page_views), rate: pct(x.rates.land), rateName: `landing rate · ${BENCH.land.text}`, tone: judge(x.rates.land, BENCH.land, x.early) },
     { label: "Leads", count: n(t.leads), rate: pct(x.rates.lead), rateName: `lead rate · ${BENCH.lead.text}`,
       tone: t.page_views < 20 ? "early" : judge(x.rates.lead, BENCH.lead, false) },
-    { label: "Jobs (est.)", count: n(x.jobs, 1), rate: e.close_rate ? pct(e.close_rate) : undefined, rateName: "close rate (your estimate)", tone: "info" },
-    { label: "Revenue (est.)", count: usd(x.revenue, 0), rate: e.job_value_usd ? usd(e.job_value_usd, 0) : undefined, rateName: "per job", tone: "info" },
+    { label: "Customers (est.)", count: n(x.customers, 1), rate: e.lead_to_customer_rate ? pct(e.lead_to_customer_rate) : undefined,
+      rateName: e.lead_to_customer_source === "measured" ? "close rate of your ad leads (CRM)" : "lead-to-customer rate (profile estimate)", tone: "info" },
+    { label: "Revenue (est.)", count: usd(x.revenue, 0), rate: e.avg_order_value ? usd(e.avg_order_value, 0) : undefined, rateName: "average job (AOV)", tone: "info" },
   ];
 
   return (
@@ -72,16 +82,18 @@ export default function EconomicsView({ paid }: { paid: Paid }) {
           </label>
         </div>
 
-        <div className="mt-4 grid grid-cols-2 gap-2 lg:grid-cols-5">
+        <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
           <Tile big label="Leads" value={n(t.leads)} tone={t.leads ? "good" : x.early ? "early" : "bad"}
-            sub={t.leads ? `from ${t.leadsFrom}` : t.page_views ? `~${x.expectedLeads.toFixed(1)} expected at a 5% lead rate` : "no site visits yet"} />
+            sub={t.leads ? `from ${t.leadsFrom}` : t.page_views ? `~${x.expectedLeads.toFixed(1)} expected at a ${pct(BENCH.lead.plan)} lead rate` : "no site visits yet"} />
           <Tile big label="Cost per lead" value={usd(x.cpl, 2)} tone={cplTone}
-            sub={x.cplForGreat ? `target ≤ ${usd(x.cplForGreat, 2)} (ROI 200%) · break-even ${usd(x.breakEvenCpl, 0)}` : "spend ÷ leads"} />
+            sub={x.cplForGreat ? `≤ ${usd(x.cplForGreat, 2)} for ROI 200% · break-even ${usd(L.max_cpl_first_order, 0)}` : "spend ÷ leads"} />
           <Tile big label="CTR" value={pct(x.rates.ctr)} tone={judge(x.rates.ctr, BENCH.ctr, x.early)} sub={`link clicks ÷ impressions · ${BENCH.ctr.text}`} />
-          <Tile big label="CPA" value={usd(x.cpa, 2)} tone={cpaTone}
-            sub={x.ltv ? `cost per paying customer · target ≤ ${usd(x.cacForGreat, 0)}` : "spend ÷ paying customers"} />
+          <Tile big label="CPA / CAC" value={usd(x.cac, 2)} tone={cacTone}
+            sub={L.target_cac_3to1 ? `per customer · ≤ ${usd(L.target_cac_3to1, 0)} for 3 : 1` : "spend ÷ new customers"} />
+          <Tile big label="ROAS" value={x.roas == null ? "—" : `${x.roas.toFixed(1)}×`} tone={roasTone}
+            sub={`revenue ÷ spend · 3×+ good${L.break_even_roas ? ` · under ${L.break_even_roas.toFixed(1)}× loses money` : ""}`} />
           <Tile big label="ROI" value={x.roi == null ? "—" : `${Math.round(x.roi * 100)}%`} tone={roiTone}
-            sub={`(gross profit − spend) ÷ spend · ${ROI_GREAT * 100}%+ = great`} />
+            sub={`(gross profit − spend) ÷ spend · ${ROI_GREAT * 100}%+ great`} />
         </div>
         <p className="mt-2 text-[11px] text-muted">
           {usd(t.spend, 2)} spent · {n(t.impressions)} impressions.
@@ -115,24 +127,33 @@ export default function EconomicsView({ paid }: { paid: Paid }) {
         {hasEcon ? (
           <>
             <div className="mt-3 grid grid-cols-2 gap-2 lg:grid-cols-4">
-              <Tile label="LTV" value={usd(x.ltv, 0)} tone="info"
-                sub={`(${usd(e.job_value_usd!, 0)} − ${Math.round((1 - e.margin!) * 100)}% costs) × ${x.orders} jobs per customer`} />
+              <Tile label="LTV" value={usd(e.ltv ?? null, 0)} tone="info"
+                sub={e.ltv && e.gross_margin ? `revenue per customer · ${usd(x.ltvProfit, 0)} gross profit` : "add economics.ltv"} />
               <Tile label="LTV : CAC" value={x.ltvCac ? `${x.ltvCac.toFixed(1)} : 1` : "—"}
                 tone={x.ltvCac == null ? (x.early ? "early" : "info") : x.ltvCac >= 3 ? "good" : x.ltvCac >= 1 ? "ok" : "bad"}
-                sub="CAC = the CPA above · 3 : 1 healthy · under 1 : 1 a loss" />
-              <Tile label="Break-even per lead" value={usd(x.breakEvenCpl, 2)} tone="info"
-                sub={`job × margin × close rate · ${usd(x.cplForGreat, 2)} for ROI 200%`} />
+                sub="LTV × gross margin ÷ CAC · 3 : 1 healthy · under 1 a loss" />
+              <Tile label="Max CPL" value={usd(L.max_cpl_first_order, 2)} tone="info"
+                sub={`first job: AOV × margin × lead-to-customer · lifetime ${usd(L.max_cpl, 2)}`} />
+              <Tile label="Max CAC" value={usd(L.max_cpa_first_order, 0)} tone="info"
+                sub={`first job: AOV × margin · lifetime ${usd(L.max_cac_lifetime, 0)}`} />
               <Tile label="Max per click" value={usd(x.maxCpc, 2)} tone={x.cpc != null && x.maxCpc ? (x.cpc <= x.maxCpc ? "good" : "bad") : "info"}
-                sub={`break-even per lead × lead rate (${x.usedLeadIsOwn ? "yours" : "5% assumed"}) × landing rate · now ${usd(x.cpc, 2)}`} />
+                sub={`max CPL × lead rate (${x.usedLeadIsOwn ? "yours" : `${pct(BENCH.lead.plan)} assumed`}) × landing rate · now ${usd(x.cpc, 2)}`} />
+              <Tile label="Max CAC, payback" value={usd(L.max_cac_payback ?? null, 0)} tone="info"
+                sub={L.max_cac_payback ? `recovered within ${e.payback_months} months` : "add economics.payback_months + monthly_revenue_per_customer"} />
+              <Tile label="Break-even ROAS" value={L.break_even_roas ? `${L.break_even_roas.toFixed(1)}×` : "—"} tone="info" sub="1 ÷ gross margin" />
+              <Tile label="Gross profit after ads" value={x.contribution == null ? "—" : `${x.contribution < 0 ? "−" : ""}${usd(Math.abs(x.contribution), 0)}`}
+                tone={x.contribution == null ? "info" : x.contribution >= 0 ? "good" : x.early ? "early" : "bad"}
+                sub="contribution margin: revenue × margin − spend (est.)" />
             </div>
             <p className="mt-2 text-[11px] text-muted">
-              Gross profit after ads this month (est.): {x.gross == null ? "—" : `${x.gross - t.spend < 0 ? "−" : ""}${usd(Math.abs(x.gross - t.spend), 0)}`}. LTV : CAC = 3 : 1 is the same bar as ROI 200%,
-              counted over the customer&apos;s lifetime instead of the first job. Inputs from the profile&apos;s <code>paid.economics</code>:
-              job {usd(e.job_value_usd!, 0)}, margin {Math.round(e.margin! * 100)}%, close rate {Math.round(e.close_rate! * 100)}%, {x.orders} jobs per customer.
+              Same formulas as <Link href={`${base}/performance`} className="text-rise hover:underline">Your performance</Link> (docs/performance.md). First-job limits are the safe ones while
+              repeat business is a guess. ROI 200% on the first job is stricter than LTV : CAC 3 : 1 over the lifetime. From the profile&apos;s <code>economics</code> block:
+              AOV {usd(e.avg_order_value!, 0)}, gross margin {Math.round(e.gross_margin! * 100)}%, lead-to-customer {Math.round(e.lead_to_customer_rate! * 100)}%{e.ltv ? `, LTV ${usd(e.ltv, 0)}` : ""}.
+              {mer != null ? ` MER this month (all sales ÷ ad spend, every channel): ${mer.toFixed(1)}×.` : ""}
             </p>
           </>
         ) : (
-          <p className="mt-2 text-sm text-muted">Add <code>paid.economics</code> (job_value_usd, margin, close_rate, orders_per_customer) to the profile to see LTV, CAC and break-even.</p>
+          <p className="mt-2 text-sm text-muted">Add an <code>economics</code> block (avg_order_value, gross_margin, lead_to_customer_rate, ltv) to the profile to see the limits. Format: docs/performance.md.</p>
         )}
       </section>
 
@@ -149,13 +170,14 @@ export default function EconomicsView({ paid }: { paid: Paid }) {
               ["CPC", "spend ÷ link clicks", "$1–2", "What one visitor costs."],
               ["Landing rate", "page views ÷ link clicks", BENCH.land.text, "Low → slow page or accidental clicks."],
               ["Lead rate", "leads ÷ page views", BENCH.lead.text, "Low → fix the page or the offer, not the ad."],
-              ["CPL", "spend ÷ leads", "≤ break-even", "What one enquiry costs."],
-              ["CPA / CAC", "marketing spend ÷ paying customers", "≤ LTV ÷ 3", "What one customer costs. Here customers = leads × close rate until the CRM ties jobs to ads."],
+              ["CPL", "spend ÷ leads", "Meta B2C $5–20 · ≤ max CPL", "What one enquiry costs."],
+              ["CPA / CAC", "ad spend ÷ new customers", "≤ LTV × margin ÷ 3", "What one customer costs. Customers = leads × lead-to-customer rate until the CRM ties jobs to ads. Blended CAC (all marketing ÷ all new customers) is MER's job."],
               ["ROI", "(gross profit − spend) ÷ spend", "200%+", "Profit per $1 of ads on the first job."],
-              ["ROAS", "revenue ÷ spend", "≥ 1 ÷ margin", "Revenue per $1 of ads; at 50% margin 2× only breaks even."],
-              ["LTV", "(average job − variable costs) × jobs per customer", "", "Profit from one customer over their whole time with us."],
-              ["LTV : CAC", "LTV ÷ CAC", "3 : 1", "Under 1 : 1 every customer loses money."],
-              ["Break-even per lead", "job × margin × close rate", "", "The most a lead may cost before ads lose money."],
+              ["ROAS", "revenue ÷ spend", "2× ok · 3× good · 5× excellent", "Revenue per $1 of ads. Below 1 ÷ gross margin it loses money whatever the band."],
+              ["MER", "all revenue ÷ all marketing spend", "", "The honest total, every channel together (Pacing's sales ÷ spend)."],
+              ["LTV", "revenue per customer over their lifetime", "", "economics.ltv. LTV × gross margin is the profit side used for LTV : CAC."],
+              ["LTV : CAC", "LTV × gross margin ÷ CAC", "3 : 1", "Under 1 : 1 every customer loses money."],
+              ["Max CPL", "AOV × margin × lead-to-customer (first job) · LTV × margin × lead-to-customer (lifetime)", "", "The most a lead may cost before ads lose money."],
               ["Gross profit", "revenue − variable costs", "", "What's left for ads, rent and you."],
             ].map(([k, f, b, w]) => (
               <tr key={k} className="border-t border-line align-top">
@@ -167,7 +189,7 @@ export default function EconomicsView({ paid }: { paid: Paid }) {
             ))}
           </tbody>
         </table>
-        <p className="mt-2 text-[11px] text-muted">Benchmarks are rough rules of thumb for a small local-service campaign. Daily numbers against the plan: <Link href={`${base}/paid`} className="text-rise hover:underline">Paid ads → Pacing</Link>.</p>
+        <p className="mt-2 text-[11px] text-muted">Benchmarks: {BENCH.source}. Daily numbers against the plan: <Link href={`${base}/paid`} className="text-rise hover:underline">Paid ads → Pacing</Link>.</p>
       </details>
     </div>
   );

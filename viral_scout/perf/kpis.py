@@ -232,11 +232,20 @@ def _k_contrib(r, e):
     return rev * gm - r["spend"], rev * gm, r["spend"], f"({label}) × gross margin − spend"
 
 
+def ltv_profit(e):
+    """LTV as gross profit (LTV × gross margin): the basis for LTV:CAC, so 3:1 means the same as target_cac_3to1.
+    Without a gross margin, revenue LTV (labelled)."""
+    if not e.get("ltv"):
+        return None, ""
+    return (e["ltv"] * e["gross_margin"], "LTV × gross margin") if e.get("gross_margin") else (e["ltv"], "revenue LTV, no gross margin")
+
+
 def _k_ltvcac(r, e):
     cac = _k_cac(r, e)
-    if not cac or not e.get("ltv"):
+    lp, basis = ltv_profit(e)
+    if not cac or not lp:
         return None
-    return e["ltv"] / cac[0], e["ltv"], cac[0], "CAC (profile LTV ÷ CAC)"
+    return lp / cac[0], lp, cac[0], f"CAC ({basis} ÷ CAC)"
 
 
 def _k_rewatch(r, e):
@@ -320,7 +329,7 @@ KPIS = [
      "4× ROAS is not profit: break-even ROAS = 1 ÷ gross margin"),
     ("contribution_margin", "E", "Contribution margin", "money", "high", "revenue × gross margin − spend", _k_contrib,
      "needs economics.gross_margin"),
-    ("ltv_cac", "E", "LTV:CAC", "x", "high", "LTV ÷ CAC", _k_ltvcac, "needs economics.ltv; 3:1 is a common floor"),
+    ("ltv_cac", "E", "LTV:CAC", "x", "high", "LTV × gross margin ÷ CAC", _k_ltvcac, "needs economics.ltv (+ gross_margin); 3:1 is a common floor"),
 ]
 KPI_BY_ID = {k[0]: k for k in KPIS}
 COST_KPIS = {k[0] for k in KPIS if k[4] == "low"}
@@ -457,8 +466,9 @@ def account_kpis(rows, econ=None):
         n, d = sum(h["num"] for h in pairs), sum(h["den"] for h in pairs)
         if d:
             out[kid] = {"value": round(n / d * scale, 4), "num": n, "den": d, "denominator": label, "n": len(pairs)}
-    if "cac" in out and econ.get("ltv"):
-        out["ltv_cac"] = {"value": round(econ["ltv"] / out["cac"]["value"], 4), "num": econ["ltv"],
+    lp, _basis = ltv_profit(econ)
+    if "cac" in out and lp:
+        out["ltv_cac"] = {"value": round(lp / out["cac"]["value"], 4), "num": lp,
                           "den": out["cac"]["value"], "denominator": "account CAC", "n": out["cac"]["n"]}
     return out
 
@@ -538,6 +548,9 @@ def unit_economics(econ):
         if l2c:
             out["max_cpl"] = {"value": ltv * gm * l2c, "formula": "LTV × gross margin × lead-to-customer rate",
                               "note": "the most a lead is worth at break-even"}
+    if aov and gm and l2c:
+        out["max_cpl_first_order"] = {"value": aov * gm * l2c, "formula": "AOV × gross margin × lead-to-customer rate",
+                                      "note": "break-even on the first job alone (no repeat business counted)"}
     if e.get("monthly_revenue_per_customer") and gm and e.get("payback_months"):
         out["max_cac_payback"] = {"value": e["monthly_revenue_per_customer"] * gm * e["payback_months"],
                                   "formula": "monthly revenue per customer × gross margin × payback months",
