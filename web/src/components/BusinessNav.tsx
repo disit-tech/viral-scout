@@ -16,6 +16,7 @@ export default function BusinessNav({ name, counts }: { name: string; counts: Pa
     { key: "runs", label: "Runs", href: `${base}/runs`, match: (p) => p.startsWith(`${base}/runs`) },
     { key: "posting", label: "Posting", href: `${base}/posting`, match: (p) => p.startsWith(`${base}/posting`) },
     { key: "paid", label: "Paid ads", href: `${base}/paid`, match: (p) => p.startsWith(`${base}/paid`) },
+    { key: "economics", label: "Funnel & economics", href: `${base}/economics`, match: (p) => p.startsWith(`${base}/economics`) },
     { key: "performance", label: "Your performance", href: `${base}/performance`, match: (p) => p.startsWith(`${base}/performance`) },
     { key: "keys", label: "Keys", href: `${base}/keys`, match: (p) => p.startsWith(`${base}/keys`) },
     { key: "settings", label: "Settings", href: `${base}/settings`, match: (p) => p.startsWith(`${base}/settings`) },

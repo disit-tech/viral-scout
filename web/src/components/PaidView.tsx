@@ -5,8 +5,8 @@ import { useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useState } from "react";
 import { flashId } from "@/lib/flash";
 import { ago, when } from "@/lib/format";
-import { FunnelPlanner, StageSplit, StageTag } from "@/components/PaidFunnel";
-import { MANUAL_PLATFORMS, PLATFORM_NAMES, usd, type Account, type AdRow, type Brief, type Campaign, type Economics, type FunnelStage, type Pacing, type Paid, type PaidPlatform } from "@/lib/paid-format";
+import { StageSplit, StageTag } from "@/components/PaidFunnel";
+import { MANUAL_PLATFORMS, PLATFORM_NAMES, usd, type Account, type AdRow, type Brief, type Campaign, type FunnelStage, type Pacing, type Paid, type PaidPlatform } from "@/lib/paid-format";
 
 const GOALS = ["leads", "sales", "traffic", "awareness", "messages", "calls"];
 type Msg = { ok: boolean; text: string } | null;
@@ -85,18 +85,18 @@ export default function PaidView({ paid, local }: { paid: Paid; local: boolean }
 
       <AskClaude paid={paid} local={local} busy={busy} onAsk={(extra) => act("ask", { action: "ask", extra })} />
 
-      <EconCtx.Provider value={paid.economics ?? {}}>
-        <StagesCtx.Provider value={paid.stages ?? {}}>
-          {paid.platforms.map((pl) => (
-            <AccountCard key={pl} platform={pl} account={paid.snapshot?.platforms[pl]} accountId={paid.accounts[pl]}
-              local={local} busy={busy} act={act} />
-          ))}
-        </StagesCtx.Provider>
-      </EconCtx.Provider>
+      <StagesCtx.Provider value={paid.stages ?? {}}>
+        {paid.platforms.map((pl) => (
+          <AccountCard key={pl} platform={pl} account={paid.snapshot?.platforms[pl]} accountId={paid.accounts[pl]}
+            local={local} busy={busy} act={act} />
+        ))}
+      </StagesCtx.Provider>
 
       <StageSplit paid={paid} />
-
-      <FunnelPlanner paid={paid} />
+      <p className="-mt-3 text-sm">
+        <Link href={`/p/${paid.profile}/economics`} className="text-rise hover:underline">Funnel &amp; economics →</Link>
+        <span className="text-muted"> leads, cost per lead, CTR, CPA, ROI, LTV : CAC and the funnel planner on one page</span>
+      </p>
 
       <ManualCard account={paid.snapshot?.platforms.manual} local={local} busy={busy} act={act} />
 
@@ -459,7 +459,7 @@ function Row({ c, platform, local, busy, act }: { c: Campaign; platform: PaidPla
     </tr>
     {open && ads.length > 0 && (
       <tr className="border-t border-line bg-panel-2/40">
-        <td colSpan={local ? 8 : 7} className="p-3"><Rates c={c} ads={ads} /><AdsDetail c={c} ads={ads} /></td>
+        <td colSpan={local ? 8 : 7} className="p-3"><AdsDetail c={c} ads={ads} /></td>
       </tr>
     )}
     </>
@@ -561,199 +561,8 @@ function PacingCard({ p }: { p: Pacing }) {
   );
 }
 
-const EconCtx = createContext<Economics>({});
 const StagesCtx = createContext<Record<string, FunnelStage>>({});
 const pct = (a: number | null | undefined, b: number | null | undefined) => (a != null && b ? `${((a / b) * 100).toFixed(1)}%` : "—");
-const TYPICAL_LEAD_RATE = 0.05;   // a local-service landing page turns roughly 2-10% of visitors into a text, call or form
-
-type Verdict = "good" | "ok" | "bad" | "early" | "";
-const PILL: Record<Verdict, string> = {
-  good: "bg-above/15 text-above ring-above/40", ok: "bg-viral/15 text-viral ring-viral/40", bad: "bg-mega/15 text-mega ring-mega/40",
-  early: "bg-panel-2 text-muted ring-line", "": "bg-rise/10 text-rise ring-rise/30",
-};
-const VERDICT_WORD: Record<Verdict, string> = { good: "good", ok: "ok", bad: "weak", early: "too early", "": "" };
-/** One colour per funnel stage, so each row shows which step of the funnel it measures. */
-type Stage = "see" | "click" | "visit" | "lead" | "money";
-const STAGE: Record<Stage, { label: string; text: string; border: string; bg: string }> = {
-  see: { label: "seen", text: "text-rise", border: "border-rise", bg: "bg-rise/10" },
-  click: { label: "clicked", text: "text-viral", border: "border-viral", bg: "bg-viral/10" },
-  visit: { label: "on the site", text: "text-[#b48cff]", border: "border-[#b48cff]", bg: "bg-[#b48cff]/10" },
-  lead: { label: "lead", text: "text-above", border: "border-above", bg: "bg-above/10" },
-  money: { label: "money", text: "text-mega", border: "border-mega", bg: "bg-mega/10" },
-};
-
-/** The campaign's funnel as rates and formulas, with rough benchmarks for a small local-service Meta campaign
- *  (these are rules of thumb, not Meta's numbers) and the break-even maths from the profile's paid.economics. */
-function Rates({ c, ads }: { c: Campaign; ads: AdRow[] }) {
-  const e = useContext(EconCtx);
-  const spend = c.month_spend, imp = c.impressions, clicks = c.clicks;
-  const lpv = c.landing_page_views ?? ads.reduce((s, a) => s + (a.landing_page_views ?? 0), 0);
-  const reach = ads.reduce((s, a) => s + a.reach, 0);
-  const leads = c.results ?? 0;
-  const early = imp < 1000;
-  const ctr = imp ? clicks / imp : null, cpc = clicks ? spend / clicks : null, cpm = imp ? (spend / imp) * 1000 : null;
-  const land = clicks ? lpv / clicks : null, cplpv = lpv ? spend / lpv : null;
-  const leadRate = lpv ? leads / lpv : null, cpl = leads ? spend / leads : null;
-  const freq = reach ? imp / reach : null;
-  const breakEven = e.job_value_usd && e.margin && e.close_rate ? e.job_value_usd * e.margin * e.close_rate : null;
-  const usedRate = leadRate && leads >= 3 ? leadRate : TYPICAL_LEAD_RATE;
-  const maxCpc = breakEven ? breakEven * usedRate * (land ?? 0.8) : null;
-  const expected = lpv * TYPICAL_LEAD_RATE;
-  // Jobs and profit are estimates from paid.economics until the CRM reports real jobs.
-  const jobs = e.close_rate ? leads * e.close_rate : null;
-  const cpa = jobs ? spend / jobs : null;                                   // cost per acquisition = per paid job
-  const profit = breakEven != null ? leads * breakEven : null;             // leads × job value × margin × close rate
-  const roi = profit != null && spend ? (profit - spend) / spend : null;   // (profit − spend) ÷ spend
-  const ROI_GREAT = 2;                                                     // 200%+ = great (owner, 2026-12-02)
-  const cplForGreat = breakEven ? breakEven / (1 + ROI_GREAT) : null;     // the CPL that gives ROI 200%
-  // Unit economics: LTV = (AVP − VC × AVP) × orders per customer; CAC = marketing spend ÷ new customers; 3:1 is healthy.
-  const orders = e.orders_per_customer || 1;
-  const ltv = e.job_value_usd && e.margin ? e.job_value_usd * e.margin * orders : null;
-  const cac = cpa;                                                          // customers = paid jobs here
-  const ltvCac = ltv && cac ? ltv / cac : null;
-  const revenue = jobs != null && e.job_value_usd ? jobs * e.job_value_usd : null;
-  const gross = revenue != null && e.margin ? revenue * e.margin : null;
-  const roiVerdict: Verdict = roi == null ? "" : leads === 0 && early ? "early" : roi >= ROI_GREAT ? "good" : roi >= 0 ? "ok" : "bad";
-  const v = (x: number | null, good: (x: number) => boolean, bad: (x: number) => boolean): Verdict =>
-    x == null ? "" : early ? "early" : good(x) ? "good" : bad(x) ? "bad" : "ok";
-
-  const rows: { name: string; f: string; val: string; bench: string; verdict: Verdict; why: string; stage: Stage }[] = [
-    { stage: "click", name: "Click rate (CTR)", f: "link clicks ÷ impressions", val: pct(clicks, imp), bench: "1–2% is typical",
-      verdict: v(ctr, (x) => x >= 0.015, (x) => x < 0.008), why: "Does the picture and first line stop the scroll? Low = change the creative." },
-    { stage: "click", name: "Cost per click (CPC)", f: "spend ÷ link clicks", val: usd(cpc, 2), bench: "$1–2 is typical",
-      verdict: v(cpc, (x) => x <= 1, (x) => x > (maxCpc ?? 3)), why: maxCpc ? `Above ${usd(maxCpc, 2)} a click loses money at your numbers (max CPC below).` : "What each visitor costs you." },
-    { stage: "see", name: "Cost per 1,000 views (CPM)", f: "spend ÷ impressions × 1,000", val: usd(cpm, 2), bench: "$10–25 locally",
-      verdict: v(cpm, (x) => x <= 15, (x) => x > 30), why: "The price of the audience. High = small or competitive audience; not fixed by the creative." },
-    { stage: "see", name: "Frequency", f: "impressions ÷ reach", val: freq ? freq.toFixed(2) : "—", bench: "under 3",
-      verdict: freq == null ? "" : freq > 3 ? "bad" : "good", why: "How often the same person saw it. Above 3, people tune out and the click rate drops." },
-    { stage: "visit", name: "Landing rate", f: "page views ÷ link clicks", val: pct(lpv, clicks), bench: "70%+",
-      verdict: v(land, (x) => x >= 0.7, (x) => x < 0.5), why: "Clickers who waited for the page to load. Low = slow page or accidental clicks." },
-    { stage: "visit", name: "Cost per page view", f: "spend ÷ page views", val: usd(cplpv, 2), bench: "$1–3",
-      verdict: v(cplpv, (x) => x <= 1.5, (x) => x > 4), why: "What a real visitor on your site costs." },
-    { stage: "lead", name: "Lead rate", f: "leads ÷ page views", val: pct(leads, lpv), bench: "2–10%",
-      verdict: lpv < 20 ? "early" : v(leadRate, (x) => x >= 0.05, (x) => x < 0.02), why: "Does the page turn visitors into texts, calls or forms? Low = fix the page or offer, not the ad. Texts count only once logged in the CRM." },
-    { stage: "lead", name: "Cost per lead (CPL)", f: "spend ÷ leads", val: cpl ? usd(cpl, 2) : leads ? "—" : "no leads yet", bench: breakEven ? `under ${usd(breakEven, 0)} (break-even)` : "$20–60 for handyman work",
-      verdict: cpl == null ? "" : breakEven ? (cpl <= breakEven ? "good" : "bad") : "", why: "The number that matters: what one enquiry costs." },
-  ];
-  if (breakEven) rows.push(
-    { stage: "money", name: "Break-even cost per lead", f: "job value × margin × close rate", val: usd(breakEven, 2),
-      bench: `${usd(e.job_value_usd!, 0)} × ${Math.round(e.margin! * 100)}% × ${Math.round(e.close_rate! * 100)}%`, verdict: "",
-      why: "The most a lead can cost before the ad loses money on the first job." },
-    { stage: "money", name: "Max cost per click", f: "break-even CPL × lead rate × landing rate", val: usd(maxCpc, 2),
-      bench: leads >= 3 ? "your lead rate" : `assumes a ${TYPICAL_LEAD_RATE * 100}% lead rate`, verdict: "",
-      why: "Pay more than this per click and the ad can't pay for itself." },
-  );
-  if (breakEven) rows.push({ stage: "money", name: "Return on ad spend (ROAS)", f: "(leads × close rate × job value) ÷ spend",
-    val: spend ? `${((leads * e.close_rate! * e.job_value_usd!) / spend).toFixed(1)}×` : "—", bench: `${(1 / (e.margin || 1)).toFixed(1)}× = break-even`,
-    verdict: "", why: `Expected revenue per $1 spent. With a ${Math.round(e.margin! * 100)}% margin it needs ${(1 / e.margin!).toFixed(1)}× to break even.` });
-
-  if (breakEven) rows.push(
-    { stage: "money", name: "CPA (cost per job)", f: "spend ÷ paid jobs (leads × close rate)", val: cpa ? usd(cpa, 2) : "no jobs yet",
-      bench: `under ${usd(e.job_value_usd! * e.margin!, 0)} (profit per job)`, verdict: cpa == null ? (early ? "early" : "") : cpa <= e.job_value_usd! * e.margin! ? "good" : "bad",
-      why: "What one paying customer costs. Jobs are estimated from the close rate until the CRM reports real ones." },
-    { stage: "money", name: "ROI", f: "(profit − spend) ÷ spend", val: roi == null ? "—" : `${Math.round(roi * 100)}%`,
-      bench: "200%+ = great · 0% = break-even", verdict: roiVerdict,
-      why: `Profit per $1 spent. ROI 200% needs a lead under ${usd(cplForGreat, 2)}.` },
-  );
-  const order: Stage[] = ["see", "click", "visit", "lead", "money"];
-  rows.sort((a, b) => order.indexOf(a.stage) - order.indexOf(b.stage));
-  const funnel: { stage: Stage; label: string; value: number; rate: string | null }[] = [
-    { stage: "see", label: "impressions", value: imp, rate: null },
-    { stage: "click", label: "link clicks", value: clicks, rate: pct(clicks, imp) },
-    { stage: "visit", label: "page views", value: lpv, rate: pct(lpv, clicks) },
-    { stage: "lead", label: "leads", value: leads, rate: lpv ? pct(leads, lpv) : null },
-  ];
-  return (
-    <div className="mb-3 rounded-xl border border-line bg-panel p-3">
-      <div className="mb-2 font-medium">Rates and formulas</div>
-      <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-5">
-        {[
-          { k: "Leads", v: n(leads), sub: `${usd(spend, 2)} spent`, tone: leads ? "good" : early ? "early" : "bad" },
-          { k: "Cost per lead", v: cpl ? usd(cpl, 2) : "—", sub: cplForGreat ? `≤ ${usd(cplForGreat, 2)} for ROI 200%` : "spend ÷ leads",
-            tone: cpl == null ? (early ? "early" : "") : cplForGreat && cpl <= cplForGreat ? "good" : breakEven && cpl <= breakEven ? "ok" : "bad" },
-          { k: "CTR", v: pct(clicks, imp), sub: "link clicks ÷ impressions", tone: v(ctr, (x) => x >= 0.015, (x) => x < 0.008) },
-          { k: "CPA", v: cpa ? usd(cpa, 2) : "—", sub: "spend ÷ paid jobs (est.)", tone: rows.find((r) => r.name.startsWith("CPA"))?.verdict ?? "" },
-          { k: "ROI", v: roi == null ? "—" : `${Math.round(roi * 100)}%`, sub: "200%+ = great", tone: roiVerdict },
-        ].map((t) => (
-          <div key={t.k} className={`rounded-lg px-3 py-2 ring-1 ${PILL[t.tone as Verdict]}`}>
-            <div className="text-[10px] uppercase tracking-wide opacity-80">{t.k}</div>
-            <div className="text-xl font-bold leading-tight">{t.v}</div>
-            <div className="text-[10px] text-muted">{t.sub}</div>
-          </div>
-        ))}
-      </div>
-      {ltv != null && (
-        <div className="mb-3 rounded-lg border border-line bg-panel-2/40 p-2">
-          <div className="mb-1.5 text-[11px] text-muted">
-            Unit economics, per customer: does one customer earn more than they cost? LTV = (average job − variable costs) × jobs per customer;
-            CAC = marketing spend ÷ new customers. LTV : CAC of 3 : 1 is healthy (the same as ROI 200% on the lifetime).
-          </div>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
-            {[
-              { k: "LTV", v: usd(ltv, 0), sub: `${usd(e.job_value_usd!, 0)} × ${Math.round(e.margin! * 100)}% × ${orders} jobs`, tone: "" },
-              { k: "CAC", v: cac ? usd(cac, 2) : "—", sub: `≤ ${usd(ltv / 3, 0)} for 3 : 1`,
-                tone: cac == null ? (early ? "early" : "") : cac <= ltv / 3 ? "good" : cac <= ltv ? "ok" : "bad" },
-              { k: "LTV : CAC", v: ltvCac ? `${ltvCac.toFixed(1)} : 1` : "—", sub: "3 : 1 = good · under 1 = loss",
-                tone: ltvCac == null ? (early ? "early" : "") : ltvCac >= 3 ? "good" : ltvCac >= 1 ? "ok" : "bad" },
-              { k: "Revenue", v: usd(revenue, 0), sub: "paid jobs × average job (est.)", tone: "" },
-              { k: "Gross profit", v: usd(gross, 0), sub: "revenue − variable costs", tone: gross != null && gross > spend ? "good" : "" },
-            ].map((t) => (
-              <div key={t.k} className={`rounded-lg px-3 py-1.5 ring-1 ${PILL[t.tone as Verdict]}`}>
-                <div className="text-[10px] uppercase tracking-wide opacity-80">{t.k}</div>
-                <div className="text-lg font-bold leading-tight">{t.v}</div>
-                <div className="text-[10px] text-muted">{t.sub}</div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-      <div className="mb-3 flex flex-wrap items-stretch gap-1.5">
-        {funnel.map((f, i) => (
-          <div key={f.stage} className="flex items-center gap-1.5">
-            {i > 0 && <span className="text-[11px] text-muted">→{f.rate ? <span className={`ml-0.5 ${STAGE[f.stage].text}`}>{f.rate}</span> : null}→</span>}
-            <div className={`min-w-24 rounded-lg border-t-2 ${STAGE[f.stage].border} ${STAGE[f.stage].bg} px-3 py-1.5`}>
-              <div className={`text-lg font-semibold leading-tight ${STAGE[f.stage].text}`}>{n(f.value)}</div>
-              <div className="text-[10px] uppercase tracking-wide text-muted">{f.label}</div>
-            </div>
-          </div>
-        ))}
-        <div className="flex items-center gap-1.5">
-          <span className="text-[11px] text-muted">→</span>
-          <div className={`min-w-24 rounded-lg border-t-2 ${STAGE.money.border} ${STAGE.money.bg} px-3 py-1.5`}>
-            <div className={`text-lg font-semibold leading-tight ${STAGE.money.text}`}>{usd(spend, 2)}</div>
-            <div className="text-[10px] uppercase tracking-wide text-muted">spent{breakEven ? ` · break-even ${usd(breakEven, 0)}/lead` : ""}</div>
-          </div>
-        </div>
-      </div>
-      <p className="mb-2 text-[11px] text-muted">
-        The funnel: impressions → clicks → page views → leads → jobs. Benchmarks are rough rules of thumb for a small local-service Meta campaign.
-        {early ? ` Under 1,000 impressions (${n(imp)} so far) the rates swing a lot: grey = too early to judge; green / amber / red once there's enough data.` : " Green = good, amber = ok, red = weak; blue = a calculated limit."}
-        {lpv > 0 && leads === 0 ? ` At a typical ${TYPICAL_LEAD_RATE * 100}% lead rate, ${n(lpv)} page views would bring ~${expected.toFixed(1)} leads, so 0 so far is ${expected < 1 ? "normal" : "below par"}.` : ""}
-        {breakEven ? "" : " Add paid.economics (job_value_usd, margin, close_rate) to the profile for break-even maths."}
-      </p>
-      <table className="w-full text-[11px]">
-        <thead className="text-left text-muted"><tr><th className="pr-3 font-normal">rate</th><th className="pr-3 font-normal">formula</th><th className="pr-3 text-right font-normal">now</th><th className="pr-3 font-normal">benchmark</th><th className="font-normal">what it tells you</th></tr></thead>
-        <tbody>
-          {rows.map((r) => (
-            <tr key={r.name} className="border-t border-line align-top">
-              <td className={`border-l-2 ${STAGE[r.stage].border} py-1 pl-2 pr-3 whitespace-nowrap`}>
-                {r.name}<div className={`text-[10px] ${STAGE[r.stage].text}`}>{STAGE[r.stage].label}</div>
-              </td>
-              <td className="pr-3 text-muted">{r.f}</td>
-              <td className="pr-3 py-1 text-right whitespace-nowrap">
-                <span className={`inline-block rounded-full px-2 py-0.5 font-semibold ring-1 ${PILL[r.verdict]}`}>{r.val}</span>
-                {VERDICT_WORD[r.verdict] && <div className="mt-0.5 text-[10px] text-muted">{VERDICT_WORD[r.verdict]}</div>}
-              </td>
-              <td className="pr-3 text-muted">{r.bench}</td>
-              <td className="text-muted">{r.why}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-}
-
 /** The drill-down of one campaign: every ad with its creative and this month's numbers (from the last pull). */
 function AdsDetail({ c, ads }: { c: Campaign; ads: AdRow[] }) {
   const linkCtr = (a: AdRow) => (a.impressions ? a.link_clicks / a.impressions : 0);   // Meta's ctr counts every click (likes, "see more")

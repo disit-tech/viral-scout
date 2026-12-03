@@ -27,7 +27,7 @@ backward from the jobs wanted to the budget, the offer ladder (lead magnet → t
 return path) and a growth audit of the business with SMART growth points. All in
 [`.claude/skills/ads/strategy.md`](../.claude/skills/ads/strategy.md).
 
-The Paid ads page shows two parts of it:
+The dashboard shows it on two pages, **Paid ads** (per campaign) and **Funnel & economics** (`/p/<profile>/economics`):
 
 - **Stage tags and Spend by funnel stage.** Each campaign gets a TOFU / MOFU / BOFU tag (hover it for the reason):
   `paid.stages` in the profile first, then `tofu` / `mofu` / `bofu` or "retarget" in the campaign name, then the
@@ -35,7 +35,19 @@ The Paid ads page shows two parts of it:
   Meta, a reach or traffic campaign whose ad sets target a custom audience counts as MOFU. The card splits this
   month's spend by stage and says when a stage is missing (nothing building warm audiences, or reach with nothing
   after it).
-- **Funnel planner.** Type the jobs you want this month; it works back through close rate, lead rate, landing rate,
+- **Funnel & economics page** (one place, each number once):
+  - *Scorecard*: leads, cost per lead, CTR, CPA, ROI, each against its target (cost per lead for ROI 200% and
+    break-even, CPA for LTV : CAC = 3 : 1, ROI 200%+ = great). Grey under 1,000 impressions (too early), then green /
+    amber / red. Leads come from the CRM's Meta-ad leads when `paid.crm` is set (texts and calls included), else
+    the pixel. A campaign picker narrows it to one campaign (pixel leads only).
+  - *Funnel*: impressions → clicks → page views → leads → jobs (est.) → revenue (est.), each with the rate from
+    the step before and its benchmark, plus the cost per step.
+  - *Unit economics*: LTV = (average job − variable costs) × jobs per customer, LTV : CAC, break-even cost per lead
+    (job × margin × close rate), max cost per click, gross profit after ads. Inputs: `paid.economics`
+    (`job_value_usd`, `margin`, `close_rate`, `orders_per_customer`).
+  - *Formula guide*: every formula with its benchmark and what a bad value means.
+  - The math lives in `web/src/lib/economics.ts`.
+- **Funnel planner** (on the Funnel & economics page). Type the jobs you want this month; it works back through close rate, lead rate, landing rate,
   click rate and CPM to the budget, and compares it with the cap and with profit after ads
   (`paid.economics`). Rates come from this month's campaigns once there's enough data (1,000 impressions, 50 clicks,
   3 leads), otherwise rough benchmarks; each is labelled and editable. It names the cheapest step to fix: the one
