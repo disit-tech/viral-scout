@@ -1,5 +1,6 @@
 "use client";
 
+import RunButton from "@/components/RunButton";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import type { Kpi, KpiDef, Perf, PerfRecord, Test } from "@/lib/perf";
@@ -35,7 +36,7 @@ export default function PerformanceView({ perf, local, fixed }: { perf: Perf; lo
 
   return (
     <div className="space-y-6">
-      <Header perf={perf} kinds={fixed ? [] : kinds} kind={kind} setKind={setKind} fixed={fixed} />
+      <Header perf={perf} kinds={fixed ? [] : kinds} kind={kind} setKind={setKind} fixed={fixed} local={local} />
 
       {!perf.records.length && local && <SetupNeeds profile={perf.name} sections={["performance"]} title="Your performance needs" />}
       {!perf.records.length && <EmptyState name={perf.name} />}
@@ -128,14 +129,16 @@ export default function PerformanceView({ perf, local, fixed }: { perf: Perf; lo
   );
 }
 
-function Header({ perf, kinds, kind, setKind, fixed }: { perf: Perf; kinds: Kind[]; kind: Kind; setKind: (k: Kind) => void; fixed?: Kind }) {
+function Header({ perf, kinds, kind, setKind, fixed, local }: { perf: Perf; kinds: Kind[]; kind: Kind; setKind: (k: Kind) => void; fixed?: Kind; local: boolean }) {
+  const stops = perf.records.filter((r) => r.kind === "paid").map((r) => (r as { date_stop?: string }).date_stop).filter(Boolean) as string[];
+  const lastDay = stops.length ? new Date(`${stops.sort().at(-1)}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : null;
   const stored = Object.entries(perf.sources.stored).filter(([s]) => !fixed || (fixed === "paid") === /ads|csv/.test(s));
   return (
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div className="min-w-0">
         <p className="max-w-3xl text-sm text-muted">
           {fixed === "organic" ? "Your own reels, shorts and TikToks" : fixed === "paid" ? "Your own ads, ad by ad" : "Your own videos and ads"}, from official APIs and your own exports, against <strong className="text-text">your own medians</strong>, not industry averages.
-          {fixed === "paid" ? " Whether the ads pay for themselves is on Funnel & economics." : ""}
+          {fixed === "paid" ? <> Complete days only{lastDay ? <>, through <strong className="text-text">{lastDay}</strong></> : ""}: today&apos;s numbers are on Campaigns. Whether the ads pay for themselves is on Funnel &amp; economics.</> : ""}
           {" "}Updated {new Date(perf.date).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })} · last {perf.days} days · goal {perf.goal}.
         </p>
         {stored.length > 0 && (
@@ -146,6 +149,7 @@ function Header({ perf, kinds, kind, setKind, fixed }: { perf: Perf; kinds: Kind
           </div>
         )}
       </div>
+      <RunButton profile={perf.name} job="perf" label="Refresh now" command={`python -m viral_scout perf ${perf.name}`} local={local} />
       {kinds.length > 0 && (
         <div role="tablist" aria-label="Organic or paid" className="flex rounded-lg border border-line p-0.5 text-sm">
           {(["organic", "paid"] as Kind[]).map((k) => (

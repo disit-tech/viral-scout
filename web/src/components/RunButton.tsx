@@ -7,7 +7,7 @@ type Job = { status: "running" | "done" | "failed"; error?: string; updated?: st
 
 /** "Run now" for a free job (api/run). Off the local dashboard it copies the CLI command instead. */
 export default function RunButton({ profile, job, label, command, local }: {
-  profile: string; job: "videos" | "ads-rescore"; label: string; command: string; local: boolean;
+  profile: string; job: "videos" | "ads-rescore" | "perf"; label: string; command: string; local: boolean;
 }) {
   const router = useRouter();
   const [state, setState] = useState<Job | null>(null);
