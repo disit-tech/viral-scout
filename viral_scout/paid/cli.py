@@ -5,7 +5,7 @@
                                    --send posts it to the business's Telegram bot
 status                             what's running, spend this month, the cap
   cap <daily_usd> [--lifetime <usd>] would a new campaign with this budget fit under the monthly cap? (exit 0 yes, 3 no)
-  pause  <platform> <campaign_id>    always allowed
+  pause  <platform> <campaign_id>    always allowed (an ad id pauses just that ad)
   resume <platform> <campaign_id>    only if the month stays under the cap
   budget <platform> <campaign_id> <daily_usd>   only if the month stays under the cap
   log <action> "<text>" [--platform p] [--campaign id] [--amount usd]   record a change made elsewhere (e.g. Claude
@@ -45,6 +45,7 @@ def pull(cfg, quiet=False):
                 snap["platforms"][p] = m.pull(acc, goal)
             except Exception as err:  # noqa: BLE001 (one platform never stops the others)
                 snap["platforms"][p] = {"ok": False, "account": acc, "error": str(err)[:300]}
+            _ad_verdicts(cfg, snap["platforms"][p])
         if not quiet:
             a = snap["platforms"][p]
             print(f"  {core.NAMES[p]}: " + (f"{len(a['campaigns'])} campaigns, ${a['month_spend']:.2f} this month"
@@ -142,11 +143,32 @@ def _opt(args, name, cast=str, default=None):
     return default
 
 
+def _ad_verdicts(cfg, acc):
+    """The autopilot's per-ad verdict on every ad of a pulled account, so the dashboard shows the same call it makes."""
+    if not acc.get("ok"):
+        return
+    from .autopilot import ad_verdicts, settings
+    a = settings(cfg)
+    for c in acc.get("campaigns") or []:
+        vs = ad_verdicts(c, a) if c.get("running") else {}
+        for ad in c.get("ads") or []:
+            ad["verdict"], ad["why"] = vs.get(ad["id"], (None, None))
+
+
 def _find(snap, platform, cid):
     for c in ((snap or {}).get("platforms", {}).get(platform) or {}).get("campaigns") or []:
         if str(c["id"]) == str(cid):
             return c
     return None
+
+
+def _find_ad(snap, platform, aid):
+    """(campaign, ad) for an ad id, or (None, None)."""
+    for c in ((snap or {}).get("platforms", {}).get(platform) or {}).get("campaigns") or []:
+        for ad in c.get("ads") or []:
+            if str(ad["id"]) == str(aid):
+                return c, ad
+    return None, None
 
 
 def change(cfg, cmd, platform, cid, usd=None, by="cli"):
@@ -159,9 +181,19 @@ def change(cfg, cmd, platform, cid, usd=None, by="cli"):
         return 2, f"no paid.accounts.{platform} for {cfg['name']}"
     snap = pull(cfg, quiet=True)                     # always decide on fresh numbers
     c = _find(snap, platform, cid)
-    if not c:
-        return 2, f"campaign {cid} isn't in {cfg['name']}'s {platform} account"
     m = MODS[platform]
+    if not c:
+        camp, ad = _find_ad(snap, platform, cid)
+        if not ad:
+            return 2, f"campaign or ad {cid} isn't in {cfg['name']}'s {platform} account"
+        if cmd == "budget":
+            return 2, "an ad has no budget of its own: change the campaign's"
+        # One ad on or off inside a campaign: the campaign's budget is the same either way, so no cap check.
+        name = f"{camp['name']} › ad {ad.get('title') or ad.get('name')}"
+        m.set_status(acc, cid, cmd == "resume")
+        core.log(cfg, cmd, f"{'paused' if cmd == 'pause' else 'resumed'} {name}", by, platform, str(cid))
+        pull(cfg, quiet=True)
+        return 0, f"{'paused' if cmd == 'pause' else 'resumed'} {name}"
     if cmd == "pause":
         m.set_status(acc, cid, False)
         core.log(cfg, "pause", f"paused {c['name']}", by, platform, str(cid))

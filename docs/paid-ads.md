@@ -252,9 +252,14 @@ paid:
     tests: true             # one A/B test every test_every_days when the cap has room
     test_daily_usd: 4
     test_every_days: 7
+    ad_min_impressions: 1000  # per-ad verdicts start here
+    ad_cost_multiple: 2.0     # pause an ad > best sibling's cost per lead / page view × this
+    ad_ctr_floor: 0.5         # nothing else to compare: pause below half the best click rate
 ```
 
 Each run: read the accounts → pause losers → raise winners within the cap (not within `scale_every_days` of their last budget change) → resume campaigns the autopilot or the backstop paused for the cap once the month has room (not ones the owner touched since) → maybe one A/B test (`paid ask` with an A/B brief: headless Claude, the /ads skill, the backstop) → every change in the change log (by `autopilot`) → one Telegram report through the business's bot. Verdicts use this month's numbers per campaign.
+
+**Per ad.** Inside a campaign that stays on, every running ad is compared with its best running sibling (same budget, audience and goal), on the most meaningful number they all have: cost per lead when any ad has a lead, else cost per landing page view, else link click rate. No verdict before `ad_min_impressions`; the weak ones are paused, the best one never is, so a campaign always keeps an ad. The Paid ads page shows the same call per ad (verdict column, with the reason) in the campaign's ad table, which opens by itself when a running campaign has several ads, and a Pause ad / Resume ad button per row (Meta). `paid <p> pause meta <ad_id>` pauses one ad from the CLI.
 
 The cap check counts a new budget for every day left in the month, so a test's daily budget must fit `cap / 31` on the 1st (a $5/day test doesn't fit a $150 cap). An unreadable listed account blocks every check: take it out of `paid.platforms` until it works. A/B tests need the `meta-ads` connector signed in for Claude Code (`/mcp`).
 

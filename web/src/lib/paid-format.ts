@@ -18,6 +18,7 @@ export type AdRow = {
   spend: number; impressions: number; reach: number; frequency: number; link_clicks: number; ctr: number;
   cpc: number | null; cpm: number | null; landing_page_views: number | null; results: number | null;
   cost_per_result: number | null; manage_url?: string;
+  verdict?: "keep" | "pause" | "wait" | null; why?: string | null;   // the autopilot's per-ad call (paid/autopilot.py ad_verdicts)
 };
 export type Campaign = {
   id: string; name: string; status: string; running: boolean; objective?: string | null; ads?: AdRow[];

@@ -19,18 +19,24 @@ profiles/<name>.yaml:
       tests: true               # launch one A/B test when none ran for test_every_days and the cap has room
       test_daily_usd: 5
       test_every_days: 7
+      ad_min_impressions: 1000  # per-ad verdicts: no ad is judged before it has this many impressions
+      ad_cost_multiple: 2.0     # pause an ad whose cost per lead (or per page view) is > the best sibling's × this
+      ad_ctr_floor: 0.5         # no leads or page views to compare yet: pause below this share of the best click rate
 
 Each day: read the accounts → pause losers → raise winners' budgets within the cap → resume campaigns the autopilot
 paused for the cap once the month has room again → maybe ask Claude (headless, the /ads skill, `paid ask`) for one
 A/B test, which the backstop pauses if it breaks the cap → log every change (`paid <p> log`) → one Telegram report.
 Verdicts use this month's numbers per campaign; pausing is always allowed, every increase is checked against the cap.
+Inside a campaign that stays on, each ad is judged against its best running sibling (same budget, audience and goal):
+the weak ones are paused, the best one never is, so a campaign always keeps at least one ad (ad_verdicts).
 """
 from datetime import datetime, timedelta
 
 from . import core
 
 DEFAULTS = {"enabled": False, "at": "08:30", "target_cost_usd": 40.0, "min_spend_usd": 20.0, "kill_multiple": 2.0,
-            "zero_result_usd": None, "scale_pct": 20, "scale_every_days": 4, "max_daily_usd": 15.0, "tests": True, "test_daily_usd": 5.0, "test_every_days": 7}
+            "zero_result_usd": None, "scale_pct": 20, "scale_every_days": 4, "max_daily_usd": 15.0, "tests": True, "test_daily_usd": 5.0, "test_every_days": 7,
+            "ad_min_impressions": 1000, "ad_cost_multiple": 2.0, "ad_ctr_floor": 0.5}
 BY = "autopilot"
 
 
@@ -54,6 +60,57 @@ def verdict(c, a):
     if cpr and cpr < target * 0.7:
         return "scale", f"${cpr:.0f} per result < ${target * 0.7:.0f}"
     return "keep", f"${cpr:.0f} per result" if cpr else f"${spend:.0f} spent, no result yet"
+
+
+def ad_verdicts(c, a):
+    """{ad_id: (keep | pause | wait, reason)} for the running ads of one campaign.
+
+    Ads share the campaign's budget, audience and goal, so each is judged against the best running sibling with at
+    least ad_min_impressions, on the most meaningful number they all have: cost per lead (result) when any judged ad
+    has one, else cost per landing page view, else link click rate. The best ad on that number is never paused."""
+    ads = [x for x in (c.get("ads") or []) if x.get("running")]
+    if len(ads) < 2:
+        return {x["id"]: ("keep", "the only running ad: judged with the campaign") for x in ads}
+    need = int(a["ad_min_impressions"])
+    judged = [x for x in ads if (x.get("impressions") or 0) >= need]
+    out = {x["id"]: ("wait", f"{x.get('impressions') or 0:,} impressions, verdict after {need:,}")
+           for x in ads if x not in judged}
+    if len(judged) < 2:
+        for x in judged:
+            out[x["id"]] = ("keep", f"no sibling has {need:,} impressions yet to compare with")
+        return out
+    mult = float(a["ad_cost_multiple"])
+
+    def per(x, key):                                    # cost per result / page view; none at all = everything spent
+        n = x.get(key) or 0
+        return x["spend"] / n if n else float("inf") if x.get("spend") else None
+
+    if any(x.get("results") for x in judged):
+        key, label = "results", "lead"
+    elif any(x.get("landing_page_views") for x in judged):
+        key, label = "landing_page_views", "page view"
+    else:
+        key = label = None
+    if key:
+        best = min(per(x, key) for x in judged if x.get(key))
+        for x in judged:
+            v = per(x, key)
+            if v is not None and v > best * mult:
+                got = f"${v:.2f} per {label}" if v != float("inf") else f"no {label} for ${x['spend']:.2f}"
+                out[x["id"]] = ("pause", f"{got}, best ad ${best:.2f} (limit × {mult:g})")
+            else:
+                out[x["id"]] = ("keep", f"${v:.2f} per {label}" + (" (best)" if v == best else "") if v else "no spend yet")
+        return out
+    ctr = {x["id"]: (x.get("link_clicks") or 0) / x["impressions"] for x in judged}
+    best = max(ctr.values())
+    floor = float(a["ad_ctr_floor"])
+    for x in judged:
+        r = ctr[x["id"]]
+        if best and r < best * floor:
+            out[x["id"]] = ("pause", f"click rate {r:.2%}, best ad {best:.2%} (floor {floor:.0%} of it)")
+        else:
+            out[x["id"]] = ("keep", f"click rate {r:.2%}" + (" (best)" if r == best else ""))
+    return out
 
 
 def _paused_for_cap(cfg):
@@ -109,6 +166,15 @@ def run(cfg, dry=False, ask=None, send=None, today=None):
                 continue
             v, why = verdict(c, a)
             lines.append(f"{core.NAMES[plat]} · {c['name']}: {v} ({why})")
+            if v != "pause":                            # the campaign stays: weed out its weak ads
+                ads = {x["id"]: x for x in c.get("ads") or []}
+                for aid, (av, awhy) in ad_verdicts(c, a).items():
+                    ad = ads[aid]
+                    title = ad.get("title") or ad.get("name") or aid
+                    lines.append(f"  ad · {title}: {av} ({awhy})")
+                    if av == "pause":
+                        change("pause", plat, {"id": aid, "name": f"{c['name']} › ad {title}"}, awhy,
+                               lambda p=plat, i=aid, acc=accid: MODS[p].set_status(acc, i, False))
             if v == "pause":
                 change("pause", plat, c, why, lambda p=plat, c=c, acc=accid: MODS[p].set_status(acc, c["id"], False))
             elif v == "scale" and c.get("daily_budget") and c.get("budget_level") == "campaign":

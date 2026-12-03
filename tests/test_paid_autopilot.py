@@ -95,5 +95,49 @@ class Autopilot(unittest.TestCase):
         self.assertIn("report only", lines[0])
 
 
+    def test_ad_verdicts_compare_siblings(self):
+        a = autopilot.settings(self.cfg)
+        c = camp(1, 30, 0)
+        c["ads"] = [ad("a", 12, 2000, 40, lpv=20), ad("b", 12, 2000, 30, lpv=4), ad("c", 1, 200, 1, lpv=0)]
+        v = autopilot.ad_verdicts(c, a)
+        self.assertEqual(v["a"][0], "keep")              # $0.60 per page view: the best, never paused
+        self.assertEqual(v["b"][0], "pause")             # $3.00 per page view > 2 × $0.60
+        self.assertEqual(v["c"][0], "wait")              # 200 impressions: too early
+
+    def test_ad_verdicts_leads_beat_page_views_and_ctr(self):
+        a = autopilot.settings(self.cfg)
+        c = camp(1, 60, 1)
+        c["ads"] = [ad("a", 30, 3000, 10, lpv=5, results=1), ad("b", 30, 3000, 90, lpv=60)]
+        v = autopilot.ad_verdicts(c, a)
+        self.assertEqual(v["a"][0], "keep")              # the only lead wins over b's clicks and page views
+        self.assertEqual(v["b"][0], "pause")
+
+    def test_ad_verdicts_click_rate_when_nothing_else(self):
+        a = autopilot.settings(self.cfg)
+        c = camp(1, 10, 0)
+        c["ads"] = [ad("a", 5, 1000, 20), ad("b", 5, 1000, 5), ad("solo", 0, 0, 0, running=False)]
+        v = autopilot.ad_verdicts(c, a)
+        self.assertEqual((v["a"][0], v["b"][0]), ("keep", "pause"))
+        self.assertNotIn("solo", v)                       # paused ads aren't judged
+
+    def test_one_running_ad_is_left_to_the_campaign(self):
+        c = camp(1, 10, 0)
+        c["ads"] = [ad("a", 10, 5000, 1)]
+        self.assertEqual(autopilot.ad_verdicts(c, autopilot.settings(self.cfg))["a"][0], "keep")
+
+    def test_run_pauses_the_weak_ad_not_the_campaign(self):
+        c = camp(1, 15, 0)                                # campaign: wait ($15 < $20 min spend)
+        c["ads"] = [ad("a", 10, 2000, 40, lpv=20), ad("b", 5, 2000, 10, lpv=1)]
+        calls, _, lines = self.go(self.snap(c))
+        self.assertIn(("status", "b", False), calls)
+        self.assertNotIn(("status", 1, False), calls)
+        self.assertTrue(any("ad · b: pause" in x for x in lines))
+
+
+def ad(aid, spend, impressions, clicks, lpv=None, results=None, running=True):
+    return {"id": aid, "title": aid, "running": running, "spend": spend, "impressions": impressions,
+            "link_clicks": clicks, "landing_page_views": lpv, "results": results}
+
+
 if __name__ == "__main__":
     unittest.main()
