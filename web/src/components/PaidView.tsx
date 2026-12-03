@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useState } from "react";
 import { flashId } from "@/lib/flash";
 import { ago, when } from "@/lib/format";
@@ -582,87 +582,72 @@ const StagesCtx = createContext<Record<string, FunnelStage>>({});
 const pct = (a: number | null | undefined, b: number | null | undefined) => (a != null && b ? `${((a / b) * 100).toFixed(1)}%` : "—");
 /** The drill-down of one campaign: every ad with its creative and this month's numbers (from the last pull). */
 const VERDICT: Record<string, { label: string; cls: string }> = {
-  pause: { label: "pause", cls: "text-mega" },
-  keep: { label: "keep", cls: "text-above" },
-  wait: { label: "too early", cls: "text-muted" },
+  pause: { label: "pause", cls: "bg-mega/15 text-mega" },
+  keep: { label: "keep", cls: "bg-above/15 text-above" },
+  wait: { label: "too early", cls: "bg-panel-2 text-muted" },
 };
 
+/** One card per ad: picture, verdict, the numbers it's judged on, actions. Green = best running ad on that number. */
 function AdsDetail({ c, ads, platform, local, busy, act }: {
   c: Campaign; ads: AdRow[]; platform: PaidPlatform; local: boolean; busy: string; act: (key: string, body: object) => void;
 }) {
+  const base = (usePathname() ?? "").replace(/\/paid.*$/, "");
   const linkCtr = (a: AdRow) => (a.impressions ? a.link_clicks / a.impressions : 0);   // Meta's ctr counts every click (likes, "see more")
   const perView = (a: AdRow) => (a.landing_page_views ? a.spend / a.landing_page_views : null);
-  // Best number per column among running ads, to show where each ad stands.
   const live = ads.filter((a) => a.running);
   const bestCtr = Math.max(0, ...live.map(linkCtr));
   const views = live.map(perView).filter((v): v is number => v != null);
   const bestView = views.length ? Math.min(...views) : null;
   const canAct = local && platform === "meta";
-  const top = (on: boolean) => (on ? "font-semibold text-above" : "");
   return (
     <div>
       <p className="mb-2 text-[11px] text-muted">
         {c.start ? `Started ${c.start.slice(0, 10)}` : ""}{c.stop ? ` · ends ${c.stop.slice(0, 10)}` : ""} · this month, from the last pull (Read again to refresh).
-        Ads in one campaign share its budget and audience, so each is compared with its best running sibling: cost per lead when any ad has a lead,
-        else cost per page view, else click rate (link clicks ÷ impressions). No verdict before 1,000 impressions; the autopilot pauses what this table calls
-        &quot;pause&quot; and never the best ad. Green = best in its column.
+        Each ad is compared with the best running ad in this campaign: cost per lead once any ad has a lead, else cost per page view, else click rate.
+        No verdict before 1,000 impressions; the autopilot pauses what says &quot;pause&quot; and never the best ad. <span className="text-above">Green</span> = best running ad on that number.
       </p>
-      <div className="mb-3 overflow-x-auto">
-        <table className="w-full text-[11px]">
-          <thead className="text-left text-muted">
-            <tr>
-              <th className="py-1 pr-3">Ad</th><th className="pr-3">status</th><th className="pr-3 text-right">spent</th><th className="pr-3 text-right">impressions</th>
-              <th className="pr-3 text-right">link clicks</th><th className="pr-3 text-right">click rate</th><th className="pr-3 text-right">cost / click</th>
-              <th className="pr-3 text-right">page views</th><th className="pr-3 text-right">cost / page view</th><th className="pr-3 text-right">leads</th>
-              <th className="pr-3">verdict</th>{canAct && <th />}
-            </tr>
-          </thead>
-          <tbody>
-            {ads.map((a) => {
-              const v = a.verdict ? VERDICT[a.verdict] : null;
-              const key = `${platform}:${a.id}`;
-              return (
-                <tr key={a.id} className={`border-t border-line ${a.running ? "" : "opacity-60"}`}>
-                  <td className="max-w-[16rem] truncate py-1 pr-3" title={a.name}>{a.title || a.name}</td>
-                  <td className={`pr-3 ${a.running ? "text-above" : "text-muted"}`}>{a.running ? "▶ running" : `⏸ ${(a.status || "").toLowerCase().replace(/_/g, " ")}`}</td>
-                  <td className="pr-3 text-right">{usd(a.spend, 2)}</td>
-                  <td className="pr-3 text-right">{n(a.impressions)}</td>
-                  <td className="pr-3 text-right">{n(a.link_clicks)}</td>
-                  <td className={`pr-3 text-right ${top(a.running && bestCtr > 0 && linkCtr(a) === bestCtr)}`}>{pct(a.link_clicks, a.impressions)}</td>
-                  <td className="pr-3 text-right">{usd(a.cpc, 2)}</td>
-                  <td className="pr-3 text-right">{n(a.landing_page_views)}</td>
-                  <td className={`pr-3 text-right ${top(a.running && bestView != null && perView(a) === bestView)}`}>{perView(a) != null ? usd(perView(a), 2) : "—"}</td>
-                  <td className="pr-3 text-right">{a.results ?? (a.spend > 0 ? 0 : "—")}{a.cost_per_result ? ` · ${usd(a.cost_per_result, 2)}` : ""}</td>
-                  <td className="pr-3">{v ? <span className={v.cls} title={a.why ?? ""}>{v.label}</span> : <span className="text-muted">—</span>}
-                    {a.why && <span className="block max-w-[18rem] truncate text-muted" title={a.why}>{a.why}</span>}</td>
-                  {canAct && (
-                    <td className="whitespace-nowrap text-right">
-                      <button disabled={!!busy} onClick={() => act(key, { action: a.running ? "pause" : "resume", platform, campaign: a.id })}
-                        title={a.running ? "Pause only this ad; the campaign keeps running" : "Turn this ad back on (the campaign budget doesn't change)"}
-                        className="rounded border border-line px-2 py-0.5 hover:bg-panel-2 disabled:opacity-40">{busy === key ? "…" : a.running ? "Pause ad" : "Resume ad"}</button>
-                    </td>
-                  )}
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
         {ads.map((a) => {
-          const weak = a.verdict === "pause";
+          const v = a.verdict ? VERDICT[a.verdict] : null;
+          const key = `${platform}:${a.id}`;
+          const best = (on: boolean) => (a.running && on ? "font-semibold text-above" : "");
+          const pv = perView(a);
           return (
-            <div key={a.id} className={`rounded-xl border bg-panel p-3 ${weak ? "border-mega/50" : "border-line"}`}>
+            <div key={a.id} className={`rounded-xl border bg-panel p-3 ${a.verdict === "pause" ? "border-mega/50" : "border-line"} ${a.running ? "" : "opacity-70"}`}>
               <div className="flex gap-3">
                 {a.image ? <img src={a.image} alt="" className="h-24 w-20 flex-none rounded object-cover" /> : <div className="h-24 w-20 flex-none rounded bg-panel-2" />}
-                <div className="min-w-0">
+                <div className="min-w-0 flex-1">
                   <div className="truncate font-medium" title={a.name}>{a.title || a.name}</div>
-                  <div className={`text-[11px] ${a.running ? "text-above" : "text-muted"}`}>{a.running ? "▶ running" : `⏸ ${(a.status || "").toLowerCase().replace(/_/g, " ")}`}{weak ? <span className="text-mega"> · to pause: {a.why}</span> : null}</div>
-                  {a.body && <p className="mt-1 line-clamp-4 text-[11px] text-muted" title={a.body}>{a.body}</p>}
+                  <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px]">
+                    <span className={a.running ? "text-above" : "text-muted"}>{a.running ? "▶ running" : `⏸ ${(a.status || "").toLowerCase().replace(/_/g, " ")}`}</span>
+                    {v && <span className={`rounded-full px-2 py-0.5 ${v.cls}`}>{v.label}</span>}
+                  </div>
+                  {a.why && <div className="mt-0.5 text-[11px] text-muted">{a.why}</div>}
+                  {a.body && <p className="mt-1 line-clamp-3 text-[11px] text-muted" title={a.body}>{a.body}</p>}
                 </div>
               </div>
-              <div className="mt-2 text-[11px] text-muted">reach {n(a.reach)} · frequency {a.frequency || "—"} · cost / 1,000 views {usd(a.cpm, 2)} · landing rate {pct(a.landing_page_views, a.link_clicks)}</div>
-              {a.manage_url && <a href={a.manage_url} target="_blank" rel="noreferrer" className="mt-2 inline-block text-[11px] text-rise hover:underline">open this ad in Ads Manager ↗</a>}
+              <table className="mt-2 w-full text-[11px]">
+                <tbody>
+                  <tr><td className="text-muted">spent</td><td className="text-right">{usd(a.spend, 2)}</td><td className="pl-3 text-muted">impressions</td><td className="text-right">{n(a.impressions)}</td></tr>
+                  <tr><td className="text-muted">link clicks</td><td className="text-right">{n(a.link_clicks)}</td>
+                    <td className="pl-3 text-muted">click rate</td><td className={`text-right ${best(bestCtr > 0 && linkCtr(a) === bestCtr)}`}>{pct(a.link_clicks, a.impressions)}</td></tr>
+                  <tr><td className="text-muted">page views</td><td className="text-right">{n(a.landing_page_views)}</td>
+                    <td className="pl-3 text-muted">cost / page view</td><td className={`text-right ${best(bestView != null && pv === bestView)}`}>{pv != null ? usd(pv, 2) : "—"}</td></tr>
+                  <tr><td className="text-muted">cost / click</td><td className="text-right">{usd(a.cpc, 2)}</td>
+                    <td className="pl-3 text-muted">leads</td><td className="text-right">{a.results ?? (a.spend > 0 ? 0 : "—")}{a.cost_per_result ? ` · ${usd(a.cost_per_result, 2)} each` : ""}</td></tr>
+                  <tr><td className="text-muted">reach</td><td className="text-right">{n(a.reach)}</td><td className="pl-3 text-muted">frequency</td><td className="text-right">{a.frequency || "—"}</td></tr>
+                </tbody>
+              </table>
+              <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px]">
+                <a href={`${base}/performance/ads#ad-${a.id}`} className="rounded-full border border-line px-2 py-0.5 text-rise hover:bg-panel-2"
+                  title="Where people drop off and what to test, last 28 days (finished days: a new ad shows up the day after)">Diagnosis →</a>
+                {a.manage_url && <a href={a.manage_url} target="_blank" rel="noreferrer" className="rounded-full border border-line px-2 py-0.5 text-rise hover:bg-panel-2">Ads Manager ↗</a>}
+                {canAct && (
+                  <button disabled={!!busy} onClick={() => act(key, { action: a.running ? "pause" : "resume", platform, campaign: a.id })}
+                    title={a.running ? "Pause only this ad; the campaign keeps running" : "Turn this ad back on (the campaign budget doesn't change)"}
+                    className="ml-auto rounded border border-line px-2 py-0.5 hover:bg-panel-2 disabled:opacity-40">{busy === key ? "…" : a.running ? "Pause ad" : "Resume ad"}</button>
+                )}
+              </div>
             </div>
           );
         })}

@@ -177,7 +177,8 @@ function RecordCard({ r, defs }: { r: PerfRecord; defs: Map<string, KpiDef> }) {
   const photoAd = r.kind === "paid" && !r.duration;
   const early = r.kind === "paid" && (r.impressions ?? 0) < 1000;
   return (
-    <article className="rounded-2xl border border-line bg-panel p-4">
+    <article id={r.kind === "paid" ? `ad-${r.id}` : undefined}
+      className="scroll-mt-4 rounded-2xl border border-line bg-panel p-4 target:ring-2 target:ring-accent">
       <div className="flex items-start gap-3">
         {r.thumbnail && (r.kind === "paid" ? (
           <a href={r.links?.preview || r.thumbnail} target="_blank" rel="noreferrer" title="Open Meta's preview of this ad" className="shrink-0">
