@@ -38,8 +38,8 @@ export default function BusinessNav({ name, counts }: { name: string; counts: Pa
       page("performance/ads", "Ad performance", "each ad: hook rate, ThruPlays, CTR, CPA against your medians"),
       page("economics", "Funnel & economics", "scorecard, funnel, unit economics, planner"),
     ] },
-    { key: "setup", label: "Setup", hint: "the profile, keys and connections", pages: [
-      page("settings", "Settings", "the profile"),
+    { key: "settings", label: "Settings", hint: "this business's profile, keys and connections", pages: [
+      page("settings", "Profile", "what the scout searches, the business, the paid block"),
       page("keys", "Keys", "API keys and connections"),
     ] },
   ];
@@ -56,7 +56,7 @@ export default function BusinessNav({ name, counts }: { name: string; counts: Pa
           return (
             <Link key={d.key} href={d.pages[0].href} title={d.hint}
               className={`-mb-px whitespace-nowrap border-b-2 px-3 py-2 text-sm font-medium transition ${on ? "border-accent text-text" : "border-transparent text-muted hover:text-text"}`}>
-              {d.key === "setup" && <span aria-hidden className="mr-1">⚙</span>}
+              {d.key === "settings" && <span aria-hidden className="mr-1">⚙</span>}
               {d.label}
               {total > 0 && !on && <span className="ml-1.5 rounded-full bg-panel-2 px-1.5 text-[11px] font-normal text-muted">{total.toLocaleString("en-US")}</span>}
             </Link>

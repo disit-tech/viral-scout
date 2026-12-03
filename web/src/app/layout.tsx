@@ -3,7 +3,7 @@ import Link from "next/link";
 import "./globals.css";
 import { isLocal } from "@/lib/data";
 import { isPublicDemo } from "@/lib/auth";
-import NavActivity from "@/components/NavActivity";
+import TopNav from "@/components/TopNav";
 import HashFlash from "@/components/HashFlash";
 
 export const metadata: Metadata = {
@@ -25,20 +25,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               </svg>
               Viral Scout
             </Link>
-            <nav className="flex min-w-0 gap-1 overflow-x-auto whitespace-nowrap text-sm sm:ml-4">
-              <Link href="/" className="rounded-md px-2 py-1 text-muted hover:bg-panel hover:text-text">Businesses</Link>
-              {isLocal && <Link href="/ideas" className="rounded-md px-2 py-1 text-muted hover:bg-panel hover:text-text" title="Every business's ideas and daily films: rate, comment, tag">Ideas</Link>}
-              <Link href="/search" className="rounded-md px-2 py-1 text-muted hover:bg-panel hover:text-text" title="Search every post already collected">Search posts</Link>
-              <Link href="/check" className="rounded-md px-2 py-1 text-muted hover:bg-panel hover:text-text">Check a video</Link>
-              {isLocal && <NavActivity local={isLocal} />}
-              {isLocal && <Link href="/schedule" className="rounded-md px-2 py-1 text-muted hover:bg-panel hover:text-text" title="Weekly tasks in Task Scheduler">Schedule</Link>}
-              {isLocal && <Link href="/bots" className="rounded-md px-2 py-1 text-muted hover:bg-panel hover:text-text" title="Are the Telegram ideas and video bots connected?">Bots</Link>}
-              <Link href="/setup" className="rounded-md px-2 py-1 text-muted hover:bg-panel hover:text-text">Setup</Link>
-              <Link href="/docs" className="rounded-md px-2 py-1 text-muted hover:bg-panel hover:text-text">Docs</Link>
-            </nav>
-            <span className={`ml-auto hidden rounded-full sm:inline border px-2.5 py-0.5 text-xs ${isLocal ? "border-above/40 text-above" : "border-line text-muted"}`}>
-              {isLocal ? "local · actions on" : isPublicDemo ? "demo · read-only" : "published · read-only"}
-            </span>
+            <TopNav local={isLocal} badge={{
+              text: isLocal ? "local · actions on" : isPublicDemo ? "demo · read-only" : "published · read-only",
+              tone: isLocal ? "border-above/40 text-above" : "border-line text-muted",
+            }} />
           </div>
         </header>
         {isPublicDemo && (
