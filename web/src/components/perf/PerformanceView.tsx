@@ -7,6 +7,7 @@ import Link from "next/link";
 import type { Kpi, KpiDef, Perf, PerfRecord, Test } from "@/lib/perf";
 import { fmtKpi } from "@/lib/perf-format";
 import RetentionChart from "./RetentionChart";
+import { AdFunnel, SkipChart } from "./MiniCharts";
 import SetupNeeds from "@/components/SetupNeeds";
 
 type Kind = "organic" | "paid";
@@ -238,6 +239,10 @@ function RecordCard({ r, defs }: { r: PerfRecord; defs: Map<string, KpiDef> }) {
           <RetentionChart curve={r.curve} duration={r.duration} platform={r.platform} />
           {r.curve_summary && <p className="mt-1 text-xs text-muted">{r.curve_summary}</p>}
         </div>
+      ) : r.platform === "instagram" && r.skip_rate_given != null ? (
+        <div className="mt-3"><SkipChart r={r} /></div>
+      ) : r.kind === "paid" && !r.duration && (r.impressions ?? 0) > 0 ? (
+        <div className="mt-3"><AdFunnel r={r} /></div>
       ) : (
         <p className="mt-3 rounded-lg border border-dashed border-line px-3 py-2 text-[11px] text-muted">No retention chart: {noCurve(r)}</p>
       )}

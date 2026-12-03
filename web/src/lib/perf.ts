@@ -38,6 +38,9 @@ export type PerfRecord = {
   diagnosis: { problem: Finding | null; findings: Finding[]; caveats: string[] };
   fatigue: { detected: boolean; frequency: [number, number]; ctr: [number, number]; from: string; to: string } | null;
   trend?: Record<string, [number | null, number | null]>;
+  // raw counts some cards chart when the platform gives no retention curve
+  reach?: number | null; skip_rate_given?: number | null; avg_watch_time?: number | null;
+  link_clicks?: number | null; landing_page_views?: number | null; leads?: number | null; purchases?: number | null;
 };
 
 export type Perf = {
