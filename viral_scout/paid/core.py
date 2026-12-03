@@ -18,6 +18,7 @@ profiles/<name>.yaml:
       job_value_usd: 350          # average first job a lead turns into
       margin: 0.5                 # share of the job value left after materials and labour
       close_rate: 0.3             # share of leads that become a paid job
+      orders_per_customer: 1.5    # jobs one customer buys over their lifetime (1 + repeat rate), for LTV
 
 The Meta and TikTok account ids fall back to perf.meta_ad_account_id / perf.tiktok_advertiser_id. There is no
 fallback to the .env defaults on purpose: one token sees every business's account, and a wrong default would show

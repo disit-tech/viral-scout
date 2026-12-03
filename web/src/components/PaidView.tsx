@@ -494,6 +494,21 @@ function Rates({ c, ads }: { c: Campaign; ads: AdRow[] }) {
   const usedRate = leadRate && leads >= 3 ? leadRate : TYPICAL_LEAD_RATE;
   const maxCpc = breakEven ? breakEven * usedRate * (land ?? 0.8) : null;
   const expected = lpv * TYPICAL_LEAD_RATE;
+  // Jobs and profit are estimates from paid.economics until the CRM reports real jobs.
+  const jobs = e.close_rate ? leads * e.close_rate : null;
+  const cpa = jobs ? spend / jobs : null;                                   // cost per acquisition = per paid job
+  const profit = breakEven != null ? leads * breakEven : null;             // leads × job value × margin × close rate
+  const roi = profit != null && spend ? (profit - spend) / spend : null;   // (profit − spend) ÷ spend
+  const ROI_GREAT = 2;                                                     // 200%+ = great (owner, 2026-12-02)
+  const cplForGreat = breakEven ? breakEven / (1 + ROI_GREAT) : null;     // the CPL that gives ROI 200%
+  // Unit economics: LTV = (AVP − VC × AVP) × orders per customer; CAC = marketing spend ÷ new customers; 3:1 is healthy.
+  const orders = e.orders_per_customer || 1;
+  const ltv = e.job_value_usd && e.margin ? e.job_value_usd * e.margin * orders : null;
+  const cac = cpa;                                                          // customers = paid jobs here
+  const ltvCac = ltv && cac ? ltv / cac : null;
+  const revenue = jobs != null && e.job_value_usd ? jobs * e.job_value_usd : null;
+  const gross = revenue != null && e.margin ? revenue * e.margin : null;
+  const roiVerdict: Verdict = roi == null ? "" : leads === 0 && early ? "early" : roi >= ROI_GREAT ? "good" : roi >= 0 ? "ok" : "bad";
   const v = (x: number | null, good: (x: number) => boolean, bad: (x: number) => boolean): Verdict =>
     x == null ? "" : early ? "early" : good(x) ? "good" : bad(x) ? "bad" : "ok";
 
@@ -527,6 +542,14 @@ function Rates({ c, ads }: { c: Campaign; ads: AdRow[] }) {
     val: spend ? `${((leads * e.close_rate! * e.job_value_usd!) / spend).toFixed(1)}×` : "—", bench: `${(1 / (e.margin || 1)).toFixed(1)}× = break-even`,
     verdict: "", why: `Expected revenue per $1 spent. With a ${Math.round(e.margin! * 100)}% margin it needs ${(1 / e.margin!).toFixed(1)}× to break even.` });
 
+  if (breakEven) rows.push(
+    { stage: "money", name: "CPA (cost per job)", f: "spend ÷ paid jobs (leads × close rate)", val: cpa ? usd(cpa, 2) : "no jobs yet",
+      bench: `under ${usd(e.job_value_usd! * e.margin!, 0)} (profit per job)`, verdict: cpa == null ? (early ? "early" : "") : cpa <= e.job_value_usd! * e.margin! ? "good" : "bad",
+      why: "What one paying customer costs. Jobs are estimated from the close rate until the CRM reports real ones." },
+    { stage: "money", name: "ROI", f: "(profit − spend) ÷ spend", val: roi == null ? "—" : `${Math.round(roi * 100)}%`,
+      bench: "200%+ = great · 0% = break-even", verdict: roiVerdict,
+      why: `Profit per $1 spent. ROI 200% needs a lead under ${usd(cplForGreat, 2)}.` },
+  );
   const order: Stage[] = ["see", "click", "visit", "lead", "money"];
   rows.sort((a, b) => order.indexOf(a.stage) - order.indexOf(b.stage));
   const funnel: { stage: Stage; label: string; value: number; rate: string | null }[] = [
@@ -538,6 +561,47 @@ function Rates({ c, ads }: { c: Campaign; ads: AdRow[] }) {
   return (
     <div className="mb-3 rounded-xl border border-line bg-panel p-3">
       <div className="mb-2 font-medium">Rates and formulas</div>
+      <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-5">
+        {[
+          { k: "Leads", v: n(leads), sub: `${usd(spend, 2)} spent`, tone: leads ? "good" : early ? "early" : "bad" },
+          { k: "Cost per lead", v: cpl ? usd(cpl, 2) : "—", sub: cplForGreat ? `≤ ${usd(cplForGreat, 2)} for ROI 200%` : "spend ÷ leads",
+            tone: cpl == null ? (early ? "early" : "") : cplForGreat && cpl <= cplForGreat ? "good" : breakEven && cpl <= breakEven ? "ok" : "bad" },
+          { k: "CTR", v: pct(clicks, imp), sub: "link clicks ÷ impressions", tone: v(ctr, (x) => x >= 0.015, (x) => x < 0.008) },
+          { k: "CPA", v: cpa ? usd(cpa, 2) : "—", sub: "spend ÷ paid jobs (est.)", tone: rows.find((r) => r.name.startsWith("CPA"))?.verdict ?? "" },
+          { k: "ROI", v: roi == null ? "—" : `${Math.round(roi * 100)}%`, sub: "200%+ = great", tone: roiVerdict },
+        ].map((t) => (
+          <div key={t.k} className={`rounded-lg px-3 py-2 ring-1 ${PILL[t.tone as Verdict]}`}>
+            <div className="text-[10px] uppercase tracking-wide opacity-80">{t.k}</div>
+            <div className="text-xl font-bold leading-tight">{t.v}</div>
+            <div className="text-[10px] text-muted">{t.sub}</div>
+          </div>
+        ))}
+      </div>
+      {ltv != null && (
+        <div className="mb-3 rounded-lg border border-line bg-panel-2/40 p-2">
+          <div className="mb-1.5 text-[11px] text-muted">
+            Unit economics, per customer: does one customer earn more than they cost? LTV = (average job − variable costs) × jobs per customer;
+            CAC = marketing spend ÷ new customers. LTV : CAC of 3 : 1 is healthy (the same as ROI 200% on the lifetime).
+          </div>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+            {[
+              { k: "LTV", v: usd(ltv, 0), sub: `${usd(e.job_value_usd!, 0)} × ${Math.round(e.margin! * 100)}% × ${orders} jobs`, tone: "" },
+              { k: "CAC", v: cac ? usd(cac, 2) : "—", sub: `≤ ${usd(ltv / 3, 0)} for 3 : 1`,
+                tone: cac == null ? (early ? "early" : "") : cac <= ltv / 3 ? "good" : cac <= ltv ? "ok" : "bad" },
+              { k: "LTV : CAC", v: ltvCac ? `${ltvCac.toFixed(1)} : 1` : "—", sub: "3 : 1 = good · under 1 = loss",
+                tone: ltvCac == null ? (early ? "early" : "") : ltvCac >= 3 ? "good" : ltvCac >= 1 ? "ok" : "bad" },
+              { k: "Revenue", v: usd(revenue, 0), sub: "paid jobs × average job (est.)", tone: "" },
+              { k: "Gross profit", v: usd(gross, 0), sub: "revenue − variable costs", tone: gross != null && gross > spend ? "good" : "" },
+            ].map((t) => (
+              <div key={t.k} className={`rounded-lg px-3 py-1.5 ring-1 ${PILL[t.tone as Verdict]}`}>
+                <div className="text-[10px] uppercase tracking-wide opacity-80">{t.k}</div>
+                <div className="text-lg font-bold leading-tight">{t.v}</div>
+                <div className="text-[10px] text-muted">{t.sub}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
       <div className="mb-3 flex flex-wrap items-stretch gap-1.5">
         {funnel.map((f, i) => (
           <div key={f.stage} className="flex items-center gap-1.5">
