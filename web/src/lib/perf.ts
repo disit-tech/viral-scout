@@ -75,3 +75,13 @@ export async function perfNames(): Promise<string[]> {
 }
 
 export { fmtKpi } from "./perf-format";
+
+/** A business with no performance data yet (the pages still render, with setup hints). */
+export function emptyPerf(name: string): Perf {
+  return {
+    name, date: new Date().toISOString(), goal: "sales", days: 28, economics: {}, unit_economics: {},
+    sources: { pulled: {}, skipped: [], errors: [], stored: {} }, records: [],
+    medians: { organic: { all: {}, n: {}, bands: {} }, paid: { all: {}, n: {}, bands: {} } }, account: {},
+    priorities: { organic: [], paid: [], goal: "sales" }, kpi_defs: [], groups: {}, platform_differences: [],
+  };
+}

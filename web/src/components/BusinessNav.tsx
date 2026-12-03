@@ -4,8 +4,9 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 /** Section navigation shared by every page of one business (app/p/[name]/layout.tsx): departments in the order the
- *  work goes (research the market → make content → paid ads → measure → setup), like the departments of a business's
- *  vault project (02 Management & Analytics, 03 Design & Copywriting, 05 Marketing…). A department with more than one
+ *  work goes, split by whose content it is: Market research (what others do) → Organic (your posts, from idea to how
+ *  they did) → Paid ads (your ads, from campaign to whether they pay) → Setup. Each department holds its own numbers,
+ *  so there is no separate "analytics" to look for. A department with more than one
  *  page shows its pages as a second row. URLs are unchanged. */
 type Page = { key: string; label: string; href: string; match: (p: string) => boolean; hint: string };
 type Dept = { key: string; label: string; hint: string; pages: Page[] };
@@ -20,22 +21,22 @@ export default function BusinessNav({ name, counts }: { name: string; counts: Pa
   const depts: Dept[] = [
     { key: "overview", label: "Overview", hint: "the business at a glance", pages: [
       { key: "overview", label: "Overview", hint: "", href: base, match: (p) => p === base || p === `${base}/` }] },
-    { key: "research", label: "Research", hint: "what works in the market", pages: [
+    { key: "market", label: "Market research", hint: "what others do: competitors' videos and ads, what people search for", pages: [
       page("videos", "Viral videos", "outlier videos on the topic, hooks and transcripts", "v/"),
-      page("ads", "Competitors' ads", "long-running ads, offers and angles", "a/"),
-      page("demand", "Search demand", "what people search for"),
+      page("ads", "Competitors' ads", "their long-running ads, offers and angles", "a/"),
+      page("demand", "Search demand", "what people search for, by season"),
       page("runs", "Scout runs", "when the scout ran and what it found"),
     ] },
-    { key: "content", label: "Content", hint: "ideas, scripts and posting", pages: [
+    { key: "organic", label: "Organic", hint: "your own reels, shorts and TikToks: ideas, posting, how they did", pages: [
       page("swipe", "Ideas & swipe file", "saved references and ideas"),
       page("posting", "Posting", "the publishing plan and what went out"),
+      { key: "performance", label: "Video performance", hint: "your videos: views, hook rate, watch time, retention",
+        href: `${base}/performance`, match: (p) => p.startsWith(`${base}/performance`) && !p.startsWith(`${base}/performance/ads`) },
     ] },
-    { key: "paid", label: "Paid ads", hint: "your own campaigns and whether they pay", pages: [
+    { key: "paid", label: "Paid ads", hint: "your own ads: campaigns, how each ad does, whether they pay", pages: [
       page("paid", "Campaigns", "campaigns, the cap, Pacing, the brief"),
+      page("performance/ads", "Ad performance", "each ad: hook rate, ThruPlays, CTR, CPA against your medians"),
       page("economics", "Funnel & economics", "scorecard, funnel, unit economics, planner"),
-    ] },
-    { key: "analytics", label: "Analytics", hint: "how your own videos and ads perform", pages: [
-      page("performance", "Your performance", "KPIs, diagnostics and the 5 tests"),
     ] },
     { key: "setup", label: "Setup", hint: "the profile, keys and connections", pages: [
       page("settings", "Settings", "the profile"),

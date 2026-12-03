@@ -20,9 +20,12 @@ const ROW_KPIS: Record<Kind, string[]> = {
   paid: ["spend", "impressions", "hook_rate", "thruplay_rate", "completion_rate", "link_ctr", "cpc_link", "cpm", "cvr", "cpa", "roas", "contribution_margin"],
 };
 
-export default function PerformanceView({ perf, local }: { perf: Perf; local: boolean }) {
-  const kinds = (["organic", "paid"] as Kind[]).filter((k) => perf.records.some((r) => r.kind === k));
-  const [kind, setKind] = useState<Kind>(kinds.includes("paid") ? "paid" : "organic");
+/** `fixed`: the Organic department's Video performance ("organic") or the Paid ads department's Ad performance
+ *  ("paid") page; without it, the old page with an organic / paid switch. */
+export default function PerformanceView({ perf, local, fixed }: { perf: Perf; local: boolean; fixed?: Kind }) {
+  const kinds = fixed ? [fixed] : (["organic", "paid"] as Kind[]).filter((k) => perf.records.some((r) => r.kind === k));
+  const [picked, setKind] = useState<Kind>(kinds.includes("paid") ? "paid" : "organic");
+  const kind = fixed ?? picked;
   const defs = useMemo(() => new Map(perf.kpi_defs.map((d) => [d.id, d])), [perf.kpi_defs]);
   const rows = perf.records
     .filter((r) => r.kind === kind)
@@ -32,7 +35,7 @@ export default function PerformanceView({ perf, local }: { perf: Perf; local: bo
 
   return (
     <div className="space-y-6">
-      <Header perf={perf} kinds={kinds} kind={kind} setKind={setKind} />
+      <Header perf={perf} kinds={fixed ? [] : kinds} kind={kind} setKind={setKind} fixed={fixed} />
 
       {!perf.records.length && local && <SetupNeeds profile={perf.name} sections={["performance"]} title="Your performance needs" />}
       {!perf.records.length && <EmptyState name={perf.name} />}
@@ -125,13 +128,14 @@ export default function PerformanceView({ perf, local }: { perf: Perf; local: bo
   );
 }
 
-function Header({ perf, kinds, kind, setKind }: { perf: Perf; kinds: Kind[]; kind: Kind; setKind: (k: Kind) => void }) {
-  const stored = Object.entries(perf.sources.stored);
+function Header({ perf, kinds, kind, setKind, fixed }: { perf: Perf; kinds: Kind[]; kind: Kind; setKind: (k: Kind) => void; fixed?: Kind }) {
+  const stored = Object.entries(perf.sources.stored).filter(([s]) => !fixed || (fixed === "paid") === /ads|csv/.test(s));
   return (
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div className="min-w-0">
         <p className="max-w-3xl text-sm text-muted">
-          Your own videos and ads, from official APIs and your own exports, against <strong className="text-text">your own medians</strong>, not industry averages.
+          {fixed === "organic" ? "Your own reels, shorts and TikToks" : fixed === "paid" ? "Your own ads, ad by ad" : "Your own videos and ads"}, from official APIs and your own exports, against <strong className="text-text">your own medians</strong>, not industry averages.
+          {fixed === "paid" ? " Whether the ads pay for themselves is on Funnel & economics." : ""}
           {" "}Updated {new Date(perf.date).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })} · last {perf.days} days · goal {perf.goal}.
         </p>
         {stored.length > 0 && (

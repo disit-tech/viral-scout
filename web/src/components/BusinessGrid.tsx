@@ -117,7 +117,7 @@ function FeatureRows({ p }: { p: IndexEntry }) {
       : f.demand.next ? <>next: <b>{f.demand.next.term}</b>, start by {short(f.demand.next.start_by)}</> : <>{f.demand.terms} terms, nothing in season</> });
   if (f.paid) rows.push({ href: `${base}/paid`, icon: "💳", label: "Paid ads",
     body: f.paid.cap > 0 ? <><b>{usd(f.paid.spent)}</b> of {usd(f.paid.cap)} this month · {f.paid.running} running</> : <span className="text-viral">no monthly cap yet</span> });
-  if (f.perf) rows.push({ href: `${base}/performance`, icon: "📊", label: "Your performance", body: <><b>{num(f.perf.records)}</b> of your posts and ads measured</> });
+  if (f.perf) rows.push({ href: `${base}/performance`, icon: "📊", label: "Your videos & ads", body: <><b>{num(f.perf.records)}</b> of your posts and ads measured</> });
   if (p.saved || p.ideas) rows.push({ href: `${base}/swipe`, icon: "💡", label: "Ideas & swipe file", body: <><b>{num(p.saved)}</b> saved · {num(p.ideas)} idea notes</> });
   return (
     <ul className="mt-3 flex-1 divide-y divide-line border-t border-line text-sm">

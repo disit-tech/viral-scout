@@ -146,7 +146,7 @@ export default function EconomicsView({ paid }: { paid: Paid }) {
                 sub="contribution margin: revenue × margin − spend (est.)" />
             </div>
             <p className="mt-2 text-[11px] text-muted">
-              Same formulas as <Link href={`${base}/performance`} className="text-rise hover:underline">Your performance</Link> (docs/performance.md). First-job limits are the safe ones while
+              Same formulas as <Link href={`${base}/performance/ads`} className="text-rise hover:underline">Ad performance</Link> (docs/performance.md). First-job limits are the safe ones while
               repeat business is a guess. ROI 200% on the first job is stricter than LTV : CAC 3 : 1 over the lifetime. From the profile&apos;s <code>economics</code> block:
               AOV {usd(e.avg_order_value!, 0)}, gross margin {Math.round(e.gross_margin! * 100)}%, lead-to-customer {Math.round(e.lead_to_customer_rate! * 100)}%{e.ltv ? `, LTV ${usd(e.ltv, 0)}` : ""}.
               {mer != null ? ` MER this month (all sales ÷ ad spend, every channel): ${mer.toFixed(1)}×.` : ""}

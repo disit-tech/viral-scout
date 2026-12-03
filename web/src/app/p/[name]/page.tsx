@@ -189,7 +189,7 @@ export default async function Overview({ params }: { params: Promise<{ name: str
           ]}
           footer={<span>{paid?.cap ? paid.month.check : "Set a monthly cap and the brief to let Claude build campaigns."} <Link href={`${base}/paid`} className="text-rise hover:underline">Open →</Link></span>} />
 
-        <Card title="Your performance" need={isLocal ? <SetupNeeds compact profile={name} sections={["performance"]} /> : null} href={`${base}/performance`} settings={`${base}/settings#perf`}
+        <Card title="Your videos & ads" need={isLocal ? <SetupNeeds compact profile={name} sections={["performance"]} /> : null} href={`${base}/performance`} settings={`${base}/settings#perf`}
           state={freshness(perf?.date, Boolean(setup?.perf || setup?.own || perf))} last={perf?.date}
           what="Your own videos and ads against benchmarks: hook rate, retention, CTR, CPA, ROAS, and what to fix first."
           stats={[["records", num(perf?.records.length ?? 0)], ["goal", perf?.goal ?? "—"], ["own channels", num(setup?.own ?? 0)], ["ad account", setup?.perf ? "linked" : "—"]]}
