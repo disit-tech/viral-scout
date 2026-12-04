@@ -23,6 +23,18 @@ const ROW_KPIS: Record<Kind, string[]> = {
   paid: ["spend", "impressions", "hook_rate", "thruplay_rate", "completion_rate", "link_ctr", "cpc_link", "cpm", "cvr", "cpa", "roas", "contribution_margin"],
 };
 
+// Sort options per kind: [id, label, value(record), low-first]. Newest first is the default; empty values go last.
+type SortOpt = [string, string, (r: PerfRecord) => number | null, boolean?];
+const when = (r: PerfRecord) => { const d = r.published ?? r.date_start; return d ? Date.parse(d.replace(/([+-]\d{2})(\d{2})$/, "$1:$2")) : null; };
+const kpi = (id: string) => (r: PerfRecord) => r.kpis[id]?.value ?? null;
+const SORTS: Record<Kind, SortOpt[]> = {
+  organic: [["new", "Newest", when], ["old", "Oldest", when, true], ["views", "Most views", (r) => r.views],
+    ["hook", "Hook rate", kpi("hook_rate")], ["watch", "% watched", kpi("avg_pct_viewed")],
+    ["eng", "Engagement", kpi("engagement_rate")], ["share", "Shares", kpi("share_rate")], ["follow", "Follows", kpi("follower_conversion")]],
+  paid: [["new", "Newest", when], ["old", "Oldest", when, true], ["spend", "Spend", (r) => r.spend],
+    ["cpa", "Cost per result", kpi("cpa"), true], ["ctr", "Link CTR", kpi("link_ctr")], ["hook", "Hook rate", kpi("hook_rate")]],
+};
+
 /** `fixed`: the Organic department's Video performance ("organic") or the Paid ads department's Ad performance
  *  ("paid") page; without it, the old page with an organic / paid switch. */
 export default function PerformanceView({ perf, local, fixed }: { perf: Perf; local: boolean; fixed?: Kind }) {
@@ -30,9 +42,15 @@ export default function PerformanceView({ perf, local, fixed }: { perf: Perf; lo
   const [picked, setKind] = useState<Kind>(kinds.includes("paid") ? "paid" : "organic");
   const kind = fixed ?? picked;
   const defs = useMemo(() => new Map(perf.kpi_defs.map((d) => [d.id, d])), [perf.kpi_defs]);
+  const [sortId, setSort] = useState("new");
+  const sort = SORTS[kind].find((o) => o[0] === sortId) ?? SORTS[kind][0];
   const rows = perf.records
     .filter((r) => r.kind === kind)
-    .sort((a, b) => (kind === "paid" ? (b.spend ?? 0) - (a.spend ?? 0) : (b.views ?? 0) - (a.views ?? 0)));
+    .sort((a, b) => {
+      const [x, y] = [sort[2](a), sort[2](b)];
+      if (x == null || y == null) return x == null ? (y == null ? 0 : 1) : -1;
+      return sort[3] ? x - y : y - x;
+    });
   const acc = perf.account[kind];
   const meds = perf.medians[kind];
 
@@ -83,7 +101,16 @@ export default function PerformanceView({ perf, local, fixed }: { perf: Perf; lo
 
       {rows.length > 0 && (
         <section>
-          <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted">{kind === "paid" ? "Each ad: where people drop off" : "Videos: the 5 tests, retention and diagnosis"}</h2>
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-sm font-semibold uppercase tracking-wide text-muted">{kind === "paid" ? "Each ad: where people drop off" : "Videos: the 5 tests, retention and diagnosis"}</h2>
+            <label className="flex items-center gap-2 text-xs text-muted">
+              Sort
+              <select value={sort[0]} onChange={(e) => setSort(e.target.value)}
+                className="rounded-md border border-line bg-panel px-2 py-1 text-sm text-text">
+                {SORTS[kind].map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+              </select>
+            </label>
+          </div>
           <div className="grid gap-4 xl:grid-cols-2">
             {rows.map((r) => <RecordCard key={r.key} r={r} defs={defs} />)}
           </div>
