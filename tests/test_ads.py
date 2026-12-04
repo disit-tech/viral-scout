@@ -577,6 +577,16 @@ class AdExtras(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
+    def test_transcribe_uses_the_runs_own_ad(self):
+        """A run transcribes before writing ads-latest.json: given the ad, it must not look it up there."""
+        from viral_scout.ads import extra
+        ad, _ = extra.find_ad(self.cfg, self.key)
+        (Path(self.cfg["db"]).parent / "t-ads-latest.json").unlink()      # the new run's results aren't saved yet
+        with self.assertRaisesRegex(RuntimeError, "no video link"):       # reached the ad itself, not "no ad ... in the last run"
+            extra.transcribe(self.cfg, self.key, ad=ad)
+        with self.assertRaises(OSError):
+            extra.transcribe(self.cfg, self.key)                            # without it: still looks up the last run
+
     def test_parse_and_score(self):
         from viral_scout.ads import extra
         card = extra._parse(self.REPLY)

@@ -91,9 +91,12 @@ def _download(url, dest, max_mb=80):
 
 # ---------- transcript (local Whisper) ----------
 
-def transcribe(cfg, key, log=print):
+def transcribe(cfg, key, log=print, ad=None):
+    """ad: the ad itself, when the caller has it. A run transcribes before it writes ads-latest.json, so find_ad
+    would only see the previous run and every new ad failed with "no ad ... in the last ads run" (2026-12-04)."""
     from .. import whisper
-    ad, _ = find_ad(cfg, key)
+    if ad is None:
+        ad, _ = find_ad(cfg, key)
     if not ad.get("video"):
         raise RuntimeError("this ad has no video link (only video ads can be transcribed)")
     if not whisper.available():
@@ -148,7 +151,7 @@ def transcribe_picks(cfg, ads_json, errors, log=print):
     n = 0
     for a in todo:
         try:
-            transcribe(cfg, a["key"], log=log)
+            transcribe(cfg, a["key"], log=log, ad=a)
             n += 1
         except Exception as err:  # noqa: BLE001 (one video never fails the run)
             errors.append(f"transcribe {a['key']}: {str(err)[:160]}")
