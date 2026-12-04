@@ -37,7 +37,8 @@ def _env():
 
 
 def _execute(cmd, prompt, log, cwd):
-    with open(log, "a", encoding="utf-8") as fh:
+    from ..activity import keep_awake          # a sleeping PC kills the job mid-film (owner, 2026-12-04)
+    with keep_awake(), open(log, "a", encoding="utf-8") as fh:
         p = subprocess.run(cmd, input=prompt, stdout=fh, stderr=subprocess.STDOUT, text=True, encoding="utf-8", cwd=cwd,
                            env=_env())
     return p.returncode

@@ -77,7 +77,37 @@ def note(msg):
 
 
 @contextmanager
+def keep_awake():
+    """Hold off Windows sleep while a run works (owner, 2026-12-04: an ads scout died when the PC slept mid-run).
+    The display may still turn off; the request ends with the block, so nothing stays on after a run.
+    It blocks idle sleep only: choosing Sleep, closing the lid or pressing the power button still sleeps."""
+    k32 = None
+    if sys.platform == "win32":
+        try:
+            import ctypes
+            k32 = ctypes.windll.kernel32
+            k32.SetThreadExecutionState(0x80000000 | 0x00000001)    # ES_CONTINUOUS | ES_SYSTEM_REQUIRED
+        except Exception:  # noqa: BLE001 (never fail a run over this)
+            k32 = None
+    try:
+        yield
+    finally:
+        if k32 is not None:
+            try:
+                k32.SetThreadExecutionState(0x80000000)               # ES_CONTINUOUS: back to normal
+            except Exception:  # noqa: BLE001
+                pass
+
+
+@contextmanager
 def track(profile, kind, argv=None):
+    with keep_awake():
+        with _track(profile, kind, argv) as st:
+            yield st
+
+
+@contextmanager
+def _track(profile, kind, argv=None):
     LIVE.mkdir(parents=True, exist_ok=True)
     started = _now()
     jid = f"{started.strftime('%Y%m%d-%H%M%S')}-{profile}-{kind}"
