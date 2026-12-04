@@ -196,6 +196,7 @@ function RecordCard({ r, defs }: { r: PerfRecord; defs: Map<string, KpiDef> }) {
           <p className="text-xs text-muted">
             {PLATFORM[r.platform] ?? r.platform} · {r.source.replace("csv:", "CSV ")}
             {r.duration ? ` · ${Math.round(r.duration)} s` : ""}{r.campaign ? ` · ${r.campaign}` : ""}
+            {r.published ? ` · posted ${new Date(r.published.replace(/([+-]\d{2})(\d{2})$/, "$1:$2")).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}` : ""}
             {r.date_start ? ` · ${r.date_start}${r.date_stop && r.date_stop !== r.date_start ? ` → ${r.date_stop}` : ""}` : ""}
           </p>
           {r.kind === "paid" && (r.status || r.links) && (
