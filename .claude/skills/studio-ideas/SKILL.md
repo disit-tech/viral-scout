@@ -60,7 +60,7 @@ How to use it: put the most-searched wording into hooks and titles, time ideas t
 - Compliance: every rule in the compliance note and the instructions note, plus the hard rules below. Check after the humanizer pass.
 - Score each idea on the profile's `score.criteria` (1–10 each) and keep only ideas at or above `score.threshold` (38/50 by default). The CLI refuses lower scores.
 - `platforms` (when the profile lists `packs.platforms`): 1–6 keys from that list, most important first, only where the idea fits.
-- Field use (defaults; the instructions note may refine them): `hook` = the first line people see or hear; `angle` = what it is in one line; `visual` = format, shots or steps; `cta` = what the customer does next (use `studio.cta` when it fits). Language: what the instructions note says.
+- Field use (defaults; the instructions note may refine them): `hook` = the first line people see or hear; `angle` = what it is in one line; `visual` = format, shots or steps (when the format comes from a proven post, name it here with its link and numbers: the script copies that structure, never its words or footage); `cta` = what the customer does next (use `studio.cta` when it fits). Language: what the instructions note says.
 
 Write the batch to `<batch_dir>/ideas-<date>-<letter>.json` (git-ignored):
 ```json

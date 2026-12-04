@@ -104,11 +104,12 @@ def allowed_tools(cfg, job):
     cmd = lambda c: f"Bash({PY} {c} {p}:*)"  # noqa: E731
     tools = {
         "ideas": BASE + WEB + [cmd("ideas"), f"Bash({PY} search:*)"],
-        "script": BASE + WEB + [cmd("ideas")],
+        "script": BASE + WEB + [cmd("ideas"), f"Bash({PY} search:*)"],
         "notes": BASE + WEB + [cmd("notes"), cmd("ideas"), cmd("video"), cmd("check")],
         "blog": BASE + WEB + [cmd("ideas"), cmd("notes")],
         "posts": BASE + WEB + [cmd("ideas"), cmd("notes"), cmd("video"), f"Bash({PY} publish {p} plan:*)"],
-        "film": BASE + WEB + [cmd("ideas"), cmd("notes"), cmd("video"), cmd("check"), f"Bash({PY} publish {p} plan:*)"],
+        "film": BASE + WEB + [cmd("ideas"), cmd("notes"), cmd("video"), cmd("check"), f"Bash({PY} search:*)",
+                              f"Bash({PY} publish {p} plan:*)"],
     }[job]
     extra = s.get("allowed_tools") or {}
     for t in list(extra.get("all") or []) + list(extra.get(job) or []):

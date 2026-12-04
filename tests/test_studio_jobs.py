@@ -265,7 +265,10 @@ class PromptTest(Base):
         self.assertIn("Bash(python -m viral_scout check demo:*)", prompts.allowed_tools(cfg, "notes"))
         self.assertFalse([t for t in film if "publish" in t and not t.endswith(" plan:*)")])
         self.assertNotIn("Bash(npx hyperframes:*)", prompts.allowed_tools(cfg, "ideas"))
-        self.assertNotIn("Bash", " ".join(t for t in prompts.allowed_tools(cfg, "script") if "ideas" not in t))
+        script = prompts.allowed_tools(cfg, "script")
+        self.assertNotIn("Bash", " ".join(t for t in script if "ideas" not in t and "search" not in t))
+        self.assertIn("Bash(python -m viral_scout search:*)", script)  # finding the format reference
+        self.assertIn("Bash(python -m viral_scout search:*)", film)
 
 
 class ScheduleTest(Base):

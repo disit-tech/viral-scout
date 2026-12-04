@@ -12,6 +12,8 @@ Read the queue `{{queue}}` (`{{publish}} plan --days 14` prints it with the free
 
 Whatever the source: read {{perf_report}} first. Copy what the best of our own posted films did (hook type, length, format) and avoid what the weakest did; note in the script which one you learned from.
 
+Format: the script needs a `**Format from:**` line, the proven post whose structure it borrows (`/studio-video` script step 1: structure only, never its words, footage or sound). A script from the queue or the tracker without one: add it before you build the film, from a swipe note or the latest viral-scout report in `<vault>`, or `python -m viral_scout search "<words>" --profile {{profile}}`. The film follows that structure (beat order, pacing, on-screen device).
+
 ### 2. Script and facts
 - Length 35–60 s, hook in the first 2 s, one CTA (the link above with `utm_source=<platform>&utm_campaign=<slug>`, or the comment keyword).
 - Re-verify every number and claim today on the official source (WebSearch/WebFetch). A claim you cannot verify today is cut, not guessed. Every number gets its source on screen. Spoken numbers as words.

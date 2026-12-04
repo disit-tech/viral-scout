@@ -72,7 +72,8 @@ A mode not in `video.modes` is not offered. Trust videos (who we are, prices, co
 
 ## script
 
-1. Pick the topic: the argument, a swipe note, a tracker row, or the latest viral-scout ideas note (`/viral-scout <profile> analyze` output) for a proven format and hook type. Search past hits: `python -m viral_scout search "<words>"`. From a reference, decide per part what carries over: hook type, structure and editing can be adapted, the topic is swapped for ours, the words and delivery are never copied.
+1. Pick the topic: the argument, a swipe note, a tracker row, or the latest viral-scout ideas note (`/viral-scout <profile> analyze` output) for a proven format and hook type. Search past hits: `python -m viral_scout search "<words>" --profile <profile>`. From a reference, decide per part what carries over: hook type, structure and editing can be adapted, the topic is swapped for ours, the words and delivery are never copied.
+   **Copy the structure, not the content** (video playbook §13): every script borrows the structure of one proven post and names it in `**Format from:**`. Where to find one, in order: a swipe note (`status: idea`), the Outliers and Rising sections of the latest viral-scout report in the vault, `python -m viral_scout search "<words>" --profile <profile>`. Prefer posts at 3× the creator's usual or more, from our niche or one next to it; any topic works when the structure fits ours. Write down the structure in one line: the beat order, the pacing (seconds per beat), the on-screen device (a list with verdicts, a split screen, a counter, a before/after). What is taken: that structure only. What is ours: topic, every word, footage, voice, music. Copy test before approval: no phrase of 4+ words shared with the reference's hook or transcript, no frame or sound from it. No reference fits → `**Format from:** none (experiment)`, at most 1 script in 5.
 2. Facts: 1-3 primary sources (agency .gov pages, the utility, the manufacturer). WebSearch if needed. Unverifiable → cut it.
 3. Write `<script_dir>/YYYY-MM-DD-<slug>.md` in this format (the cut reads it directly):
    ```markdown
@@ -90,6 +91,7 @@ A mode not in `video.modes` is not offered. Trust videos (who we are, prices, co
    > [!important] [VERIFY] facts that can change, and when to recheck them
 
    ### 1. <Title>
+   **Format from:** <reference post URL> (<views>, <N>× the creator's usual): <its structure in one line: beats, pacing, on-screen device>. Ours: topic, words, footage, voice.
    **Alternative hooks:** (a) ... (b) ... (c) ...      ← 3 different hook types
    **Headline (frame 0):** "<≤6 words on screen, static>"
    **Hook:** "<spoken, ≤15 words>"
@@ -108,7 +110,7 @@ A mode not in `video.modes` is not offered. Trust videos (who we are, prices, co
    - Rhythm: mix line lengths (very short lines of 1-3 words between medium and long ones). Three lines of about the same length in a row → shorten one. Step lists are the exception.
    - Every caption carries the source line and the disclosure line from `studio.instructions` (or `studio.compliance`); the CTA uses `studio.cta`.
 4. Compliance step (below). Fix FIX items; rewrite anything BLOCK.
-5. Tracker row: ✍️ scripted with a link (add the row if new). In chat: the hook, the 3 alternatives, the path. Stop: the owner approves.
+5. Tracker row: ✍️ scripted with a link (add the row if new). In chat: the hook, the 3 alternatives, the format reference and the path. Not ready without a `**Format from:**` line. Stop: the owner approves.
 
 ## edit (REAL or VOICE+CARDS)
 
