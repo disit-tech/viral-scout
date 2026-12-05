@@ -9,7 +9,9 @@ status                             what's running, spend this month, the cap
   resume <platform> <campaign_id>    only if the month stays under the cap
   budget <platform> <campaign_id> <daily_usd>   only if the month stays under the cap
   site                               after the click (Google Analytics, paid.site.ga4_property): ad visits, form starts,
-                                     taps, leads per landing page and per ad, and what to fix (also part of pull)
+                                     taps, leads per landing page and per ad, and what to fix; plus behaviour from the
+                                     site's own log (paid.crm): sources compared, how far down, devices, towns, hours,
+                                     CRM leads per ad, Clarity, Meta's crawlers left out (both also part of pull)
   history                            every ad ever run (also stopped/deleted), best cost per lead first: read before new ads
   note <ad_id> "<text>"              keep the owner's verdict on an ad in the history ("ugly for ads")
   tag <ad_id> +tag -tag              fix an ad's tags (auto: service, offer, angle, voice, format); by-tag results at 10+ ads
@@ -72,8 +74,16 @@ def pull(cfg, quiet=False):
         snap["site"] = site.pull(cfg)
     except Exception as err:  # noqa: BLE001 (never fails the pull)
         snap["site"] = {"ok": False, "error": str(err)[:300]}
+    try:                                             # behaviour: the site's own event log (paid/behavior.py)
+        from . import behavior
+        snap["behavior"] = behavior.pull(cfg)
+    except Exception as err:  # noqa: BLE001 (never fails the pull)
+        snap["behavior"] = {"ok": False, "error": str(err)[:300]}
     if not quiet:
         print("  " + site_line(snap["site"]))
+        b = snap["behavior"]
+        print("  Behaviour (site's own log): " + (f"{len(b['findings'])} findings, {sum(b['crawlers'].values())} crawler visits left out"
+                                                  if b.get("ok") else b.get("error", "")))
     try:                                             # every ad ever run, for Claude's next ads (paid/history.py)
         from . import history
         history.update(cfg, snap)
@@ -372,14 +382,21 @@ def main(argv):
         print(msg)
         return code
     if cmd == "site":                               # after the click, fresh from GA4 (pull keeps it in the snapshot)
-        from . import site
+        from . import behavior, site
         d = site.pull(cfg)
+        try:
+            b = behavior.pull(cfg)
+        except Exception as err:  # noqa: BLE001
+            b = {"ok": False, "error": str(err)[:300]}
         snap = core.load(cfg)
-        if snap is not None and d.get("ok"):
-            snap["site"] = d
+        if snap is not None:
+            if d.get("ok"):
+                snap["site"] = d
+            if b.get("ok"):
+                snap["behavior"] = b
             core.save(cfg, snap)
             export(cfg)
-        print(chr(10).join(site.lines(d)))
+        print(chr(10).join(site.lines(d) + [""] + behavior.lines(b)))
         return 0
     if cmd == "history":                            # every ad ever run, best cost per lead first (read before new ads)
         from . import history

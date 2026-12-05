@@ -7,7 +7,7 @@ import { flashId } from "@/lib/flash";
 import { ago, when } from "@/lib/format";
 import { StageSplit, StageTag } from "@/components/PaidFunnel";
 import RetentionChart from "@/components/perf/RetentionChart";
-import { MANUAL_PLATFORMS, PLATFORM_NAMES, usd, type Account, type AdDiag, type AdRow, type Brief, type Campaign, type FunnelStage, type Pacing, type Paid, type PaidPlatform, type Site, type SiteNums } from "@/lib/paid-format";
+import { MANUAL_PLATFORMS, PLATFORM_NAMES, usd, type Account, type AdDiag, type AdRow, type Brief, type Campaign, type FunnelStage, type Pacing, type Paid, type PaidPlatform, type Behavior, type Site, type SiteNums } from "@/lib/paid-format";
 
 const GOALS = ["leads", "sales", "traffic", "awareness", "messages", "calls"];
 type Msg = { ok: boolean; text: string } | null;
@@ -83,6 +83,7 @@ export default function PaidView({ paid, local, diag = {} }: { paid: Paid; local
       {paid.snapshot?.pacing && !paid.snapshot.pacing.error && <PacingCard p={paid.snapshot.pacing} />}
 
       {paid.snapshot?.site && <SiteCard s={paid.snapshot.site} />}
+      {paid.snapshot?.behavior?.ok && <BehaviorCard b={paid.snapshot.behavior} />}
 
       {local && <SetupChecklist paid={paid} onRead={() => act("pull", { action: "pull" })} busy={busy} />}
 
@@ -90,12 +91,14 @@ export default function PaidView({ paid, local, diag = {} }: { paid: Paid; local
 
       <DiagCtx.Provider value={diag}>
       <SiteCtx.Provider value={paid.snapshot?.site?.ads ?? {}}>
+      <LeadsCtx.Provider value={paid.snapshot?.behavior?.leads?.by_ad ?? {}}>
       <StagesCtx.Provider value={paid.stages ?? {}}>
         {paid.platforms.map((pl) => (
           <AccountCard key={pl} platform={pl} account={paid.snapshot?.platforms[pl]} accountId={paid.accounts[pl]}
             local={local} busy={busy} act={act} />
         ))}
       </StagesCtx.Provider>
+      </LeadsCtx.Provider>
       </SiteCtx.Provider>
       </DiagCtx.Provider>
 
@@ -588,6 +591,7 @@ function PacingCard({ p }: { p: Pacing }) {
 const StagesCtx = createContext<Record<string, FunnelStage>>({});
 const DiagCtx = createContext<Record<string, AdDiag>>({});
 const SiteCtx = createContext<NonNullable<Site["ads"]>>({});
+const LeadsCtx = createContext<Record<string, number>>({});
 const pct = (a: number | null | undefined, b: number | null | undefined) => (a != null && b ? `${((a / b) * 100).toFixed(1)}%` : "—");
 /** The drill-down of one campaign: every ad with its creative and this month's numbers (from the last pull). */
 const VERDICT: Record<string, { label: string; cls: string }> = {
@@ -602,6 +606,7 @@ function AdsDetail({ c, ads, platform, local, busy, act }: {
 }) {
   const diags = useContext(DiagCtx);
   const site = useContext(SiteCtx);
+  const crmLeads = useContext(LeadsCtx);
   const linkCtr = (a: AdRow) => (a.impressions ? a.link_clicks / a.impressions : 0);   // Meta's ctr counts every click (likes, "see more")
   const perView = (a: AdRow) => (a.landing_page_views ? a.spend / a.landing_page_views : null);
   const live = ads.filter((a) => a.running);
@@ -648,7 +653,7 @@ function AdsDetail({ c, ads, platform, local, busy, act }: {
                   <tr><td className="text-muted">reach</td><td className="text-right">{n(a.reach)}</td><td className="pl-3 text-muted">frequency</td><td className="text-right">{a.frequency || "—"}</td></tr>
                 </tbody>
               </table>
-              <AfterClick s={site[a.id]} />
+              <AfterClick s={site[a.id]} crm={crmLeads[a.id]} />
               <Diagnosis d={diags[a.id]} />
               <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px]">
                 {a.facebook_url && <a href={a.facebook_url} target="_blank" rel="noreferrer" className="rounded-full border border-line px-2 py-0.5 text-rise hover:bg-panel-2" title="The ad's post on your Page: comments and reactions">on Facebook ↗</a>}
@@ -669,8 +674,8 @@ function AdsDetail({ c, ads, platform, local, busy, act }: {
 }
 
 /** This ad's visitors on the site (GA4, matched by utm_content = the ad id). Nothing when the ad's link has no utm_content. */
-function AfterClick({ s }: { s?: SiteNums & { pages: Record<string, number> } }) {
-  if (!s || !s.sessions) return null;
+function AfterClick({ s, crm }: { s?: SiteNums & { pages: Record<string, number> }; crm?: number }) {
+  if (!s || !s.sessions) return crm ? <div className="mt-2 rounded-lg bg-panel-2 px-2.5 py-1.5 text-[11px] font-semibold text-above">{crm} leads in the CRM from this ad (28 days)</div> : null;
   const page = Object.keys(s.pages)[0];
   return (
     <div className="mt-2 rounded-lg bg-panel-2 px-2.5 py-1.5 text-[11px]">
@@ -679,6 +684,7 @@ function AfterClick({ s }: { s?: SiteNums & { pages: Record<string, number> } })
       <span className={s.starts ? "" : "text-mega"}>{s.starts} form starts</span> · {s.contacts} phone/text taps ·{" "}
       <span className={s.leads ? "font-semibold text-above" : ""}>{s.leads} leads</span>
       {page && <span className="text-muted"> → {page}</span>}
+      {crm ? <span className="font-semibold text-above"> · {crm} leads in the CRM</span> : null}
     </div>
   );
 }
@@ -741,6 +747,87 @@ function SiteCard({ s }: { s: Site }) {
       <p className="mt-2 text-[11px] text-muted">
         Key events in GA4: {s.key_events == null ? "unknown" : s.key_events.join(", ") || "none"}. Each ad&apos;s own numbers are on its card
         below (matched by utm_content = the ad id).
+      </p>
+    </section>
+  );
+}
+
+const pc = (v: number | null | undefined) => (v == null ? "—" : `${Math.round(v * 100)}%`);
+
+/** Behaviour on the site from its own event log (paid/behavior.py): sources compared, how far down the page ad visitors
+ *  get, devices / towns / hours, Clarity. Meta's data-center crawlers are left out (they fetch every ad's page). */
+function BehaviorCard({ b }: { b: Behavior }) {
+  const a = b.ads!;
+  const crawled = Object.values(b.crawlers ?? {}).reduce((x, y) => x + y, 0);
+  const hours = Object.entries(a.hours).sort((x, y) => y[1] - x[1]).slice(0, 4);
+  const c = b.clarity;
+  return (
+    <section className="rounded-2xl border border-line bg-panel p-4">
+      <div className="flex flex-wrap items-baseline gap-2">
+        <h2 className="font-semibold">How visitors behave</h2>
+        <span className="text-xs text-muted">the site&apos;s own log, {b.since} to {b.until}; {crawled} crawler / foreign visits left out
+          ({b.crawlers?.facebook ?? 0} of them &quot;from Facebook&quot;: Meta&apos;s data centers)</span>
+      </div>
+      {(b.findings ?? []).length > 0 && (
+        <ul className="mt-3 space-y-1.5 text-sm">
+          {b.findings!.map((f) => (
+            <li key={f.title} className="flex gap-2">
+              <span className={`flex-none font-bold ${LEVEL[f.level].cls}`}>{LEVEL[f.level].mark}</span>
+              <span><span className="font-medium">{f.title}</span> <span className="text-muted">· {f.evidence}.</span> {f.fix}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <h3 className="mt-4 text-sm font-medium">Where visitors come from, and who acts</h3>
+      <table className="mt-1 w-full text-left text-xs">
+        <thead className="text-muted"><tr><th className="py-1 pr-3">source</th><th className="pr-3 text-right">visits</th><th className="pr-3 text-right">on a phone</th>
+          <th className="pr-3 text-right">pages</th><th className="pr-3 text-right">engaged</th><th className="pr-3 text-right">saw the form</th>
+          <th className="pr-3 text-right">started</th><th className="pr-3 text-right">sent</th><th className="text-right">call/text taps</th></tr></thead>
+        <tbody>
+          {(b.sources ?? []).slice(0, 8).map((s) => (
+            <tr key={s.source} className="border-t border-line">
+              <td className="py-1 pr-3">{s.source}</td><td className="pr-3 text-right">{s.visits}</td><td className="pr-3 text-right">{pc(s.mobile)}</td>
+              <td className="pr-3 text-right">{s.pages.toFixed(1)}</td><td className="pr-3 text-right">{pc(s.engaged)}</td>
+              <td className="pr-3 text-right">{pc(s.reached_form)}</td><td className="pr-3 text-right">{s.started}</td>
+              <td className={`pr-3 text-right ${s.sent ? "font-semibold text-above" : ""}`}>{s.sent}</td><td className="text-right">{s.tapped}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {a.pages.length > 0 && (
+        <>
+          <h3 className="mt-4 text-sm font-medium">How far down the page Facebook/Instagram visitors get</h3>
+          <div className="mt-1 grid gap-3 md:grid-cols-2">
+            {a.pages.slice(0, 4).map((p) => (
+              <div key={p.page} className="rounded-lg bg-panel-2 p-2.5 text-xs">
+                <div className="flex justify-between"><span className="font-medium">{p.page}</span><span className="text-muted">{p.visits} visits</span></div>
+                <div className="mt-0.5 text-muted">
+                  <span className={p.saw_nothing >= 0.5 ? "text-mega" : ""}>{pc(p.saw_nothing)} left before scrolling</span> ·{" "}
+                  <span className={p.reached_form < 0.3 ? "text-mega" : "text-above"}>{pc(p.reached_form)} saw the form</span>
+                </div>
+                {p.sections.slice(0, 6).map((x) => (
+                  <div key={x.section} className="mt-1 flex items-center gap-2">
+                    <span className="w-28 truncate text-muted">{x.section}</span>
+                    <div className="h-1.5 flex-1 rounded-full bg-panel"><div className="h-full rounded-full bg-accent" style={{ width: `${x.share * 100}%` }} /></div>
+                    <span className="w-9 text-right">{pc(x.share)}</span>
+                  </div>
+                ))}
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+      <div className="mt-4 grid gap-3 text-xs sm:grid-cols-3">
+        <div><div className="text-muted">Facebook/Instagram visitors' devices</div>
+          {Object.entries(a.devices).map(([k, v]) => `${k} ${v}`).join(" · ") || "—"}
+          {a.returning != null && <div className="text-muted">returning: {pc(a.returning)}</div>}</div>
+        <div><div className="text-muted">Their towns {a.geo.in_area_share != null && `(in the service area: ${pc(a.geo.in_area_share)})`}</div>
+          {a.geo.towns.slice(0, 8).map((t) => <span key={t.town} className={t.in_area === false ? "text-muted" : t.in_area ? "text-above" : ""}>{t.town} {t.visits}{t.in_area === false ? " ✗" : t.in_area ? " ✓" : ""} · </span>)}</div>
+        <div><div className="text-muted">Busiest hours (local)</div>{hours.map(([h, n]) => `${h}:00 (${n})`).join(" · ") || "—"}</div>
+      </div>
+      <p className="mt-3 text-[11px] text-muted">
+        Leads in the CRM: {b.leads?.all ?? 0} ({b.leads?.meta ?? 0} from Meta ads).
+        {c && ` Clarity (whole site, ${c.sessions} sessions): ${c.rage} with rage clicks, ${c.dead} with dead clicks, ${c.quickback} quick backs, scroll depth ${c.scroll_depth ?? "—"}%, ${pc(c.in_app)} in an in-app browser.`}
       </p>
     </section>
   );

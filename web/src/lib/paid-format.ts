@@ -68,13 +68,23 @@ export type Site = { ok: boolean; error?: string; missing?: string; property?: s
   ads?: Record<string, SiteNums & { campaign: string; pages: Record<string, number> }>;
   key_events?: string[] | null; findings?: SiteFinding[] };
 
+/** Behaviour on the site from its own event log (viral_scout/paid/behavior.py); Meta's crawlers left out. */
+export type Behavior = { ok: boolean; error?: string; since?: string; until?: string; crawlers?: Record<string, number>;
+  sources?: { source: string; visits: number; mobile: number; pages: number; engaged: number; reached_form: number; started: number; sent: number; tapped: number }[];
+  ads?: { visits: number; returning: number | null; devices: Record<string, number>; hours: Record<string, number>;
+    pages: { page: string; visits: number; reached_form: number; saw_nothing: number; sections: { section: string; share: number }[] }[];
+    geo: { towns: { town: string; visits: number; in_area: boolean | null }[]; in_area_share: number | null } };
+  leads?: { all: number; meta: number; by_ad: Record<string, number>; by_page: Record<string, number> };
+  clarity?: { sessions: number; rage: number; dead: number; quickback: number; errors: number; scroll_depth: number | null; in_app: number } | null;
+  findings?: SiteFinding[] };
+
 export type Paid = {
   economics?: Economics;
   limits?: Limits;
   /** paid.benchmarks in the profile: overrides of web/src/lib/economics.ts DEFAULT_BENCH, and where they came from. */
   benchmarks?: { source?: string; values?: Record<string, Record<string, number | string>> }; stages?: Record<string, FunnelStage>;
   profile: string; cap: number; platforms: PaidPlatform[]; accounts: Partial<Record<PaidPlatform, string>>; brief: Brief;
-  snapshot: { pulled: string; platforms: Partial<Record<PaidPlatform | "manual", Account>>; pacing?: Pacing; site?: Site } | null;
+  snapshot: { pulled: string; platforms: Partial<Record<PaidPlatform | "manual", Account>>; pacing?: Pacing; site?: Site; behavior?: Behavior } | null;
   month: { spent: number; running: number; projected: number; days_left: number; check: string;
     rows: { platform: string; campaign: string; id: string; to_spend: number }[] };
   log: LogRow[];

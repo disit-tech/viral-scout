@@ -65,7 +65,13 @@ conversion and cost per step, SMART growth points), use the growth audit in `str
    that page's first screen. A ✗ on measurement ("Google Analytics doesn't count leads", "Nobody from the ads reaches
    the form") goes first in the report to the owner: more spend can't fix a page that doesn't convert, so say so before
    proposing a budget. Every ad's link carries the UTM convention below (utm_content={{ad.id}}), or its visits can't be
-   matched to it next time. In a live session the `analytics-mcp` connector can dig further (events by page, by day).
+   matched to it next time. The same command prints **behaviour** from the site's own log (`paid.crm`), with Meta's
+   data-center crawlers left out: which sources bring people who act (send, tap), how far down each landing page ad
+   visitors get (sections seen, "left before scrolling", "saw the form"), devices, towns vs `paid.site.towns`, busiest
+   hours, CRM leads per ad (`utm_content`). Use it: write for a phone in the Facebook app when most are mobile, put the
+   offer and next step in the first screen when most leave before scrolling, tighten locations when many are out of
+   area, schedule around the busiest hours, and judge ads by CRM leads per ad, never by Meta's link clicks (crawlers
+   count there). In a live session the `analytics-mcp` connector can dig further (events by page, by day).
 3. **Context** (read, don't run paid tools): MCP `viral-scout` → `ads_results` (competitors' long-running angles,
    offers, hooks), `demand_results` (what people search now, start-posting-by dates), `perf_results` (own ads:
    CTR, CPA, fatigue). The business: `profiles/<profile>.yaml` (`business`, `studio`) and its vault notes.

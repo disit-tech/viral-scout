@@ -219,6 +219,28 @@ the site, so `paid <profile> pull` also reads the business's GA4 property (`paid
   landing pages that lose people (under 15 s and under 40% engaged, 5+ visits), the page that holds attention best,
   mixed `utm_medium` on one source, a large share of untagged social visits.
 
+**Behaviour** (`viral_scout/paid/behavior.py`) reads the site's own event log through the same read-only `paid.crm`
+connection as Pacing (grouped counts only: no IPs, user agents or per-person rows leave it). It sees visitors whose
+browser blocks Google, and more of each visit:
+
+- every source compared (Facebook, Google, ChatGPT, direct…): visits, share on a phone, pages, engaged, saw the form
+  section, started, sent, call/text taps;
+- for Facebook/Instagram visitors: per landing page, the share that saw each `<section id>` ("how far down"), left
+  before scrolling, saw the quote/contact section; devices, returning visitors, busiest hours (the profile's time zone),
+  towns against `paid.site.towns`;
+- CRM leads per ad (`Lead.utmContent`) and per landing page; Clarity's site-wide numbers when the site syncs them
+  (rage / dead clicks, quick backs, scroll depth, in-app browsers).
+
+**Meta's crawlers are left out.** Meta fetches every ad's landing page from its data centers (Prineville, Luleå, Clonee,
+Fort Worth, Forest City, Altoona…) with ordinary browser user agents, so they look like Facebook visitors. On
+2026-12-04 they were 68 of 92 "Facebook visits" for one business. Visits from those towns or from outside
+`paid.site.country` (default US) are counted apart; `paid.site.crawler_towns` overrides the list.
+
+```yaml
+paid:
+  site: {ga4_property: "123456789", towns: [Springfield, Shelbyville], country: US}
+```
+
 The Campaigns page shows it as **After the click** with the findings, plus each ad's own site numbers on its card. The
 `/ads` skill reads it before every new ad (step 2b): it picks the landing page and puts measurement fixes before any
 budget. Sign-in: the `gcloud auth application-default login` above (no new key). Without a property or a sign-in the
