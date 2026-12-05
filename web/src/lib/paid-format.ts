@@ -58,13 +58,23 @@ export type Economics = { avg_order_value?: number; gross_margin?: number; ltv?:
 export type Limits = Partial<Record<"max_cpa_first_order" | "break_even_roas" | "max_cac_lifetime" | "target_cac_3to1" | "max_cpl"
   | "max_cpl_first_order" | "max_cac_payback" | "target_cpa", number>>;
 export type FunnelStage = "tofu" | "mofu" | "bofu";
+/** After the click: what people from the ads do on the site (GA4, viral_scout/paid/site.py), last 28 days. */
+export type SiteNums = { sessions: number; engaged: number; seconds: number; starts: number; contacts: number; leads: number;
+  engaged_rate: number | null; avg_seconds: number | null };
+export type SiteFinding = { level: "fix" | "watch" | "good"; title: string; evidence: string; fix: string };
+export type Site = { ok: boolean; error?: string; missing?: string; property?: string; since?: string; until?: string;
+  totals?: Record<"paid" | "social_untagged" | "other", SiteNums>;
+  pages?: (SiteNums & { page: string })[];
+  ads?: Record<string, SiteNums & { campaign: string; pages: Record<string, number> }>;
+  key_events?: string[] | null; findings?: SiteFinding[] };
+
 export type Paid = {
   economics?: Economics;
   limits?: Limits;
   /** paid.benchmarks in the profile: overrides of web/src/lib/economics.ts DEFAULT_BENCH, and where they came from. */
   benchmarks?: { source?: string; values?: Record<string, Record<string, number | string>> }; stages?: Record<string, FunnelStage>;
   profile: string; cap: number; platforms: PaidPlatform[]; accounts: Partial<Record<PaidPlatform, string>>; brief: Brief;
-  snapshot: { pulled: string; platforms: Partial<Record<PaidPlatform | "manual", Account>>; pacing?: Pacing } | null;
+  snapshot: { pulled: string; platforms: Partial<Record<PaidPlatform | "manual", Account>>; pacing?: Pacing; site?: Site } | null;
   month: { spent: number; running: number; projected: number; days_left: number; check: string;
     rows: { platform: string; campaign: string; id: string; to_spend: number }[] };
   log: LogRow[];

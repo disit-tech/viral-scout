@@ -58,6 +58,14 @@ conversion and cost per step, SMART growth points), use the growth audit in `str
    creative the owner rejected there. Its "By tag" block (from 10 ads with 1,000+ impressions) says which services,
    offers and angles bring leads cheapest: lead with those. When the owner rejects or deletes an ad, keep why:
    `paid <profile> note <ad_id> "<their words>"`; fix a wrong auto tag with `paid <profile> tag <ad_id> +x -y`.
+2b. **After the click:** `python -m viral_scout paid <profile> site` (Google Analytics, last 28 days; needs
+   `paid.site.ga4_property`): ad visits, form starts, phone/text taps and leads per landing page and per ad
+   (utm_content = ad id), and ✗ / ! / ✓ findings. It decides the plan: send each ad to the landing page that holds
+   attention best for that service (✓), never to a page marked "loses people"; make the ad's headline and offer match
+   that page's first screen. A ✗ on measurement ("Google Analytics doesn't count leads", "Nobody from the ads reaches
+   the form") goes first in the report to the owner: more spend can't fix a page that doesn't convert, so say so before
+   proposing a budget. Every ad's link carries the UTM convention below (utm_content={{ad.id}}), or its visits can't be
+   matched to it next time. In a live session the `analytics-mcp` connector can dig further (events by page, by day).
 3. **Context** (read, don't run paid tools): MCP `viral-scout` → `ads_results` (competitors' long-running angles,
    offers, hooks), `demand_results` (what people search now, start-posting-by dates), `perf_results` (own ads:
    CTR, CPA, fatigue). The business: `profiles/<profile>.yaml` (`business`, `studio`) and its vault notes.

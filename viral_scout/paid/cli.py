@@ -8,6 +8,8 @@ status                             what's running, spend this month, the cap
   pause  <platform> <campaign_id>    always allowed (an ad id pauses just that ad)
   resume <platform> <campaign_id>    only if the month stays under the cap
   budget <platform> <campaign_id> <daily_usd>   only if the month stays under the cap
+  site                               after the click (Google Analytics, paid.site.ga4_property): ad visits, form starts,
+                                     taps, leads per landing page and per ad, and what to fix (also part of pull)
   history                            every ad ever run (also stopped/deleted), best cost per lead first: read before new ads
   note <ad_id> "<text>"              keep the owner's verdict on an ad in the history ("ugly for ads")
   tag <ad_id> +tag -tag              fix an ad's tags (auto: service, offer, angle, voice, format); by-tag results at 10+ ads
@@ -65,6 +67,13 @@ def pull(cfg, quiet=False):
         snap["pacing"] = pacing.compute(cfg)
     except Exception as err:  # noqa: BLE001
         snap["pacing"] = {"error": str(err)[:300]}
+    try:                                             # after the click: GA4 per landing page and per ad (paid/site.py)
+        from . import site
+        snap["site"] = site.pull(cfg)
+    except Exception as err:  # noqa: BLE001 (never fails the pull)
+        snap["site"] = {"ok": False, "error": str(err)[:300]}
+    if not quiet:
+        print("  " + site_line(snap["site"]))
     try:                                             # every ad ever run, for Claude's next ads (paid/history.py)
         from . import history
         history.update(cfg, snap)
@@ -74,6 +83,15 @@ def pull(cfg, quiet=False):
     core.save(cfg, snap)
     export(cfg)
     return snap
+
+
+def site_line(d):
+    if not d.get("ok"):
+        return f"Site (Google Analytics): {d.get('error', '')}"
+    t = d["totals"]["paid"]
+    fixes = sum(1 for f in d["findings"] if f["level"] == "fix")
+    return (f"Site (Google Analytics): {int(t['sessions'])} ad visits, {int(t['starts'])} form starts, "
+            f"{int(t['contacts'])} taps, {int(t['leads'])} leads" + (f", {fixes} to fix" if fixes else ""))
 
 
 def _limits(econ):
@@ -353,6 +371,16 @@ def main(argv):
         code, msg = change(cfg, cmd, args[0], args[1], float(args[2]) if cmd == "budget" else None, by)
         print(msg)
         return code
+    if cmd == "site":                               # after the click, fresh from GA4 (pull keeps it in the snapshot)
+        from . import site
+        d = site.pull(cfg)
+        snap = core.load(cfg)
+        if snap is not None and d.get("ok"):
+            snap["site"] = d
+            core.save(cfg, snap)
+            export(cfg)
+        print(chr(10).join(site.lines(d)))
+        return 0
     if cmd == "history":                            # every ad ever run, best cost per lead first (read before new ads)
         from . import history
         print(history.summary(cfg))

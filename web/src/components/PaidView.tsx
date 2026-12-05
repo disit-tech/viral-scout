@@ -7,7 +7,7 @@ import { flashId } from "@/lib/flash";
 import { ago, when } from "@/lib/format";
 import { StageSplit, StageTag } from "@/components/PaidFunnel";
 import RetentionChart from "@/components/perf/RetentionChart";
-import { MANUAL_PLATFORMS, PLATFORM_NAMES, usd, type Account, type AdDiag, type AdRow, type Brief, type Campaign, type FunnelStage, type Pacing, type Paid, type PaidPlatform } from "@/lib/paid-format";
+import { MANUAL_PLATFORMS, PLATFORM_NAMES, usd, type Account, type AdDiag, type AdRow, type Brief, type Campaign, type FunnelStage, type Pacing, type Paid, type PaidPlatform, type Site, type SiteNums } from "@/lib/paid-format";
 
 const GOALS = ["leads", "sales", "traffic", "awareness", "messages", "calls"];
 type Msg = { ok: boolean; text: string } | null;
@@ -82,17 +82,21 @@ export default function PaidView({ paid, local, diag = {} }: { paid: Paid; local
 
       {paid.snapshot?.pacing && !paid.snapshot.pacing.error && <PacingCard p={paid.snapshot.pacing} />}
 
+      {paid.snapshot?.site && <SiteCard s={paid.snapshot.site} />}
+
       {local && <SetupChecklist paid={paid} onRead={() => act("pull", { action: "pull" })} busy={busy} />}
 
       <AskClaude paid={paid} local={local} busy={busy} onAsk={(extra) => act("ask", { action: "ask", extra })} />
 
       <DiagCtx.Provider value={diag}>
+      <SiteCtx.Provider value={paid.snapshot?.site?.ads ?? {}}>
       <StagesCtx.Provider value={paid.stages ?? {}}>
         {paid.platforms.map((pl) => (
           <AccountCard key={pl} platform={pl} account={paid.snapshot?.platforms[pl]} accountId={paid.accounts[pl]}
             local={local} busy={busy} act={act} />
         ))}
       </StagesCtx.Provider>
+      </SiteCtx.Provider>
       </DiagCtx.Provider>
 
       <StageSplit paid={paid} />
@@ -583,6 +587,7 @@ function PacingCard({ p }: { p: Pacing }) {
 
 const StagesCtx = createContext<Record<string, FunnelStage>>({});
 const DiagCtx = createContext<Record<string, AdDiag>>({});
+const SiteCtx = createContext<NonNullable<Site["ads"]>>({});
 const pct = (a: number | null | undefined, b: number | null | undefined) => (a != null && b ? `${((a / b) * 100).toFixed(1)}%` : "—");
 /** The drill-down of one campaign: every ad with its creative and this month's numbers (from the last pull). */
 const VERDICT: Record<string, { label: string; cls: string }> = {
@@ -596,6 +601,7 @@ function AdsDetail({ c, ads, platform, local, busy, act }: {
   c: Campaign; ads: AdRow[]; platform: PaidPlatform; local: boolean; busy: string; act: (key: string, body: object) => void;
 }) {
   const diags = useContext(DiagCtx);
+  const site = useContext(SiteCtx);
   const linkCtr = (a: AdRow) => (a.impressions ? a.link_clicks / a.impressions : 0);   // Meta's ctr counts every click (likes, "see more")
   const perView = (a: AdRow) => (a.landing_page_views ? a.spend / a.landing_page_views : null);
   const live = ads.filter((a) => a.running);
@@ -642,6 +648,7 @@ function AdsDetail({ c, ads, platform, local, busy, act }: {
                   <tr><td className="text-muted">reach</td><td className="text-right">{n(a.reach)}</td><td className="pl-3 text-muted">frequency</td><td className="text-right">{a.frequency || "—"}</td></tr>
                 </tbody>
               </table>
+              <AfterClick s={site[a.id]} />
               <Diagnosis d={diags[a.id]} />
               <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px]">
                 {a.facebook_url && <a href={a.facebook_url} target="_blank" rel="noreferrer" className="rounded-full border border-line px-2 py-0.5 text-rise hover:bg-panel-2" title="The ad's post on your Page: comments and reactions">on Facebook ↗</a>}
@@ -658,6 +665,84 @@ function AdsDetail({ c, ads, platform, local, busy, act }: {
         })}
       </div>
     </div>
+  );
+}
+
+/** This ad's visitors on the site (GA4, matched by utm_content = the ad id). Nothing when the ad's link has no utm_content. */
+function AfterClick({ s }: { s?: SiteNums & { pages: Record<string, number> } }) {
+  if (!s || !s.sessions) return null;
+  const page = Object.keys(s.pages)[0];
+  return (
+    <div className="mt-2 rounded-lg bg-panel-2 px-2.5 py-1.5 text-[11px]">
+      <span className="text-muted">On the site, last 28 days: </span>
+      {s.sessions} visits · {s.avg_seconds != null ? `${Math.round(s.avg_seconds)} s` : "—"} each ·{" "}
+      <span className={s.starts ? "" : "text-mega"}>{s.starts} form starts</span> · {s.contacts} phone/text taps ·{" "}
+      <span className={s.leads ? "font-semibold text-above" : ""}>{s.leads} leads</span>
+      {page && <span className="text-muted"> → {page}</span>}
+    </div>
+  );
+}
+
+const LEVEL = { fix: { mark: "✗", cls: "text-mega" }, watch: { mark: "!", cls: "text-viral" }, good: { mark: "✓", cls: "text-above" } };
+
+/** After the click: ad visitors per landing page and what to fix (GA4, `paid <profile> site`). The ad platforms stop at
+ *  the click; this is where a click turns into a lead or doesn't. */
+function SiteCard({ s }: { s: Site }) {
+  if (!s.ok || !s.totals) {
+    return (
+      <section className="rounded-2xl border border-line bg-panel p-4 text-sm">
+        <h2 className="font-semibold">After the click</h2>
+        <p className="mt-1 text-muted">Google Analytics not read: {s.error}. Set <code>paid.site.ga4_property</code> in the profile
+          (GA4 → Admin → Property details) and sign in for the analytics connector (Setup checklist below).</p>
+      </section>
+    );
+  }
+  const t = s.totals.paid, u = s.totals.social_untagged;
+  const pct = (v: number | null) => (v == null ? "—" : `${Math.round(v * 100)}%`);
+  return (
+    <section className="rounded-2xl border border-line bg-panel p-4">
+      <div className="flex flex-wrap items-baseline gap-2">
+        <h2 className="font-semibold">After the click</h2>
+        <span className="text-xs text-muted">Google Analytics, {s.since} to {s.until}: what people from the ads do on the site</span>
+      </div>
+      <div className="mt-3 grid gap-3 sm:grid-cols-5">
+        <Stat label="ad visits" value={String(t.sessions)} hint={u.sessions ? `+${u.sessions} social visits without UTMs` : undefined} />
+        <Stat label="engaged" value={pct(t.engaged_rate)} />
+        <Stat label="form starts" value={String(t.starts)} warn={t.sessions >= 20 && !t.starts} />
+        <Stat label="phone / text taps" value={String(t.contacts)} />
+        <Stat label="leads" value={String(t.leads)} warn={t.sessions >= 20 && !t.leads} />
+      </div>
+      {(s.findings ?? []).length > 0 && (
+        <ul className="mt-3 space-y-1.5 text-sm">
+          {s.findings!.map((f) => (
+            <li key={f.title} className="flex gap-2">
+              <span className={`flex-none font-bold ${LEVEL[f.level].cls}`}>{LEVEL[f.level].mark}</span>
+              <span><span className="font-medium">{f.title}</span> <span className="text-muted">· {f.evidence}.</span> {f.fix}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {(s.pages ?? []).length > 0 && (
+        <table className="mt-3 w-full text-left text-xs">
+          <thead className="text-muted"><tr><th className="py-1 pr-3">landing page</th><th className="pr-3 text-right">ad visits</th>
+            <th className="pr-3 text-right">engaged</th><th className="pr-3 text-right">avg time</th><th className="pr-3 text-right">form starts</th>
+            <th className="pr-3 text-right">taps</th><th className="text-right">leads</th></tr></thead>
+          <tbody>
+            {s.pages!.slice(0, 10).map((p) => (
+              <tr key={p.page} className="border-t border-line">
+                <td className="py-1 pr-3">{p.page}</td><td className="pr-3 text-right">{p.sessions}</td><td className="pr-3 text-right">{pct(p.engaged_rate)}</td>
+                <td className="pr-3 text-right">{p.avg_seconds != null ? `${Math.round(p.avg_seconds)} s` : "—"}</td>
+                <td className="pr-3 text-right">{p.starts}</td><td className="pr-3 text-right">{p.contacts}</td><td className="text-right">{p.leads}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      <p className="mt-2 text-[11px] text-muted">
+        Key events in GA4: {s.key_events == null ? "unknown" : s.key_events.join(", ") || "none"}. Each ad&apos;s own numbers are on its card
+        below (matched by utm_content = the ad id).
+      </p>
+    </section>
   );
 }
 

@@ -173,6 +173,8 @@ Google's server (`analytics-mcp`, PyPI, Apache 2.0) is installed in its own envi
 gcloud auth application-default login --scopes https://www.googleapis.com/auth/analytics.readonly,https://www.googleapis.com/auth/cloud-platform
 ```
 
+The dashboard reads GA4 too, with the same sign-in (official Data API + Admin API, read-only): see **After the click** below.
+
 ### Audit
 
 `/ads <profile> audit` runs a read-only checklist (`.claude/skills/ads/audit.md`, condensed from the MIT-licensed claude-ads control catalogs): measurement first (pixels, server-side events, no double counting, the real lead event, UTMs, platform vs GA4 vs real leads), then Meta, Google and TikTok structure, creative, audiences, bidding and budget. Every check is pass / fail / unknown / n/a with its evidence; the 3 most important fixes come first; the result goes to the vault.
@@ -196,11 +198,31 @@ paid:
     offer: "free outage checklist"
     landing: https://example.com/checklist
     notes: "never mention prices"
+  site: {ga4_property: "123456789"}   # optional: GA4 property id → After the click (lead_events / contact_events override the names)
   stages:                       # optional: funnel stage per campaign (id or exact name), when the guess is wrong
     "Spring retargeting": mofu  # tofu | mofu | bofu
 ```
 
 Edit it on the Paid ads page (**Brief, cap and accounts**). Meta and TikTok ids fall back to `perf.meta_ad_account_id` / `perf.tiktok_advertiser_id`.
+
+## After the click (Google Analytics)
+
+The ad platforms stop counting at the click (or the landing page view). Whether that visit becomes a lead happens on
+the site, so `paid <profile> pull` also reads the business's GA4 property (`paid.site.ga4_property`), last 28 days, and
+`paid <profile> site` prints it fresh:
+
+- **ad visits** (utm_medium containing `paid`, or `cpc`), engaged rate, average time, **form starts**
+  (`form_start`), **phone/text taps** (`click_to_call`, `click_to_text`, `contact`) and **leads** (`generate_lead`,
+  `book_appointment`, `form_submit`), per landing page and per ad (`utm_content` = the ad id, see the UTM convention);
+- social visits **without UTMs** (a Facebook/Instagram referral: in-app browsers often drop the parameters);
+- findings, most important first: no lead event marked as a GA4 key event, ads whose visitors never start the form,
+  landing pages that lose people (under 15 s and under 40% engaged, 5+ visits), the page that holds attention best,
+  mixed `utm_medium` on one source, a large share of untagged social visits.
+
+The Campaigns page shows it as **After the click** with the findings, plus each ad's own site numbers on its card. The
+`/ads` skill reads it before every new ad (step 2b): it picks the landing page and puts measurement fixes before any
+budget. Sign-in: the `gcloud auth application-default login` above (no new key). Without a property or a sign-in the
+pull just notes it.
 
 ## The cap
 
