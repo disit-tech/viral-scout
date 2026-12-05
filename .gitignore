@@ -6,6 +6,7 @@ __pycache__/
 profiles/*.yaml
 !profiles/_template.yaml
 !profiles/example-*.yaml
+profiles/*.yaml.bak*
 viral_scout/publish/node/out/
 .venv-video/
 .venv-voice/
