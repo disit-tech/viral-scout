@@ -74,6 +74,11 @@ A mode not in `video.modes` is not offered. Trust videos (who we are, prices, co
 
 1. Pick the topic: the argument, a swipe note, a tracker row, or the latest viral-scout ideas note (`/viral-scout <profile> analyze` output) for a proven format and hook type. Search past hits: `python -m viral_scout search "<words>" --profile <profile>`. From a reference, decide per part what carries over: hook type, structure and editing can be adapted, the topic is swapped for ours, the words and delivery are never copied.
    **Copy the structure, not the content** (video playbook §13, Reels rules): every short-video script (Reels, Shorts, TikTok) borrows the structure of one proven short video, a reel first, and names it in `**Format from:**`. Not for LinkedIn text posts, carousels or blogs. Where to find one, in order: a swipe note (`status: idea`), the Outliers and Rising sections of the latest viral-scout report in the vault, `python -m viral_scout search "<words>" --profile <profile>`. Prefer Instagram reels at 3× the creator's usual or more (Shorts or TikTok when no reel fits), from our niche or one next to it; any topic works when the structure fits ours. Write down the structure in one line: the beat order, the pacing (seconds per beat), the on-screen device (a list with verdicts, a split screen, a counter, a before/after). What is taken: that structure only. What is ours: topic, every word, footage, voice, music. Copy test before approval: no phrase of 4+ words shared with the reference's hook or transcript, no frame or sound from it. No reference fits → `**Format from:** none (experiment)`, at most 1 script in 5.
+   **Pick the copy formula** for the hook-to-CTA arc (vault `shared/reference/2026-12-04-same-mug-three-ads-reel-review.md`). Same product, different sell, so choose on purpose and name it in `**Formula:**`:
+   - **PAS** (problem → agitate → solution) sells the pain to avoid. People weigh a loss more than an equal gain, so it usually moves fastest. Default for `leads`: the problem the viewer has at home → what it costs them if left (true and sourced, never fear or scare lines) → the fix, the check, `studio.cta`.
+   - **BAB** (before → after → bridge) sells the life after. The viewer pictures themselves with the result, which makes the job feel already theirs. Default for remodels and `trust`: the old room or the bill → living with the finished result → how we get you there.
+   - **AIDA** (attention → interest → desire → action) sells the pleasure, the reward. Fits `views` and new or nice-to-have things: a strong hook, the one interesting fact, why you'd want it, one next step.
+   Write the body in the formula's order, one beat per part, without naming the formula on screen.
 2. Facts: 1-3 primary sources (agency .gov pages, the utility, the manufacturer). WebSearch if needed. Unverifiable → cut it.
 3. Write `<script_dir>/YYYY-MM-DD-<slug>.md` in this format (the cut reads it directly):
    ```markdown
@@ -92,6 +97,7 @@ A mode not in `video.modes` is not offered. Trust videos (who we are, prices, co
 
    ### 1. <Title>
    **Format from:** <reference post URL> (<views>, <N>× the creator's usual): <its structure in one line: beats, pacing, on-screen device>. Ours: topic, words, footage, voice.
+   **Formula:** PAS | BAB | AIDA: <one line: the pain, the after, or the reward this video sells>
    **Alternative hooks:** (a) ... (b) ... (c) ...      ← 3 different hook types
    **Headline (frame 0):** "<≤6 words on screen, static>"
    **Hook:** "<spoken, ≤15 words>"
