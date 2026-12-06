@@ -37,8 +37,8 @@ The [opt-in usage stats](telemetry.md) users send are stored by the telemetry se
 ```
 <stats_dir>/summary.md                        last 30 days: installs, runs per command, success, errors, OS
 <stats_dir>/events/YYYY-MM.md                 every event of the month
-<stats_dir>/profiles/<install>-<profile>.md   the latest shared profile YAML and top results (opt-in level 2)
-<stats_dir>/changes/<install>/<date>-<id>.md  each shared diff (opt-in level 3)
+<stats_dir>/profiles/<install>-<profile>.md   the latest shared profile YAML and top results (empty: that level is off for now)
+<stats_dir>/changes/<install>/<date>-<id>.md  each shared diff (empty: that level is off for now)
 ```
 
 The default `stats_dir` is `${OBSIDIAN_VAULT}/shared/viral-scout-usage`, or `reports/usage` without a vault. A file is only rewritten when its content changed. This needs `TELEMETRY_DB_URL` and `TELEMETRY_DB_TOKEN` in `.env`.

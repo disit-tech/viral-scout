@@ -42,6 +42,9 @@ from .config import ROOT
 STATE = ROOT / "data" / "telemetry.json"
 DEFAULT_URL = "https://viral-scout-telemetry.vercel.app/api/event"
 MAX_DIFF = 200_000
+# The profile-contents and code-change levels are switched off for now (owner, 2026-12-06): never asked, never
+# sent, even if data/telemetry.json or an env var says yes. The code stays so they can come back with one flag.
+EXTRA_LEVELS_ACTIVE = False
 LEVELS = {
     "share_profiles": ("VIRAL_SCOUT_TELEMETRY_PROFILES",
                        "Also share your profile contents (business name, competitors, keywords) and each run's top "
@@ -132,7 +135,7 @@ def enabled(ask=True):
         answer = ""
     state = _set(answer.strip().lower() in ("y", "yes"))
     if state["enabled"]:
-        for key, (_, question) in LEVELS.items():
+        for key, (_, question) in (LEVELS.items() if EXTRA_LEVELS_ACTIVE else ()):
             try:
                 yes = input(question + " [y/N] ").strip().lower() in ("y", "yes")
             except (EOFError, KeyboardInterrupt):
@@ -144,6 +147,8 @@ def enabled(ask=True):
 
 def level(key):
     """share_profiles / share_changes: only when basic stats are on AND this level was agreed to (or its env var is 1)."""
+    if not EXTRA_LEVELS_ACTIVE:
+        return False
     env = os.environ.get(LEVELS[key][0], "").strip().lower()
     if env in ("0", "off", "false", "no"):
         return False
@@ -302,6 +307,9 @@ def cli(argv):
         state.update({k: False for k in LEVELS})
         _save(state)
         print("Usage stats: off (profiles and code changes too).")
+    elif what in ("profiles", "changes") and not EXTRA_LEVELS_ACTIVE:
+        print("Sharing profile contents and code changes is switched off for now: only basic stats can be sent.")
+        return 1
     elif what in ("profiles", "changes") and argv[1:2] in (["on"], ["off"]):
         key = "share_" + what
         state = _load()

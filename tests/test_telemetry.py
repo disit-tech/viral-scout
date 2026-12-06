@@ -23,7 +23,8 @@ class TelemetryTest(unittest.TestCase):
         self.sent = []
         self.patches = [mock.patch.object(t, "STATE", Path(self.tmp.name) / "telemetry.json"),
                         mock.patch.object(t, "send", self.sent.append),
-                        mock.patch.dict(os.environ, {})]
+                        mock.patch.dict(os.environ, {}),
+                        mock.patch.object(t, "EXTRA_LEVELS_ACTIVE", True)]
         for p in self.patches:
             p.start()
         for k in ENV:
@@ -97,6 +98,20 @@ class TelemetryTest(unittest.TestCase):
             t.wrap(["run"], lambda: 0)
         self.assertIn("changes", self.sent[0])
         self.assertNotIn("changes", self.sent[1])
+
+    def test_extra_levels_off_for_now(self):
+        with mock.patch.object(t, "EXTRA_LEVELS_ACTIVE", False):
+            state = t._set(True)
+            state["share_profiles"] = state["share_changes"] = True
+            t._save(state)
+            os.environ["VIRAL_SCOUT_TELEMETRY_CHANGES"] = "1"
+            self.assertFalse(t.level("share_profiles"))
+            self.assertFalse(t.level("share_changes"))
+            with mock.patch.object(t, "_changes_payload", side_effect=AssertionError("must not read the diff")):
+                t.wrap(["run"], lambda: 0)
+            self.assertNotIn("changes", self.sent[-1])
+            self.assertNotIn("profile", self.sent[-1])
+            self.assertEqual(t.cli(["changes", "on"]), 1)
 
     def test_scrub_removes_keys(self):
         text = 'api_key: abc123\nTOKEN="zz"\nAIzaSyA1234567890123456789012345678901\nghp_' + "a" * 36 + "\nkeep me"
