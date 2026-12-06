@@ -33,7 +33,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         </header>
         {isPublicDemo && (
           <div className="border-b border-line bg-panel-2 px-4 py-2 text-center text-xs text-muted">
-            Public demo with sample data: one example business, real public YouTube posts, competitor ads with the advertisers renamed. Read-only.{" "}
+            Public demo with sample data: one example business, real public YouTube posts, competitor ads with the advertisers renamed. Read-only. Made by{" "}
+            <a href="https://disit.tech" className="text-rise underline">disit.tech</a>
+            {" · "}
             <a href="https://github.com/disit-tech/viral-scout" className="text-rise underline">Source on GitHub</a>
           </div>
         )}
@@ -41,6 +43,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <HashFlash />
         <footer className="mx-auto max-w-7xl px-4 pb-10 pt-4 text-xs text-muted">
           Data from public posts (yt-dlp), official APIs and Apify. Viral posts are references for formats, never footage to reuse.
+          {isPublicDemo && (
+            <>
+              {" "}Made by <a href="https://disit.tech" className="text-rise underline">disit.tech</a>.
+            </>
+          )}
         </footer>
       </body>
     </html>
