@@ -46,3 +46,4 @@ Optional: the same profile drives ideas, ratings, scripts, videos, publishing an
 | [How it works](how-it-works.md) | Pipeline, sources, scoring formulas, data model, code map, limits |
 | [Similar tools](similar-tools.md) | How other viral/outlier tools work and what viral-scout took from them |
 | [References](references.md) | Every competitor, API, library, policy and fact source, with links |
+| [Usage stats](telemetry.md) | Opt-in usage stats: what each level sends, how to turn it on or off, the server |

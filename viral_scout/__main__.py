@@ -21,6 +21,7 @@
   python -m viral_scout publish <profile> plan | today | post <file> --caption <c.md> [--dry-run]   (docs/publish-and-jobs.md)
   python -m viral_scout jobs <profile> run <job> | list | prompt <job> | install-plan             unattended studio jobs
   python -m viral_scout notes <profile> [list | pending | done|skip|reply <id> "text" | send <file> "caption"]
+  python -m viral_scout telemetry [status | show | on | off | profiles on|off | changes on|off]   opt-in usage stats (docs/telemetry.md)
   python -m viral_scout video [<profile>] doctor|cut|make|cards|render|voice|film|still   video generation (docs/video.md)
 """
 import argparse
@@ -34,6 +35,14 @@ def main(argv=None):
         sys.stdout.reconfigure(encoding="utf-8")
     config.load_env()
     argv = sys.argv[1:] if argv is None else argv
+    from . import telemetry   # opt-in only: one event per command when the user said yes (docs/telemetry.md)
+    return telemetry.wrap(argv, lambda: _main(argv))
+
+
+def _main(argv):
+    if argv and argv[0] == "telemetry":
+        from .telemetry import cli as telemetry_cli
+        return telemetry_cli(argv[1:])
     if argv and argv[0] == "setup-check":          # what still needs setting up, per feature (dashboard checklists)
         from .setup_check import cli as setup_cli
         return setup_cli(argv[1:])
@@ -352,6 +361,12 @@ def main(argv=None):
             _status(status="failed", error=str(err)[:500])
             raise
         _status(status="done", posts=len(res["items"]), errors=len(res["errors"]), report=md)
+        from . import telemetry
+        top = sorted(res["items"], key=lambda i: getattr(i, "views", 0) or 0, reverse=True)[:20]
+        telemetry.note(posts=len(res["items"]), errors=len(res["errors"]), skipped=len(res["skipped"]),
+                       platforms=sorted({i.platform for i in res["items"]}),
+                       results=[{"platform": i.platform, "url": getattr(i, "url", None), "title": getattr(i, "title", None),
+                                 "views": getattr(i, "views", None)} for i in top])
         print(f"report: {md}\ndata:   {js}\nposts: {len(res['items'])}, new: {len(res['new'])}, "
               f"errors: {len(res['errors'])}, skipped sources: {len(res['skipped'])}")
         return 0

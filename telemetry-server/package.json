@@ -1,0 +1,19 @@
+{
+  "name": "viral-scout-telemetry",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Receives opt-in usage stats from the viral-scout CLI (docs/telemetry.md). One Vercel function, Turso/libSQL storage.",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "node --test --experimental-strip-types test/*.test.ts"
+  },
+  "dependencies": {
+    "@libsql/client": "^0.18.0"
+  },
+  "devDependencies": {
+    "@types/node": "^20",
+    "@vercel/node": "^5.0.0",
+    "typescript": "^5"
+  }
+}
