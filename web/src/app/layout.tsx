@@ -43,11 +43,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <HashFlash />
         <footer className="mx-auto max-w-7xl px-4 pb-10 pt-4 text-xs text-muted">
           Data from public posts (yt-dlp), official APIs and Apify. Viral posts are references for formats, never footage to reuse.
-          {isPublicDemo && (
-            <>
-              {" "}Made by <a href="https://disit.tech" className="text-rise underline">disit.tech</a>.
-            </>
-          )}
+          {" "}Made by <a href="https://disit.tech" className="text-rise underline">disit.tech</a>.
         </footer>
       </body>
     </html>
