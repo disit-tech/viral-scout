@@ -26,6 +26,8 @@ One event is sent when a command finishes. The send has a 2-second timeout and a
 
 ## Turning it on or off
 
+On the local dashboard: **Setup → Usage stats** has one switch per level and shows your install id. A switch fixed by an environment variable shows as locked. From the terminal:
+
 ```
 python -m viral_scout telemetry status            # on/off per level, why, your install id
 python -m viral_scout telemetry show              # the exact JSON a run would send (and the current diff, if level 3 is on)

@@ -2,6 +2,7 @@ import { isLocal, loadKeyCatalog } from "@/lib/data";
 import SetupKeys from "@/components/SetupKeys";
 import KeyCatalog from "@/components/KeyCatalog";
 import BusinessKeys from "@/components/BusinessKeys";
+import UsageStats from "@/components/UsageStats";
 
 export const metadata = { title: "Setup" };
 export const dynamic = "force-dynamic";
@@ -21,6 +22,7 @@ export default async function Setup() {
         <nav className="mt-4 flex gap-4 text-sm">
           <a href="#per-business" className="text-accent hover:underline">Per business</a>
           <a href="#general" className="text-accent hover:underline">General (all businesses)</a>
+          <a href="#usage-stats" className="text-accent hover:underline">Usage stats</a>
         </nav>
       )}
       {isLocal ? (
@@ -35,6 +37,7 @@ export default async function Setup() {
             </p>
             <SetupKeys />
           </section>
+          <UsageStats />
         </div>
       ) : catalog.length ? (
         <KeyCatalog keys={catalog} />

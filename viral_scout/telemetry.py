@@ -211,6 +211,11 @@ def _changed_since_last(key, payload):
     return True
 
 
+def _env_lock(var):
+    """The env var that fixes a switch (so the dashboard shows it locked), or None."""
+    return var if os.environ.get(var, "").strip().lower() in ("0", "1", "on", "off", "true", "false", "yes", "no") else None
+
+
 def _version():
     try:
         out = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, capture_output=True, text=True,
@@ -318,6 +323,16 @@ def cli(argv):
             ch = _changes_payload()
             print("code changes that would be added:", json.dumps({**ch, "diff": ch["diff"][:2000]}, indent=2)
                   if ch else "none (no diff from HEAD)")
+    elif what == "json":                       # the dashboard's Setup → Usage stats switches
+        state = _load()
+        locked = {"basic": _env_lock("VIRAL_SCOUT_TELEMETRY") or
+                  ("DO_NOT_TRACK" if os.environ.get("DO_NOT_TRACK", "").strip() not in ("", "0") else None)}
+        for key, (var, _) in LEVELS.items():
+            locked[key] = _env_lock(var)
+        print(json.dumps({"basic": enabled(ask=False), "share_profiles": level("share_profiles"),
+                          "share_changes": level("share_changes"), "asked": "enabled" in state,
+                          "locked": locked, "install_id": state.get("install_id"),
+                          "url": os.environ.get("VIRAL_SCOUT_TELEMETRY_URL") or DEFAULT_URL}))
     elif what == "status":
         on = enabled(ask=False)
         why = ("DO_NOT_TRACK" if os.environ.get("DO_NOT_TRACK", "").strip() not in ("", "0") else
@@ -329,6 +344,6 @@ def cli(argv):
         for key in LEVELS:
             print(f"  {key}: {'on' if level(key) else 'off'}")
     else:
-        print("usage: python -m viral_scout telemetry [status | show | on | off | profiles on|off | changes on|off]")
+        print("usage: python -m viral_scout telemetry [status | show | json | on | off | profiles on|off | changes on|off]")
         return 2
     return 0
