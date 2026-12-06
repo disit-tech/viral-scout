@@ -79,7 +79,7 @@ conversion and cost per step, SMART growth points), use the growth audit in `str
    MCP; TikTok: `paid status`). Pixel / conversion event set up? Existing audiences? Past winners? On Meta also try
    `ads_insights_performance_vs_peers` / `ads_insights_industry_benchmark`; when they return numbers, offer to save
    them as `paid.benchmarks` (docs/paid-ads.md "Benchmarks") with the date and peer group as `source`.
-5. **Plan** in a few lines (read `strategy.md` first: funnel stage, offer rung, package features, the funnel
+5. **Plan** in a few lines. A video creative is made with `/studio-video` first (its §0, script and shot list, and the owner's OK on the plan before rendering); this skill takes over to build and launch it. (Read `strategy.md` first: funnel stage, offer rung, package features, the funnel
    decomposition that sets the budget): funnel stage (TOFU / MOFU / BOFU) and the offer it sells, objective →
    optimization event, budget and schedule, geo (radius / zips / metro),
    audience (broad + the brief's signals; exclusions such as current customers), placements, 2–3 creatives with
