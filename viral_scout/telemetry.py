@@ -66,14 +66,14 @@ SCHEMA = 1
 COMMANDS = {
     "run", "ads", "add", "save", "dismiss", "status", "export", "search", "new", "competitors", "check", "score",
     "keys", "profiles", "perf", "ideas", "profile", "publish", "jobs", "notes", "video", "paid", "ad", "breakdown",
-    "demand", "activity", "setup-check", "telemetry",
+    "demand", "activity", "setup-check", "telemetry", "storage",
 }
 SUBCOMMANDS = {
     "pull", "pause", "resume", "budget", "ask", "enforce", "auth", "import", "info", "push", "tracked", "pack",
     "plan", "today", "post", "run", "list", "prompt", "install-plan", "doctor", "cut", "make", "cards", "render",
     "voice", "film", "still", "status", "test", "set", "connect", "get", "transcribe", "analyze", "save", "show",
     "template", "site", "pending", "done", "skip", "reply", "send", "log", "cap", "meta", "google", "tiktok",
-    "youtube", "on", "off",
+    "youtube", "on", "off", "pull-stats", "backup", "restore", "json",
 }
 PLATFORMS = {"youtube", "instagram", "tiktok", "facebook", "linkedin", "meta", "google"}
 

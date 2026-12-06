@@ -22,6 +22,7 @@
   python -m viral_scout jobs <profile> run <job> | list | prompt <job> | install-plan             unattended studio jobs
   python -m viral_scout notes <profile> [list | pending | done|skip|reply <id> "text" | send <file> "caption"]
   python -m viral_scout telemetry [status | show | on | off | profiles on|off | changes on|off]   opt-in usage stats (docs/telemetry.md)
+  python -m viral_scout storage [json | set <field> <value> | pull-stats | backup | restore <file>]   (docs/storage.md)
   python -m viral_scout video [<profile>] doctor|cut|make|cards|render|voice|film|still   video generation (docs/video.md)
 """
 import argparse
@@ -43,6 +44,9 @@ def _main(argv):
     if argv and argv[0] == "telemetry":
         from .telemetry import cli as telemetry_cli
         return telemetry_cli(argv[1:])
+    if argv and argv[0] == "storage":              # Markdown copy of usage stats, backups of data/ (docs/storage.md)
+        from .storage import cli as storage_cli
+        return storage_cli(argv[1:])
     if argv and argv[0] == "setup-check":          # what still needs setting up, per feature (dashboard checklists)
         from .setup_check import cli as setup_cli
         return setup_cli(argv[1:])
@@ -367,6 +371,8 @@ def _main(argv):
                        platforms=sorted({i.platform for i in res["items"]}),
                        results=[{"platform": i.platform, "url": getattr(i, "url", None), "title": getattr(i, "title", None),
                                  "views": getattr(i, "views", None)} for i in top])
+        from . import storage
+        storage.maybe_backup_after_run()
         print(f"report: {md}\ndata:   {js}\nposts: {len(res['items'])}, new: {len(res['new'])}, "
               f"errors: {len(res['errors'])}, skipped sources: {len(res['skipped'])}")
         return 0

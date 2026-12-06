@@ -270,6 +270,24 @@ KEYS = [
             "(PowerShell: [Environment]::SetEnvironmentVariable('OBSIDIAN_VAULT','D:\\Obsidian\\vault','User')), "
             "then restart the terminal and the dashboard. Saved here it goes into .env, which only the Python CLI reads.",
      "docs": "https://help.obsidian.md/Files+and+folders/Manage+vaults"},
+    {"name": "BACKUP_DB_URL", "group": "Storage", "cost": "free tier", "secret": False,
+     "unlocks": "Cloud backup of data/ (the SQLite history and JSON) to a Turso DB, from Setup → Storage or "
+                "`storage backup`. Use its own DB, not the telemetry or CRM one.",
+     "get": "turso.tech → Create database (e.g. viral-scout-backup) → copy the libsql:// URL.",
+     "docs": "https://docs.turso.tech/sdk/http/reference"},
+    {"name": "BACKUP_DB_TOKEN", "group": "Storage", "cost": "",
+     "unlocks": "Token for BACKUP_DB_URL.",
+     "get": "The database's page → Create Token → Read & Write.",
+     "docs": "https://docs.turso.tech/sdk/http/reference"},
+    {"name": "TELEMETRY_DB_URL", "group": "Storage", "cost": "free tier", "secret": False,
+     "unlocks": "Maintainers only: the DB the usage-stats server writes to. `storage pull-stats` copies it into "
+                "Markdown (Setup → Storage).",
+     "get": "The Turso DB set on the viral-scout-telemetry Vercel project.",
+     "docs": "https://docs.turso.tech/sdk/http/reference"},
+    {"name": "TELEMETRY_DB_TOKEN", "group": "Storage", "cost": "",
+     "unlocks": "Token for TELEMETRY_DB_URL (read access is enough to pull).",
+     "get": "The database's page → Create Token.",
+     "docs": "https://docs.turso.tech/sdk/http/reference"},
 ]
 
 # How much each key matters (the Setup pages group by this, most important first) and what it costs.
@@ -297,6 +315,7 @@ TIER = {
     "META_AD_LIBRARY_TOKEN": "optional", "TIKTOK_RESEARCH_CLIENT_KEY": "optional",
     "TIKTOK_RESEARCH_CLIENT_SECRET": "optional", "APIFY_TRENDS_ACTOR": "optional",
     "VIRAL_SCOUT_MCP_PAID": "advanced", "VIRAL_SCOUT_YTDLP": "advanced", "OBSIDIAN_VAULT": "recommended",
+    "BACKUP_DB_URL": "optional", "BACKUP_DB_TOKEN": "optional", "TELEMETRY_DB_URL": "advanced", "TELEMETRY_DB_TOKEN": "advanced",
 }
 #   free        no charge (some need an account or an application)
 #   free_tier   a free monthly allowance, then paid
@@ -333,7 +352,8 @@ USES = {
     "TIKTOK_APP_ID": ["performance", "paid"], "TIKTOK_APP_SECRET": ["performance", "paid"],
     "TIKTOK_APP_REDIRECT_URI": ["performance", "paid"],
     "TIKTOK_ADS_TOKEN": ["performance", "paid"], "TIKTOK_ADVERTISER_ID": ["performance"], "VIRAL_SCOUT_YTDLP": ["videos"],
-    "OBSIDIAN_VAULT": ["tools"],
+    "OBSIDIAN_VAULT": ["tools"], "BACKUP_DB_URL": ["tools"], "BACKUP_DB_TOKEN": ["tools"],
+    "TELEMETRY_DB_URL": ["tools"], "TELEMETRY_DB_TOKEN": ["tools"],
 }
 for _k in KEYS:
     _k.setdefault("tier", TIER.get(_k["name"], "optional"))
