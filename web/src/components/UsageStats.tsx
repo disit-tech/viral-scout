@@ -7,13 +7,11 @@ type State = {
   locked: Record<"basic" | "share_profiles" | "share_changes", string | null>; install_id: string | null; url: string;
 };
 
+// Only the basic level is on the dashboard for now (owner, 2026-12-06); the profile and code-change levels stay
+// available from the terminal: python -m viral_scout telemetry profiles|changes on|off.
 const ROWS = [
   { key: "basic", level: "basic", title: "Basic usage stats", anon: true,
     what: "Which commands run, whether they worked, the error type (never its message), how long they took, counts and platforms, the version, OS and a random install id." },
-  { key: "share_profiles", level: "profiles", title: "Profile contents and results", anon: false,
-    what: "The profile a command used (business name, competitors, keywords; .env values never) and a run's top 20 results. Re-sent only when they change." },
-  { key: "share_changes", level: "changes", title: "Your code changes", anon: false,
-    what: "git diff of the repo's tracked files and the names of new files. .env, data/, reports/ and profiles/ never; key-looking strings removed." },
 ] as const;
 
 export default function UsageStats() {
