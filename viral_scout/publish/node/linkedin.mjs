@@ -17,9 +17,16 @@ export function littleText(s) {
   return out.join("");
 }
 
+/** LinkedIn retires each monthly API version after about a year (a fixed "202509" died in late 2026 with HTTP 426
+ *  NONEXISTENT_VERSION), so the default is the version from two months ago: always released, never near retirement. */
+export function defaultVersion(now = new Date()) {
+  const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 2, 1));
+  return `${d.getUTCFullYear()}${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+}
+
 export function client(token, version) {
   const base = "https://api.linkedin.com/rest";
-  const headers = { Authorization: `Bearer ${token}`, "LinkedIn-Version": version || "202509", "X-Restli-Protocol-Version": "2.0.0" };
+  const headers = { Authorization: `Bearer ${token}`, "LinkedIn-Version": version || defaultVersion(), "X-Restli-Protocol-Version": "2.0.0" };
   async function call(path, body) {
     const r = await fetch(`${base}${path}`, { method: "POST", headers: { ...headers, "Content-Type": "application/json" }, body: JSON.stringify(body) });
     const text = await r.text();
