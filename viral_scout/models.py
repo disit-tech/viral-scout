@@ -38,6 +38,7 @@ class Item:
     top_comments: list = field(default_factory=list)
     thumb_url: str = ""                            # thumbnail for non-YouTube posts (from yt-dlp)
     frame: str = ""                                # local copy of the thumbnail/first frame (for on-screen text)
+    breakdown: dict = field(default_factory=dict)  # Gemini watched the video: hook seen/said, beats, editing (breakdown.py)
 
     @property
     def key(self):

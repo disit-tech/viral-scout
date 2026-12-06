@@ -180,7 +180,8 @@ def get_results(profile: str, section: str = "outliers", limit: int = 10) -> dic
 
 @mcp.tool()
 def get_post(profile: str, post_id: str) -> dict:
-    """Everything about one post: numbers, hook, CTA, transcript, description, local thumbnail path (frame)."""
+    """Everything about one post: numbers, hook, CTA, transcript, description, local thumbnail path (frame), and
+    `breakdown` when Gemini watched it (visual hook, on-screen text, beats, editing, what to borrow)."""
     _, d = _latest(profile)
     for i in d["items"]:
         if i["id"] == post_id or i["url"] == post_id:

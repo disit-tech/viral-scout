@@ -23,7 +23,7 @@ class Store:
         self.db = sqlite3.connect(path)
         self.db.executescript(SCHEMA)
         cols = {r[1] for r in self.db.execute("pragma table_info(items)")}
-        for col in ("hook", "transcript", "description", "cta", "wpm"):
+        for col in ("hook", "transcript", "description", "cta", "wpm", "breakdown"):
             if col not in cols:
                 self.db.execute(f"alter table items add column {col} text")
         for col in ("dismissed", "saved", "alerted"):
@@ -102,6 +102,17 @@ class Store:
             except ValueError:
                 pass
         return total
+
+    def breakdown(self, key):
+        """Cached Gemini breakdown of a post (dict), or {}."""
+        row = self.db.execute("select breakdown from items where key=?", (key,)).fetchone()
+        try:
+            return json.loads(row[0]) if row and row[0] else {}
+        except ValueError:
+            return {}
+
+    def save_breakdown(self, key, bd):
+        self.db.execute("update items set breakdown=? where key=?", (json.dumps(bd, ensure_ascii=False), key))
 
     def find(self, ref):
         """A post by id, key or URL → (key, url) or None."""

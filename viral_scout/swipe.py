@@ -57,6 +57,12 @@ def _yaml(v):
     return '"' + str(v).replace("\\", "\\\\").replace('"', '\\"').replace("\n", " ") + '"'
 
 
+def _on_screen(item):
+    from .breakdown import render
+    return ["## On screen", "", f"_Gemini watched the video ({item.breakdown.get('date', '')})._", ""] + \
+        [line if line.startswith("- ") else line + "  " for line in render(item.breakdown)]
+
+
 def write(cfg, item, note=""):
     folder = Path(cfg.get("swipe_dir") or (Path(cfg["output_dir"]) / "swipe"))
     folder.mkdir(parents=True, exist_ok=True)
@@ -73,7 +79,9 @@ def write(cfg, item, note=""):
             if item.hook:
                 text = re.sub(r'^hook: ""$', f"hook: {_yaml(item.hook)}", text, count=1, flags=re.M)
             text = text.rstrip() + "\n\n## Transcript\n\n" + item.transcript + "\n"
-            path.write_text(text, encoding="utf-8")
+        if item.breakdown and "## On screen" not in text:
+            text = text.rstrip() + "\n\n" + "\n".join(_on_screen(item)) + "\n"
+        path.write_text(text, encoding="utf-8")
         return path
     fm = {
         "type": "swipe", "profile": cfg["name"], "status": "idea", "format": "", "platform": item.platform,
@@ -95,6 +103,8 @@ def write(cfg, item, note=""):
     lines += ["## Why it works", "", note or "_Format, hook type, structure, why people watch to the end._", "",
               "## Our version", "", "_How we'd film this for our audience._", "",
               f"Status: {STATUSES}. Change `status` above.", ""]
+    if item.breakdown:
+        lines += _on_screen(item) + [""]
     if item.transcript:
         lines += ["## Transcript", "", item.transcript, ""]
     elif item.description:

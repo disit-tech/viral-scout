@@ -23,6 +23,7 @@ And it turns numbers into something you can film:
 - **Suggested hashtags** that keep appearing on the hits but aren't in your profile yet.
 - **Hook / CTA / pace**: what's said in the first 4 s and the last 5 s, plus words per minute; **percentile** among the creator's posts.
 - **Local Whisper transcripts** for Instagram/TikTok audio (optional, free, CPU) and **cached frames** so the AI step can read on-screen text.
+- **Video breakdowns** (optional, `GEMINI_API_KEY`, about a cent a video): Gemini watches the top videos and saved posts, covering the visual hook, on-screen text, beats with seconds, cuts, sound, ending, whether it works muted, and the format to borrow. That's everything a transcript misses. They show up in the report, the swipe note and the dashboard's post page.
 - **Quota meter**: YouTube API units, Apify results, requests and Whisper time per run, with warnings at 80% of your caps.
 - **Comment mining**: the questions viewers ask under the hits are ideas your audience already asked for.
 - **More ways to judge a hit**: × the niche median, age-matched views/day (YouTube API), 🌱 emerging creators, and **your own posts against your own usual**.

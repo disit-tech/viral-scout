@@ -114,6 +114,9 @@ def sections(cfg):
     if w.get("instagram"):
         vid.append(_item("ig", "Instagram Graph API (Instagram watch list)", _env("IG_GRAPH_TOKEN") and _env("IG_GRAPH_USER_ID"),
                          _key("IG_GRAPH_TOKEN", "videos")))
+    vid.append(_item("gemini", "Gemini key (watches the top videos: visual hook, on-screen text, cuts)",
+                     _env("GEMINI_API_KEY") or _env("GOOGLE_API_KEY"), _key("GEMINI_API_KEY", "videos"),
+                     "about a cent per video; transcripts alone miss what is seen", optional=True))
     vid += [
         _item("own", "Your own channels (your posts vs your usual)", own.get("youtube") or own.get("urls"),
               _field("own.youtube"), optional=True),

@@ -58,6 +58,7 @@ Report sections:
 - **YouTube:** yt-dlp lists the public caption tracks. We pick the track in the **video's own language**: first `<lang>-orig`, then `<lang>`, then en/ru/uk/es, then any `-orig`. AI-dubbed videos list many `-orig` tracks, so the language has to come first. The `json3` track is downloaded. Text that starts before **4.0 s** becomes the hook (at most 25 words), and the whole text is the transcript (at most 4,000 characters).
 - **Hook / CTA:** text starting before 4 s is the hook; text in the last 5 s is the CTA (`cta`).
 - **Local Whisper** (optional): posts still without a transcript (Instagram/TikTok first) are transcribed from their public audio with faster-whisper, up to `transcribe.max_per_run` per run.
+- **Video breakdowns** (optional, `viral_scout/breakdown.py`): Gemini watches the top posts of the report itself (outliers and rising first, never your own): the hook split into what is seen, the text on screen and what is said, beats with seconds, retention devices, cuts per 10 s, captions, sound, the reward, the ending, whether it works muted, and the format we could borrow. Up to `breakdown.max_per_run` (5) new posts per run, cached in the DB, so each post is watched once. The video comes from the public page through yt-dlp, files up to 18 MB go inline, and bigger ones go through the Files API and are deleted right after. A retired model is replaced by the newest Flash the key can use. Needs `GEMINI_API_KEY`. Without it you get one line in `skipped`. Free runs skip it. About a cent per video on Flash. Saving a post to the swipe file breaks it down too. On demand: `python -m viral_scout breakdown <profile> <post id | URL> [--force]`.
 - **Frames:** thumbnails of the report's posts are cached in `data/frames/<profile>/`, so the skill can read on-screen text with Claude's vision.
 - **Instagram/TikTok:** there are no public captions, so the first line of the post caption (8+ words, hashtags removed) stands in for the hook.
 - **Throttling:** captions are fetched only for posts that make the report (`report.transcripts`, default 40), 2 seconds apart. The first HTTP 429 stops caption fetching for the rest of the run, and those posts are retried next run. Only a real transcript is cached as final.
@@ -96,6 +97,7 @@ Report sections:
 | `alerts.py` | Telegram |
 | `whisper.py` | local transcription (optional) |
 | `frames.py` | thumbnail / first-frame cache |
+| `breakdown.py` | Gemini watches the video: visual hook, on-screen text, beats, editing (optional) |
 | `usage.py` | per-run counters and budget warnings |
 | `export.py` | data for the dashboard |
 | `mcp_server.py` | MCP tools |

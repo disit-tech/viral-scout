@@ -31,7 +31,7 @@ Then read the **studio instructions note** (`notes.instructions`) in full. It ho
 
 ## 2b. Read the market data (viral-scout)
 Use `market_data.newest` from `info` (files only: no viral-scout runs, no MCP, the daily run can't use them). For each type take the newest file. The reports are long, so Grep the `## ` headings and read only these sections:
-- `viral-scout` (short videos in the niche): "Rising now", "Outliers", "What viewers ask", "Hooks".
+- `viral-scout` (short videos in the niche): "Rising now", "Outliers", "What viewers ask", "Hooks". Under "Hooks", the "What happens on screen" callouts (and "## On screen" in swipe notes) are Gemini's view of the video itself: the visual hook, on-screen text, beats, cuts, whether it works muted and the format to borrow. Use them for the `visual` field and for formats that work without speech.
 - `viral-ideas` (viral-scout's own video ideas for this profile): "Patterns this week", "What viewers ask", "Ideas", "Your posts". Never push one of these back as a new idea: build on it, combine it with an offer or a channel, or skip it.
 - `ads-scout` (competitors' paid ads): "Offers that keep running", "Hooks of the long-runners (30+ days)", "New tests", plus "Gaps" in `ads-ideas`.
 - `search-demand` (Google Trends for the area): "Calendar: what to prepare next", "Rising buyer searches", "Which words people use".

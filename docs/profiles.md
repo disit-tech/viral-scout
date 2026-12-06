@@ -53,6 +53,7 @@ trends:
   apify_input: {country: US, period: 7}   # passed as-is to APIFY_TRENDS_ACTOR
 local: {query: "gutter cleaning", near: "Norridge, IL", limit: 15}   # python -m viral_scout competitors <profile>
 transcribe: {whisper: true, model: base, max_per_run: 8, max_seconds: 180}
+breakdown: {max_per_run: 5, max_seconds: 180, fps: 2}   # Gemini watches the top videos (GEMINI_API_KEY); model: …; false = off
 budget: {youtube_api_units_per_day: 10000, apify_items_per_month: 500}
 ```
 

@@ -72,7 +72,7 @@ def sections(items, tracked, watched, top):
 def hooks(items, new, limit):
     """Hook + transcript excerpt for the strongest posts, as Obsidian callouts."""
     out = []
-    for it in [i for i in items if i.hook or i.transcript][:limit]:
+    for it in [i for i in items if i.hook or i.transcript or i.breakdown][:limit]:
         out.append(f"### [{cell(it.title, 90) or it.id}]({it.url})")
         out.append(f"{cell(it.channel, 40)} · {it.platform} · {n(it.reach)} {'views' if it.views is not None else '♥'}"
                    f" · {n(it.per_day)}/day · {x(it.outlier)} usual {it.label}".rstrip()
@@ -98,6 +98,10 @@ def hooks(items, new, limit):
             extras.append("emerging creator (<=50K followers)")
         if extras:
             out += ["_" + " · ".join(extras) + "_", ""]
+        if it.breakdown:
+            from .breakdown import render
+            out += ["> [!abstract]- What happens on screen (Gemini watched it)"]
+            out += ["> " + line for line in render(it.breakdown)] + [""]
         if it.transcript and it.transcript != it.hook:
             t = it.transcript if len(it.transcript) <= 700 else it.transcript[:700] + "…"
             out += ["> [!quote]- Transcript", "> " + t, ""]
@@ -198,7 +202,7 @@ def write(cfg, res):
                 "weighted": it.weighted, "thumbnail": it.thumbnail, "duration": it.duration, "early": it.early,
                 "channel_median": it.channel_median, "description": it.description[:500],
                 "engagement": it.engagement, "found_by": it.found_by, "hook": it.hook,
-                "transcript": it.transcript, "cta": it.cta, "wpm": it.wpm,
+                "transcript": it.transcript, "cta": it.cta, "wpm": it.wpm, "breakdown": it.breakdown or None,
                 "creator_pct": it.creator_pct, "frame": it.frame, "vs_pace": it.vs_pace,
                 "vs_topic": it.vs_topic, "emerging": it.emerging, "own": it.own,
                 "questions": it.questions, "top_comments": it.top_comments, "new": it.key in new,

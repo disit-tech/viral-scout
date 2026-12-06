@@ -9,6 +9,7 @@ import PostActions from "@/components/PostActions";
 import ScorecardView from "@/components/ScorecardView";
 import ScoreButton from "@/components/ScoreButton";
 import FiveTests from "@/components/FiveTests";
+import type { Breakdown } from "@/lib/types";
 
 export async function generateStaticParams() {
   const out: { name: string; id: string }[] = [];
@@ -137,6 +138,8 @@ export default async function VideoPage({ params }: { params: Promise<{ name: st
             </Section>
           )}
 
+          {item.breakdown && <OnScreen b={item.breakdown} />}
+
           {ai.length > 0 && (
             <Section title="AI breakdown (from the ideas notes)">
               {ai.map((a) => (
@@ -202,6 +205,46 @@ function Metric({ label, value, hint }: { label: string; value: string; hint?: s
       <div className="text-[11px] uppercase tracking-wide text-muted">{label}</div>
       {hint && <div className="mt-0.5 text-[10px] leading-tight text-muted/80">{hint}</div>}
     </div>
+  );
+}
+
+function OnScreen({ b }: { b: Breakdown }) {
+  const h = b.hook ?? {};
+  const e = b.editing ?? {};
+  const editing = [e.cuts_per_10s ? `${e.cuts_per_10s} cuts / 10 s` : "", e.captions, e.sound, e.people].filter(Boolean).join(" · ");
+  const row = (label: string, value?: string) =>
+    value ? <p className="mb-1.5"><span className="text-muted">{label}: </span>{value}</p> : null;
+  return (
+    <Section title="What happens on screen">
+      {row("Concept", b.concept)}
+      {row("Format", b.format)}
+      {(h.visual || h.on_screen_text || h.audio) && (
+        <div className="mb-3 grid gap-2 sm:grid-cols-3">
+          {[["Seen (first 2 s)", h.visual], ["Text on screen", h.on_screen_text], ["Said / heard", h.audio]].map(([l, v]) => (
+            <div key={l} className="rounded-lg bg-panel-2 px-3 py-2">
+              <p className="text-xs uppercase tracking-wide text-muted">{l}</p>
+              <p className="mt-0.5">{v || "—"}</p>
+            </div>
+          ))}
+        </div>
+      )}
+      {row("Why it stops the scroll", h.why)}
+      {b.beats && b.beats.length > 0 && (
+        <ol className="mb-3 space-y-1">
+          {b.beats.map((x, n) => (
+            <li key={n} className="flex gap-2"><span className="w-16 shrink-0 font-mono text-xs text-muted">{x.t}</span><span>{x.what}</span></li>
+          ))}
+        </ol>
+      )}
+      {row("On-screen text", b.on_screen_text?.join(" / "))}
+      {row("Keeps people watching", b.retention?.join("; "))}
+      {row("Editing", editing)}
+      {row(`Reward${b.reward?.type ? ` (${b.reward.type})` : ""}`, b.reward?.what)}
+      {row("Ending", b.ending)}
+      {row("Muted", b.sound_off)}
+      {b.borrow && <Quote label="Format to borrow (never the footage)">{b.borrow}</Quote>}
+      <p className="mt-2 text-xs text-muted">Gemini watched the video{b.model ? ` (${b.model}` : ""}{b.date ? `, ${b.date})` : b.model ? ")" : ""}. A description of what it saw, not a prediction.</p>
+    </Section>
   );
 }
 

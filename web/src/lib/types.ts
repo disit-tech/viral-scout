@@ -58,6 +58,7 @@ export type Item = {
   saves?: number | null;
   top_comments?: { text: string; likes: number | null }[];
   transcript?: string;
+  breakdown?: Breakdown | null;   // Gemini watched the video (python -m viral_scout breakdown)
   description?: string;
   new: boolean;
   tracked: boolean;
@@ -236,4 +237,21 @@ export type AdsData = {
   usage?: Record<string, number>;
   budget?: string[];
   reports?: string[];
+};
+
+/** What Gemini saw in a video (viral_scout/breakdown.py). Every field may be missing. */
+export type Breakdown = {
+  concept?: string;
+  format?: string;
+  hook?: { visual?: string; on_screen_text?: string; audio?: string; why?: string };
+  on_screen_text?: string[];
+  beats?: { t?: string; what?: string }[];
+  retention?: string[];
+  editing?: { cuts_per_10s?: number; captions?: string; sound?: string; people?: string };
+  reward?: { type?: string; what?: string };
+  ending?: string;
+  sound_off?: string;
+  borrow?: string;
+  model?: string;
+  date?: string;
 };

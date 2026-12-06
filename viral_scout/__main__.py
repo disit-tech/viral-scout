@@ -85,6 +85,14 @@ def main(argv=None):
         cfg = config.load(argv[1])
         with activity.track(cfg["name"], f"ad {argv[3]}", argv):
             return extra.cli(cfg, argv[2], argv[3], force="--force" in argv)
+    if argv and argv[0] == "breakdown":           # Gemini watches one post (visual hook, on-screen text, cuts)
+        if len(argv) < 3:
+            print("usage: python -m viral_scout breakdown <profile> <post id | URL> [--force]")
+            return 2
+        from . import activity, breakdown
+        cfg = config.load(argv[1])
+        with activity.track(cfg["name"], "breakdown", argv):
+            return breakdown.cli(cfg, argv[2], force="--force" in argv)
     if argv[:2] == ["score", "run"]:              # one post scored by Claude headless (dashboard button)
         if len(argv) < 4:
             print("usage: python -m viral_scout score run <profile> <post_id> [--force]")

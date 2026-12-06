@@ -57,6 +57,12 @@ KEYS = [
      "unlocks": "Your Instagram business account id (pairs with IG_GRAPH_TOKEN).",
      "get": "Graph API Explorer: me/accounts → instagram_business_account.id.",
      "docs": "https://developers.facebook.com/docs/instagram-platform/instagram-graph-api/getting-started"},
+    {"name": "GEMINI_API_KEY", "group": "Gemini (video breakdowns)", "cost": "free tier, then about a cent per video",
+     "unlocks": "Gemini watches the top videos of each run and saved posts: the visual hook, on-screen text, beats, "
+                "cuts, ending, whether it works muted. Transcripts alone miss all of that.",
+     "get": "aistudio.google.com/apikey → Create API key. Free-tier content may be used by Google to improve its "
+            "products; turn on billing for a paid key if that matters.",
+     "docs": "https://ai.google.dev/gemini-api/docs/video-understanding"},
     {"name": "APIFY_TOKEN", "group": "Apify", "cost": "paid per result",
      "unlocks": "TikTok discovery, TikTok watch list, trending hashtags.",
      "get": "apify.com → Settings → Integrations → Personal API token.",
@@ -287,7 +293,7 @@ TIER = {
     "GOOGLE_ADS_CLIENT_ID": "optional", "GOOGLE_ADS_CLIENT_SECRET": "optional", "GOOGLE_ADS_REFRESH_TOKEN": "optional",
     "GOOGLE_ADS_DEVELOPER_TOKEN": "optional", "GOOGLE_ADS_LOGIN_CUSTOMER_ID": "advanced",
     "TIKTOK_APP_ID": "optional", "TIKTOK_APP_SECRET": "optional", "TIKTOK_APP_REDIRECT_URI": "advanced",
-    "GOOGLE_PLACES_API_KEY": "optional", "TIKTOK_ADS_TOKEN": "optional", "TIKTOK_ADVERTISER_ID": "optional",
+    "GOOGLE_PLACES_API_KEY": "optional", "GEMINI_API_KEY": "recommended", "TIKTOK_ADS_TOKEN": "optional", "TIKTOK_ADVERTISER_ID": "optional",
     "META_AD_LIBRARY_TOKEN": "optional", "TIKTOK_RESEARCH_CLIENT_KEY": "optional",
     "TIKTOK_RESEARCH_CLIENT_SECRET": "optional", "APIFY_TRENDS_ACTOR": "optional",
     "VIRAL_SCOUT_MCP_PAID": "advanced", "VIRAL_SCOUT_YTDLP": "advanced", "OBSIDIAN_VAULT": "recommended",
@@ -299,7 +305,7 @@ TIER = {
 PRICE = {
     "APIFY_TOKEN": "paid", "APIFY_ADS_ACTOR": "paid", "APIFY_GOOGLE_ADS_ACTOR": "paid", "APIFY_TIKTOK_ADS_ACTOR": "paid", "APIFY_LINKEDIN_ADS_ACTOR": "paid",
     "APIFY_GOOGLE_TRENDS_ACTOR": "paid", "APIFY_TRENDS_ACTOR": "paid",
-    "GOOGLE_PLACES_API_KEY": "free_tier",
+    "GOOGLE_PLACES_API_KEY": "free_tier", "GEMINI_API_KEY": "free_tier",
     "APIFY_MAX_USD_PER_RUN": "control", "VIRAL_SCOUT_MCP_PAID": "control",
 }
 # Settings that work unset (the code has a default): the Setup pages count them as done.
@@ -309,7 +315,7 @@ HAS_DEFAULT = {"META_LOGIN_CONFIG_ID", "YT_CHANNEL_ID", "TIKTOK_APP_REDIRECT_URI
 USES = {
     "META_APP_ID": ["videos", "performance", "paid", "ads"], "META_APP_SECRET": ["videos", "performance", "paid", "ads"],
     "META_USER_TOKEN": ["videos", "performance", "paid", "ads"], "META_LOGIN_CONFIG_ID": ["videos", "performance", "paid"],
-    "YOUTUBE_API_KEY": ["videos"], "IG_GRAPH_TOKEN": ["videos", "performance"], "IG_GRAPH_USER_ID": ["videos", "performance"],
+    "YOUTUBE_API_KEY": ["videos"], "GEMINI_API_KEY": ["videos"], "IG_GRAPH_TOKEN": ["videos", "performance"], "IG_GRAPH_USER_ID": ["videos", "performance"],
     "APIFY_TOKEN": ["videos", "ads", "demand"], "APIFY_TRENDS_ACTOR": ["videos"],
     "META_AD_LIBRARY_TOKEN": ["ads"], "TIKTOK_RESEARCH_CLIENT_KEY": ["ads"], "TIKTOK_RESEARCH_CLIENT_SECRET": ["ads"],
     "APIFY_ADS_ACTOR": ["ads"], "APIFY_TIKTOK_ADS_ACTOR": ["ads"], "APIFY_GOOGLE_ADS_ACTOR": ["ads"], "APIFY_LINKEDIN_ADS_ACTOR": ["ads"],
@@ -404,6 +410,10 @@ def test(name):
             if not info.get("valid"):
                 return False, f"{info.get('error')} (sign in again: python -m viral_scout keys connect meta)"
             return True, f"ok: expires {info['expires']}, data access until {info['data_access_expires']}"
+        if name == "GEMINI_API_KEY":
+            r = requests.get("https://generativelanguage.googleapis.com/v1beta/models", params={"pageSize": 1},
+                             headers={"x-goog-api-key": v}, timeout=20)   # lists models: free
+            return r.ok, "ok (model list, free)" if r.ok else r.text[:160]
         if name == "APIFY_TOKEN":
             r = requests.get("https://api.apify.com/v2/users/me", params={"token": v}, timeout=20)
             if not r.ok:

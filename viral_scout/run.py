@@ -3,7 +3,7 @@ import re
 import time
 from collections import Counter
 
-from . import alerts, comments, frames, report, swipe, transcripts, trends, usage, whisper
+from . import alerts, breakdown, comments, frames, report, swipe, transcripts, trends, usage, whisper
 from .db import Store
 from .sources import instagram, links, tiktok, youtube, youtube_api
 
@@ -288,6 +288,13 @@ def scout(cfg, quiet=False, recheck=True, discover=True, free=False):
             skipped.append("Local transcription: transcribe.whisper is on but faster-whisper isn't installed "
                            "(pip install faster-whisper).")
 
+    # Gemini watches the top videos (visual hook, on-screen text, cuts), if GEMINI_API_KEY is set. Cached per post.
+    # Items must be in the DB first: save_breakdown updates the row.
+    for it in chosen:
+        store.save(it, tracked=it.key in tracked)
+    if breakdown.run(cfg, store, chosen, errors, skipped, free=free, log=lambda m: _log(m, quiet)):
+        store.commit()
+
     # Comment mining on the strongest posts (YouTube): viewer questions are ready-made video ideas.
     ccfg = cfg.get("comments") or {}
     if ccfg.get("top_posts", 6):
@@ -374,6 +381,14 @@ def save(cfg, refs, note=""):
             it.channel_median = youtube.median_views(youtube.channel_recent(it.channel_url, 30, [])) if it.channel_url else None
         store.save(it, tracked=True)
         store.save_text(it)
+        # A saved post is studied: Gemini watches it once (cached), when the key is there.
+        it.breakdown = store.breakdown(it.key)
+        if not it.breakdown and breakdown.available() and breakdown.options(cfg):
+            try:
+                if breakdown.analyze(it, cfg, errors):
+                    store.save_breakdown(it.key, it.breakdown)
+            except breakdown.Unavailable as err:
+                errors.append(f"{ref}: saved without a video breakdown ({err})")
         store.flag(it.key, "saved")
         out.append(swipe.write(cfg, it, note))
     store.commit()
