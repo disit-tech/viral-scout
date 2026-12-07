@@ -11,7 +11,7 @@ import { usePathname } from "next/navigation";
 type Page = { key: string; label: string; href: string; match: (p: string) => boolean; hint: string };
 type Dept = { key: string; label: string; hint: string; pages: Page[] };
 
-export default function BusinessNav({ name, counts }: { name: string; counts: Partial<Record<string, string>> }) {
+export default function BusinessNav({ name, counts, runningAds = 0 }: { name: string; counts: Partial<Record<string, string>>; runningAds?: number }) {
   const path = usePathname() ?? "";
   const base = `/p/${encodeURIComponent(name)}`;
   const at = (seg: string, ...alt: string[]) => (p: string) => [seg, ...alt].some((s) => p.startsWith(`${base}/${s}`));
@@ -27,11 +27,11 @@ export default function BusinessNav({ name, counts }: { name: string; counts: Pa
       page("demand", "Search demand", "what people search for, by season"),
       page("runs", "Scout runs", "when the scout ran and what it found"),
     ] },
-    { key: "organic", label: "Organic", hint: "your own reels, shorts and TikToks: ideas, posting, how they did", pages: [
-      page("swipe", "Ideas & swipe file", "saved references and ideas"),
-      page("posting", "Posting", "the publishing plan and what went out"),
+    { key: "organic", label: "Organic", hint: "your own reels, shorts and TikToks: how they did, ideas, posting", pages: [
       { key: "performance", label: "Video performance", hint: "your videos: views, hook rate, watch time, retention",
         href: `${base}/performance`, match: (p) => p.startsWith(`${base}/performance`) && !p.startsWith(`${base}/performance/ads`) },
+      page("swipe", "Ideas & swipe file", "saved references and ideas"),
+      page("posting", "Posting", "the publishing plan and what went out"),
     ] },
     { key: "paid", label: "Paid ads", hint: "your own ads: campaigns, how each ad does, whether they pay", pages: [
       // Two questions, each number on one page only (Ad diagnosis merged into Campaigns, owner 2026-12-02) (owner 2026-12-02: "why duplicated?").
@@ -58,6 +58,13 @@ export default function BusinessNav({ name, counts }: { name: string; counts: Pa
               className={`-mb-px whitespace-nowrap border-b-2 px-3 py-2 text-sm font-medium transition ${on ? "border-accent text-text" : "border-transparent text-muted hover:text-text"}`}>
               {d.key === "settings" && <span aria-hidden className="mr-1">⚙</span>}
               {d.label}
+              {d.key === "paid" && (
+                <span title={`${runningAds} ad${runningAds === 1 ? "" : "s"} running now (last pull)`}
+                  className={`ml-1.5 inline-flex items-center gap-1 rounded-full px-1.5 text-[11px] font-normal ${runningAds > 0 ? "bg-above/15 text-above" : "bg-panel-2 text-muted"}`}>
+                  {runningAds > 0 && <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-above" />}
+                  {runningAds} running
+                </span>
+              )}
               {total > 0 && !on && <span className="ml-1.5 rounded-full bg-panel-2 px-1.5 text-[11px] font-normal text-muted">{total.toLocaleString("en-US")}</span>}
             </Link>
           );
