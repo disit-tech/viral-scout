@@ -6,6 +6,16 @@ Finds what's going viral on a topic right now, for any business. One YAML profil
 
 Docs ([index](docs/README.md)): **get started** [setup and keys](docs/setup.md) · [profiles](docs/profiles.md) · [marketing workflow](docs/marketing-workflow.md) · **features** [dashboard](docs/dashboard.md) · [ads scout](docs/ads-scout.md) · [search demand](docs/search-demand.md) · [your performance](docs/performance.md) · [paid ads](docs/paid-ads.md) · **better videos** [video quality framework](docs/video-quality-framework.md) · [originality and duplicate detection](docs/originality-and-duplicate-detection.md) · **content studio** [overview](docs/studio.md) · [ideas](docs/ideas.md) · [video](docs/video.md) · [Telegram service](docs/telegram-service.md) · [publishing and jobs](docs/publish-and-jobs.md) · **under the hood** [how it works](docs/how-it-works.md) · [similar tools](docs/similar-tools.md) · [references](docs/references.md) · [storage and backups](docs/storage.md) · [usage stats (opt-in)](docs/telemetry.md)
 
+## See it
+
+Recorded on the [public demo](https://viral-scout-demo.vercel.app) (sample data: one example business, real public YouTube posts, competitor ads with the advertisers renamed).
+
+| Overview: the week at a glance | Viral videos: outliers, then one post's numbers |
+|---|---|
+| ![Overview](docs/gifs/overview.gif) | ![Viral videos](docs/gifs/viral-videos.gif) |
+| **Competitors' ads: long-runners and their angles** | **Search demand: when each service rises and peaks** |
+| ![Competitors' ads](docs/gifs/competitor-ads.gif) | ![Search demand](docs/gifs/search-demand.gif) |
+
 It answers three questions:
 
 1. **What's big on the topic right now, whoever posted it?** Independent discovery: keyword search and hashtag feeds, ranked by views per day.
