@@ -62,7 +62,7 @@ export default function BusinessNav({ name, counts, runningAds = 0 }: { name: st
                 <span title={`${runningAds} ad${runningAds === 1 ? "" : "s"} running now (last pull)`}
                   className={`ml-1.5 inline-flex items-center gap-1 rounded-full px-1.5 text-[11px] font-normal ${runningAds > 0 ? "bg-above/15 text-above" : "bg-panel-2 text-muted"}`}>
                   {runningAds > 0 && <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-above" />}
-                  {runningAds} running
+                  {runningAds}
                 </span>
               )}
               {total > 0 && !on && <span className="ml-1.5 rounded-full bg-panel-2 px-1.5 text-[11px] font-normal text-muted">{total.toLocaleString("en-US")}</span>}
