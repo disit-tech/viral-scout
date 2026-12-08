@@ -32,12 +32,17 @@ export type Campaign = {
   daily_budget: number | null; budget_remaining: number | null; budget_level: string;
   start?: string | null; stop?: string | null; month_spend: number; impressions: number; clicks: number;
   results: number | null; cost_per_result: number | null; platform?: string; spend_reported?: boolean;
-  landing_page_views?: number | null; warm?: boolean;
+  landing_page_views?: number | null; warm?: boolean; agent?: boolean;
 };
 export type Account = {
   ok: boolean; account?: string; name?: string; currency?: string; account_status?: string | number; month_spend?: number;
   result_label?: string; campaigns: Campaign[]; manage_url?: string; ads_note?: string | null; error?: string; missing?: "account" | "key"; note?: string;
+  agent?: BusinessAgent;
 };
+/** OpenAI Ads: the Sponsored Business Agent (viral_scout/paid/openai_ads.py _agent). Partial, captured conversations only. */
+export type AgentReport = { conversations: number | null; user_turns: number | null; turns_per_conversation: number | null;
+  return_events: number | null; revisited_conversations: number | null; window: string; report_date: string | null; coverage: string | null };
+export type BusinessAgent = { build_url: string; status?: "published" | "none" | "no_report" | "error"; error?: string; d7?: AgentReport; d30?: AgentReport };
 export type LogRow = { at: string; by: string; action: string; platform: string; campaign: string; amount_usd: number | null; text: string };
 export type Brief = { goal?: string; daily_budget_usd?: number; geo?: string; audience?: string; offer?: string; landing?: string; notes?: string };
 export type PacingTotals = { spend: number; clicks: number; page_views: number; leads: number; ad_leads: number; visitors: number;

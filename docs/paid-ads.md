@@ -17,6 +17,12 @@ The card shows campaigns (budget in micros → USD, a lifetime budget counts wha
 spend, clicks and conversions, the ads inside each campaign, and Pause / Resume / Budget. A running campaign with no
 conversion events attached gets a note: its conversions stay 0. Code: `viral_scout/paid/openai_ads.py`.
 
+**Business agent** (Sponsored Business Agent: a ChatGPT agent that answers for the business when someone opens the ad).
+It is built and published only in Ads Manager (Tools → Business agent; the card links there). The API reads its report:
+conversations, user messages, messages per conversation and return visits for 7 and 30 days, partial captured
+traffic only, no transcripts, not tied to ads. The card also says which campaigns open the agent. Leads that stay in
+the chat never reach the CRM, so the agent should send people to the quote form or the phone.
+
 ## Before the first Meta campaign: is the account ready?
 
 Meta's own guide (https://www.facebook.com/business/m/conversion-campaign) has preconditions: a working pixel, the

@@ -11,6 +11,12 @@ range is the 1st of the month 00:00 → tomorrow 00:00 on this PC's clock (the o
   GET  /v1/ad_account/insights               aggregation_level=campaign | ad, fields[]=…spend/impressions/clicks/conversions
   POST /v1/campaigns/{id}/activate | /pause
   POST /v1/campaigns/{id}                    {"budget": {"daily_spend_limit_micros": …}}
+  GET  /v1/ad_account/agent_insights?window_days=7|30   the published Sponsored Business Agent's report (read only)
+
+Sponsored Business Agent: a ChatGPT agent that answers for the business when someone opens the ad. It is built and
+published only in Ads Manager (Tools → Business agent); the API reads its report: conversations, user turns, return
+visits (partial, captured traffic only; no transcripts, not ad-attributed). 404 = no published agent, 503 = no report yet.
+Ads that open the agent carry creative.business_agent_id; campaigns agent_destination_id.
 """
 import json
 import os
@@ -64,6 +70,36 @@ def _insights(level, start, end):
     return {str(r.get(f"{level}_id")): r for r in d.get("data") or []}
 
 
+def _agent(acc):
+    """The published Business Agent's 7- and 30-day reports, or why there are none. Never raises."""
+    out = {"build_url": f"https://ads.openai.com/tools/business-agent?act={acc}"}
+    for days in (7, 30):
+        h = {"Authorization": f"Bearer {os.environ['OPENAI_ADS_API_KEY']}"}
+        try:
+            r = requests.get(API + "ad_account/agent_insights", params={"window_days": days}, headers=h, timeout=60)
+        except requests.RequestException as e:
+            out["status"], out["error"] = "error", str(e)[:200]
+            break
+        if r.status_code == 404:
+            out["status"] = "none"
+            break
+        if r.status_code == 503:
+            out["status"] = "no_report"
+            break
+        if not r.ok:
+            out["status"], out["error"] = "error", f"HTTP {r.status_code}: {r.text[:200]}"
+            break
+        d = r.json()
+        rv = d.get("return_visits") or {}
+        out["status"] = "published"
+        out[f"d{days}"] = {"conversations": d.get("conversations"), "user_turns": d.get("total_user_turns"),
+                           "turns_per_conversation": d.get("average_turns_per_conversation"),
+                           "return_events": rv.get("events"), "revisited_conversations": rv.get("revisited_conversations"),
+                           "window": f"{d.get('window_start')} – {d.get('window_end')}", "report_date": d.get("report_date"),
+                           "coverage": d.get("coverage_status")}
+    return out
+
+
 def _num(v):
     try:
         return float(v or 0)
@@ -105,7 +141,7 @@ def pull(account, goal="leads"):
         per_c.setdefault(str(cid), []).append({
             "id": a["id"], "name": a.get("name") or cr.get("title") or a["id"], "status": a.get("status"),
             "running": a.get("status") == "active", "image": None, "title": cr.get("title"), "body": cr.get("body"),
-            "link": cr.get("target_url"), "review": a.get("review_status"),
+            "link": cr.get("target_url"), "review": a.get("review_status"), "agent": bool(cr.get("business_agent_id")),
             "spend": round(spend, 2), "impressions": imps, "reach": 0, "frequency": 0, "link_clicks": clicks,
             "ctr": round(clicks / imps * 100, 2) if imps else 0, "cpc": round(spend / clicks, 2) if clicks else None,
             "cpm": round(spend / imps * 1000, 2) if imps else None, "landing_page_views": None,
@@ -128,6 +164,7 @@ def pull(account, goal="leads"):
             "budget_remaining": round(max(0.0, lifetime - _num(life.get(c["id"], {}).get("spend"))), 2) if lifetime and not daily else None,
             "budget_level": "campaign", "targeting": loc or None,
             "conversion_events": len(c.get("conversion_event_setting_ids") or []),
+            "agent": bool(c.get("agent_destination_id") or c.get("business_agent_id")),
             "month_spend": round(spend, 2), "impressions": imps, "clicks": clicks, "results": res,
             "cost_per_result": round(spend / res, 2) if res else None, "ads": per_c.get(c["id"], []),
         })
@@ -137,7 +174,7 @@ def pull(account, goal="leads"):
     return {"ok": True, "account": acc, "name": info.get("name"), "currency": info.get("currency_code"),
             "account_status": info.get("status") + (f", review {review}" if review and review != "approved" else ""),
             "month_spend": round(sum(r["month_spend"] for r in rows), 2), "result_label": "conversions",
-            "campaigns": rows, "manage_url": manage,
+            "campaigns": rows, "manage_url": manage, "agent": _agent(acc),
             "note": f"no conversion events attached to {', '.join(no_conv)}: conversions stay 0" if no_conv else None}
 
 

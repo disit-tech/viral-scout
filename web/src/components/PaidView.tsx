@@ -7,7 +7,7 @@ import { flashId } from "@/lib/flash";
 import { adStatus, ago, stale, when } from "@/lib/format";
 import { StageSplit, StageTag } from "@/components/PaidFunnel";
 import RetentionChart from "@/components/perf/RetentionChart";
-import { MANUAL_PLATFORMS, PLATFORM_NAMES, usd, type Account, type AdDiag, type AdRow, type Brief, type Campaign, type FunnelStage, type Pacing, type Paid, type PaidPlatform, type Behavior, type Site, type SiteNums } from "@/lib/paid-format";
+import { MANUAL_PLATFORMS, PLATFORM_NAMES, usd, type Account, type AdDiag, type BusinessAgent, type AdRow, type Brief, type Campaign, type FunnelStage, type Pacing, type Paid, type PaidPlatform, type Behavior, type Site, type SiteNums } from "@/lib/paid-format";
 
 const GOALS = ["leads", "sales", "traffic", "awareness", "messages", "calls"];
 type Msg = { ok: boolean; text: string } | null;
@@ -319,6 +319,7 @@ function AccountCard({ platform, account, accountId, local, busy, act }: {
         </p>
       )}
       {account?.ok && account.note && <p className="mt-2 text-viral">{account.note}</p>}
+      {platform === "openai" && account?.ok && account.agent && <AgentBox agent={account.agent} usedBy={camps.filter((c) => c.agent || c.ads?.some((a) => (a as { agent?: boolean }).agent)).map((c) => c.name)} />}
       {platform === "google" && <p className="mt-1 text-[11px] text-muted">Local Services ads (&quot;Google Guaranteed&quot;, pay per lead) show here too once set up on Google: they live in the same account. Read and changed through the official Google Ads API: sign in under <Link href="/setup#connect" className="text-rise hover:underline">Setup → Connect Google</Link> (or in a terminal: <code>python -m viral_scout paid auth google</code>). Campaigns on a shared budget can be paused here; their budget is changed in Google Ads, since it moves every campaign on it.</p>}
       {account?.ok && (
         <>
@@ -341,6 +342,43 @@ function AccountCard({ platform, account, accountId, local, busy, act }: {
         </>
       )}
     </section>
+  );
+}
+
+/** OpenAI's Sponsored Business Agent: built and published in Ads Manager only; here its report (conversations, turns,
+ *  return visits; partial captured traffic, never transcripts) and which campaigns open it. */
+function AgentBox({ agent, usedBy }: { agent: BusinessAgent; usedBy: string[] }) {
+  const n = (v: number | null | undefined, d = 0) => (v == null ? "–" : v.toLocaleString("en-US", { maximumFractionDigits: d }));
+  const msg = agent.status === "none" ? "No agent published yet."
+    : agent.status === "no_report" ? "No agent report yet (none published, or OpenAI hasn't made the first report)."
+      : agent.status === "error" ? `Couldn't read the agent report: ${agent.error}` : null;
+  return (
+    <div className="mt-3 rounded-xl border border-line bg-panel-2 p-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <h3 className="font-semibold">Business agent</h3>
+        <span className="text-xs text-muted">a ChatGPT agent that answers for the business when someone opens the ad</span>
+        <a href={agent.build_url} target="_blank" rel="noreferrer" className="ml-auto text-xs text-rise hover:underline">{agent.status === "published" ? "edit the agent ↗" : "build the agent ↗"}</a>
+      </div>
+      {msg && <p className="mt-1 text-xs text-muted">{msg}</p>}
+      {agent.status === "published" && (
+        <table className="mt-2 w-full text-left text-xs">
+          <thead className="text-muted"><tr><th className="py-1 pr-3">window</th><th className="pr-3">conversations</th><th className="pr-3">user messages</th><th className="pr-3">per conversation</th><th className="pr-3">came back</th></tr></thead>
+          <tbody>
+            {([["7 days", agent.d7], ["30 days", agent.d30]] as const).filter(([, r]) => r).map(([label, r]) => (
+              <tr key={label} title={`${r!.window} (UTC), report ${r!.report_date ?? "?"}, coverage ${r!.coverage ?? "?"}`}>
+                <td className="py-1 pr-3">{label}</td><td className="pr-3">{n(r!.conversations)}</td><td className="pr-3">{n(r!.user_turns)}</td>
+                <td className="pr-3">{n(r!.turns_per_conversation, 1)}</td><td className="pr-3">{n(r!.revisited_conversations)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      <p className="mt-1 text-[11px] text-muted">
+        {usedBy.length ? `Opened by: ${usedBy.join(", ")}. ` : "No campaign opens the agent yet. "}
+        Counts cover captured conversations only (OpenAI publishes no transcripts and doesn&apos;t tie them to ads); leads from the agent
+        don&apos;t reach the CRM unless the chat sends people to the site or phone.
+      </p>
+    </div>
   );
 }
 
