@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { flashId } from "@/lib/flash";
 import { adStatus, ago, stale, when } from "@/lib/format";
 import { StageSplit, StageTag } from "@/components/PaidFunnel";
@@ -45,9 +45,14 @@ export default function PaidView({ paid, local, diag = {} }: { paid: Paid; local
   const pct = (v: number) => (paid.cap > 0 ? Math.min(100, (v / paid.cap) * 100) : 0);
   const over = paid.cap > 0 && m.projected > paid.cap;
 
+  const S = "scroll-mt-44";
+  const pacing = !!(paid.snapshot?.pacing && !paid.snapshot.pacing.error);
+  const site = !!paid.snapshot?.site;
+  const behavior = !!paid.snapshot?.behavior?.ok;
   return (
     <div className="space-y-5">
-      <section className="rounded-2xl border border-line bg-panel p-4">
+      <PaidNav paid={paid} local={local} has={{ pacing, site, behavior }} />
+      <section id="month" className={`${S} rounded-2xl border border-line bg-panel p-4`}>
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="text-xl font-semibold">Paid ads</h1>
           <span className={`text-xs ${paid.snapshot && stale(paid.snapshot.pulled) ? "rounded bg-mega/15 px-1.5 py-0.5 font-medium text-mega" : "text-muted"}`} suppressHydrationWarning
@@ -81,39 +86,41 @@ export default function PaidView({ paid, local, diag = {} }: { paid: Paid; local
         {msg && <p className={`mt-2 text-sm ${msg.ok ? "text-above" : "text-mega"}`}>{msg.text}</p>}
       </section>
 
-      {paid.snapshot?.pacing && !paid.snapshot.pacing.error && <PacingCard p={paid.snapshot.pacing} />}
+      {pacing && <div id="pacing" className={S}><PacingCard p={paid.snapshot!.pacing!} /></div>}
 
-      {paid.snapshot?.site && <SiteCard s={paid.snapshot.site} />}
-      {paid.snapshot?.behavior?.ok && <BehaviorCard b={paid.snapshot.behavior} />}
+      {site && <div id="site" className={S}><SiteCard s={paid.snapshot!.site!} /></div>}
+      {behavior && <div id="behavior" className={S}><BehaviorCard b={paid.snapshot!.behavior!} /></div>}
 
-      {local && <SetupChecklist paid={paid} onRead={() => act("pull", { action: "pull" })} busy={busy} />}
+      {local && <div id="setup" className={S}><SetupChecklist paid={paid} onRead={() => act("pull", { action: "pull" })} busy={busy} /></div>}
 
-      <AskClaude paid={paid} local={local} busy={busy} onAsk={(extra) => act("ask", { action: "ask", extra })} />
+      <div id="ask" className={S}><AskClaude paid={paid} local={local} busy={busy} onAsk={(extra) => act("ask", { action: "ask", extra })} /></div>
 
       <DiagCtx.Provider value={diag}>
       <SiteCtx.Provider value={paid.snapshot?.site?.ads ?? {}}>
       <LeadsCtx.Provider value={paid.snapshot?.behavior?.leads?.by_ad ?? {}}>
       <StagesCtx.Provider value={paid.stages ?? {}}>
         {paid.platforms.map((pl) => (
-          <AccountCard key={pl} platform={pl} account={paid.snapshot?.platforms[pl]} accountId={paid.accounts[pl]}
-            local={local} busy={busy} act={act} />
+          <div key={pl} id={`acct-${pl}`} className={S}>
+            <AccountCard platform={pl} account={paid.snapshot?.platforms[pl]} accountId={paid.accounts[pl]}
+              local={local} busy={busy} act={act} />
+          </div>
         ))}
       </StagesCtx.Provider>
       </LeadsCtx.Provider>
       </SiteCtx.Provider>
       </DiagCtx.Provider>
 
-      <StageSplit paid={paid} />
+      <div id="stages" className={S}><StageSplit paid={paid} /></div>
       <p className="-mt-3 text-sm">
         <Link href={`/p/${paid.profile}/economics`} className="text-rise hover:underline">Profit &amp; planning →</Link>
         <span className="text-muted"> leads, cost per lead, CTR, CPA, ROI, LTV : CAC and the funnel planner on one page</span>
       </p>
 
-      <ManualCard account={paid.snapshot?.platforms.manual} local={local} busy={busy} act={act} />
+      <div id="manual" className={S}><ManualCard account={paid.snapshot?.platforms.manual} local={local} busy={busy} act={act} /></div>
 
       <BriefForm paid={paid} local={local} />
 
-      <section className="rounded-2xl border border-line bg-panel p-4 text-sm">
+      <section id="log" className={`${S} rounded-2xl border border-line bg-panel p-4 text-sm`}>
         <h2 className="mb-2.5 font-semibold">Change log</h2>
         {paid.log.length === 0 ? <p className="text-muted">No changes yet. Every launch, pause, resume, budget change and refusal lands here, with who did it.</p> : (
           <div className="overflow-x-auto">
@@ -135,6 +142,85 @@ export default function PaidView({ paid, local, diag = {} }: { paid: Paid; local
         )}
       </section>
     </div>
+  );
+}
+
+const SHORT: Record<PaidPlatform, string> = { meta: "Meta", google: "Google", tiktok: "TikTok", openai: "ChatGPT" };
+
+/** Sticky jump bar under the site header: the month, each ad platform (spend + a status dot), what happens after the
+ *  click, setup, brief and log. The chip of the section on screen is highlighted. */
+function PaidNav({ paid, local, has }: { paid: Paid; local: boolean; has: { pacing: boolean; site: boolean; behavior: boolean } }) {
+  const m = paid.month;
+  const over = paid.cap > 0 && m.projected > paid.cap;
+  const plats = paid.platforms.map((pl) => {
+    const a = paid.snapshot?.platforms[pl];
+    const running = a?.campaigns?.filter((c) => c.running).length ?? 0;
+    const dot = !paid.accounts[pl] || !a ? "bg-muted/40" : !a.ok ? "bg-mega" : a.note ? "bg-viral" : running ? "bg-above" : "bg-muted";
+    const title = !paid.accounts[pl] ? "no account id" : !a ? "not read yet" : !a.ok ? (a.error ?? "can't read") : a.note ?? `${running} running`;
+    return { id: `acct-${pl}`, label: SHORT[pl], extra: a?.ok ? usd(a.month_spend ?? 0) : "", dot, title };
+  });
+  const groups: { name: string; items: { id: string; label: string; extra?: string; dot?: string; title?: string }[] }[] = [
+    { name: "", items: [{ id: "month", label: "Month", extra: `${usd(m.projected)} / ${paid.cap > 0 ? usd(paid.cap) : "no cap"}`, dot: over ? "bg-mega" : "bg-above", title: m.check }] },
+    { name: "Platforms", items: [...plats, ...(paid.snapshot?.platforms.manual ? [{ id: "manual", label: "By hand", extra: usd(paid.snapshot.platforms.manual.month_spend ?? 0) }] : [{ id: "manual", label: "By hand" }])] },
+    { name: "Results", items: [
+      ...(has.pacing ? [{ id: "pacing", label: "Pacing" }] : []),
+      ...(has.site ? [{ id: "site", label: "After the click" }] : []),
+      ...(has.behavior ? [{ id: "behavior", label: "Behaviour" }] : []),
+      { id: "stages", label: "Funnel stages" },
+    ] },
+    { name: "Plan", items: [
+      ...(local ? [{ id: "setup", label: "Setup" }] : []),
+      { id: "ask", label: "Ask Claude" }, { id: "brief", label: "Brief & cap" }, { id: "log", label: "Change log" },
+    ] },
+  ];
+  const ids = groups.flatMap((g) => g.items.map((i) => i.id));
+  const [active, setActive] = useState("month");
+  const navRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    // The section on screen = the last one whose top has passed just under the sticky bars.
+    const pick = () => {
+      const line = Math.max((navRef.current?.getBoundingClientRect().bottom ?? 120) + 24, 192);   // jumps land at scroll-mt-44 (176px)
+      // Chips aren't in page order (platforms come after Setup on the page), so take the passed section lowest down.
+      let cur = ids[0], best = -Infinity;
+      for (const id of ids) {
+        const top = document.getElementById(id)?.getBoundingClientRect().top;
+        if (top !== undefined && top <= line && top > best) [cur, best] = [id, top];
+      }
+      if (window.innerHeight + window.scrollY >= document.body.scrollHeight - 4) cur = "log";
+      setActive(cur);
+    };
+    pick();
+    window.addEventListener("scroll", pick, { passive: true });
+    return () => window.removeEventListener("scroll", pick);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ids.join(",")]);
+  useEffect(() => {   // phones: keep the active chip visible in the scrolling row
+    navRef.current?.querySelector<HTMLElement>(`a[href="#${active}"]`)?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [active]);
+  const go = (id: string) => (e: React.MouseEvent) => {
+    e.preventDefault();
+    document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+    history.replaceState(null, "", `#${id}`);
+  };
+  return (
+    <nav ref={navRef} aria-label="Paid ads sections" className="sticky top-[57px] z-10 overflow-x-auto rounded-2xl border border-line bg-ink/95 px-2 py-2 backdrop-blur">
+      <div className="flex min-w-max items-center gap-x-1.5 gap-y-1.5 text-xs md:min-w-0 md:flex-wrap">
+        {groups.map((g, gi) => (
+          <div key={gi} className="flex items-center gap-1.5">
+            {gi > 0 && <span className="mx-1 h-4 w-px bg-line" aria-hidden />}
+            {g.name && <span className="text-[10px] uppercase tracking-wide text-muted">{g.name}</span>}
+            {g.items.map((i) => (
+              <a key={i.id} href={`#${i.id}`} onClick={go(i.id)} title={i.title}
+                className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 whitespace-nowrap ${active === i.id ? "border-accent bg-accent/15 text-text" : "border-line text-muted hover:bg-panel-2 hover:text-text"}`}>
+                {i.dot && <span className={`h-1.5 w-1.5 rounded-full ${i.dot}`} aria-hidden />}
+                {i.label}
+                {i.extra && <span className="text-muted">{i.extra}</span>}
+              </a>
+            ))}
+          </div>
+        ))}
+      </div>
+    </nav>
   );
 }
 
@@ -915,7 +1001,7 @@ function BriefForm({ paid, local }: { paid: Paid; local: boolean }) {
   }
 
   return (
-    <section id="brief" className="rounded-2xl border border-line bg-panel p-4 text-sm">
+    <section id="brief" className="scroll-mt-44 rounded-2xl border border-line bg-panel p-4 text-sm">
       <h2 className="mb-1 font-semibold">Brief, cap and accounts</h2>
       <p className="mb-3 text-muted">What Claude starts from: goal, budget, area, audience. Saved in this business&apos;s profile (<code>paid:</code>).</p>
       <fieldset disabled={!local} className="grid gap-3 sm:grid-cols-2">
