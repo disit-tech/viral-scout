@@ -25,6 +25,16 @@ RESULTS = {"leads": ACTIONS["leads"], "sales": ACTIONS["purchases"], "traffic": 
            "messages": ["onsite_conversion.messaging_conversation_started_7d"], "calls": ["click_to_call_native_call_placed"]}
 
 
+# Effective statuses that are switched on and spend (or start spending on their own): a new or edited ad is "in process"
+# or "pending review" for hours while it already delivers. Counting only ACTIVE showed it paused, offered "Resume" and
+# left its budget out of the cap projection.
+ON = {"ACTIVE", "IN_PROCESS", "PENDING_REVIEW", "PREAPPROVED", "WITH_ISSUES"}
+
+
+def _on(o):
+    return o.get("effective_status") in ON
+
+
 def available():
     return bool(os.environ.get("META_ADS_TOKEN"))
 
@@ -96,7 +106,7 @@ def _ads(act, results_types):
         link = _num(i.get("inline_link_clicks"), int) or 0
         out.setdefault(a.get("campaign_id"), []).append({
             "id": a["id"], "name": a.get("name", ""), "status": a.get("effective_status"),
-            "running": a.get("effective_status") == "ACTIVE",
+            "running": _on(a),
             "image": cr.get("image_url") or cr.get("thumbnail_url"), "title": cr.get("title"), "body": cr.get("body"),
             "spend": spend, "impressions": _num(i.get("impressions"), int) or 0, "reach": _num(i.get("reach"), int) or 0,
             "frequency": round(_num(i.get("frequency")) or 0, 2), "link_clicks": link,
@@ -158,7 +168,7 @@ def pull(account, goal="leads"):
     set_budget = {}
     warm = {s["campaign_id"] for s in sets if (s.get("targeting") or {}).get("custom_audiences")}   # retargeting
     for s in sets:                       # ad-set budgets (no campaign budget): count the running ones
-        if s.get("effective_status") != "ACTIVE":
+        if not _on(s):
             continue
         b = set_budget.setdefault(s["campaign_id"], {"daily": 0.0, "remaining": 0.0})
         b["daily"] += _money(s.get("daily_budget")) or 0
@@ -175,7 +185,7 @@ def pull(account, goal="leads"):
         remaining = None if daily else (_money(c.get("budget_remaining")) if c.get("lifetime_budget") else sb.get("remaining") or None)
         rows.append({
             "id": c["id"], "name": c.get("name", ""), "status": c.get("effective_status") or c.get("status"),
-            "running": c.get("effective_status") == "ACTIVE", "objective": c.get("objective"), "warm": c["id"] in warm,
+            "running": _on(c), "objective": c.get("objective"), "warm": c["id"] in warm,
             "daily_budget": daily, "budget_remaining": remaining, "budget_level": "campaign" if c.get("daily_budget") or c.get("lifetime_budget") else "ad set",
             "start": c.get("start_time"), "stop": c.get("stop_time"), "created": c.get("created_time"),
             "month_spend": round(spend, 2), "impressions": int(float(i.get("impressions") or 0)),

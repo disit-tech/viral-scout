@@ -201,5 +201,14 @@ class ManualTest(Base):
             self.assertEqual(cli.manual(self.cfg, ["add", "myspace", "1", "x"])[0], 2)
 
 
+class MetaOnTest(unittest.TestCase):
+    def test_in_process_and_review_count_as_running(self):
+        from viral_scout.paid import meta
+        for st in ("ACTIVE", "IN_PROCESS", "PENDING_REVIEW", "PREAPPROVED", "WITH_ISSUES"):
+            self.assertTrue(meta._on({"effective_status": st}), st)
+        for st in ("PAUSED", "CAMPAIGN_PAUSED", "ADSET_PAUSED", "DELETED", "ARCHIVED", "DISAPPROVED", None):
+            self.assertFalse(meta._on({"effective_status": st}), st)
+
+
 if __name__ == "__main__":
     unittest.main()

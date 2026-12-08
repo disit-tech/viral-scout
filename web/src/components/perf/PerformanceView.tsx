@@ -6,6 +6,7 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import type { Kpi, KpiDef, Perf, PerfRecord, Test } from "@/lib/perf";
 import { fmtKpi } from "@/lib/perf-format";
+import { adStatus, isOn } from "@/lib/format";
 import RetentionChart from "./RetentionChart";
 import { AdFunnel, SkipChart } from "./MiniCharts";
 import SetupNeeds from "@/components/SetupNeeds";
@@ -229,8 +230,8 @@ function RecordCard({ r, defs }: { r: PerfRecord; defs: Map<string, KpiDef> }) {
           {r.kind === "paid" && (r.status || r.links) && (
             <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px]">
               {r.status && (
-                <span className={`rounded-full px-2 py-0.5 ${r.status === "ACTIVE" ? "bg-above/15 text-above" : "bg-panel-2 text-muted"}`}>
-                  {r.status === "ACTIVE" ? "▶ running" : `⏸ ${r.status.toLowerCase().replace(/_/g, " ")}`}
+                <span className={`rounded-full px-2 py-0.5 ${isOn(r.status) ? "bg-above/15 text-above" : "bg-panel-2 text-muted"}`}>
+                  {adStatus(r.status)}
                 </span>
               )}
               {([["facebook", "on Facebook"], ["instagram", "on Instagram"], ["preview", "Meta preview"], ["manage", "Ads Manager"]] as const).map(([k, label]) =>

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useState } from "react";
 import { flashId } from "@/lib/flash";
-import { ago, when } from "@/lib/format";
+import { adStatus, ago, stale, when } from "@/lib/format";
 import { StageSplit, StageTag } from "@/components/PaidFunnel";
 import RetentionChart from "@/components/perf/RetentionChart";
 import { MANUAL_PLATFORMS, PLATFORM_NAMES, usd, type Account, type AdDiag, type AdRow, type Brief, type Campaign, type FunnelStage, type Pacing, type Paid, type PaidPlatform, type Behavior, type Site, type SiteNums } from "@/lib/paid-format";
@@ -50,8 +50,9 @@ export default function PaidView({ paid, local, diag = {} }: { paid: Paid; local
       <section className="rounded-2xl border border-line bg-panel p-4">
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="text-xl font-semibold">Paid ads</h1>
-          <span className="text-xs text-muted" suppressHydrationWarning title={paid.snapshot ? when(paid.snapshot.pulled) : undefined}>
-            {paid.snapshot ? `accounts read ${ago(paid.snapshot.pulled)}` : "accounts not read yet"}
+          <span className={`text-xs ${paid.snapshot && stale(paid.snapshot.pulled) ? "rounded bg-mega/15 px-1.5 py-0.5 font-medium text-mega" : "text-muted"}`} suppressHydrationWarning
+            title={paid.snapshot ? `${when(paid.snapshot.pulled)}${stale(paid.snapshot.pulled) ? ": over a day old, statuses and numbers may be out of date: read the accounts now" : ""}` : undefined}>
+            {paid.snapshot ? `accounts read ${ago(paid.snapshot.pulled)}${stale(paid.snapshot.pulled) ? ": out of date" : ""}` : "accounts not read yet"}
           </span>
           {local && (
             <button disabled={!!busy} onClick={() => act("pull", { action: "pull" })}
@@ -436,7 +437,7 @@ function Row({ c, platform, local, busy, act }: { c: Campaign; platform: PaidPla
         ) : c.name}
         <StageTag c={c} overrides={stages} />
       </td>
-      <td className={`pr-3 ${c.running ? "text-above" : "text-muted"}`}>{c.running ? "▶ running" : `⏸ ${c.status.toLowerCase()}`}</td>
+      <td className={`pr-3 ${c.running ? "text-above" : "text-muted"}`}>{adStatus(c.status, c.running)}</td>
       <td className="pr-3 whitespace-nowrap">{budget}{c.budget_level !== "campaign" && c.daily_budget ? <span className="text-muted"> ({c.budget_level}s)</span> : null}</td>
       <td className="pr-3">{usd(c.month_spend, 2)}</td>
       <td className="pr-3 whitespace-nowrap">
@@ -634,7 +635,7 @@ function AdsDetail({ c, ads, platform, local, busy, act }: {
                 <div className="min-w-0 flex-1">
                   <div className="truncate font-medium" title={a.name}>{a.title || a.name}</div>
                   <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px]">
-                    <span className={a.running ? "text-above" : "text-muted"}>{a.running ? "▶ running" : `⏸ ${(a.status || "").toLowerCase().replace(/_/g, " ")}`}</span>
+                    <span className={a.running ? "text-above" : "text-muted"}>{adStatus(a.status, a.running)}</span>
                     {v && <span className={`rounded-full px-2 py-0.5 ${v.cls}`}>{v.label}</span>}
                   </div>
                   {a.why && <div className="mt-0.5 text-[11px] text-muted">{a.why}</div>}

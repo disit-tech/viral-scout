@@ -70,6 +70,20 @@ export function deObsidian(md: string): string {
     .replace(/^>\s*\[!(\w+)\][-+]?\s*(.*)$/gm, "> **$2**");
 }
 
+/** Meta statuses that are on and spending: a new or edited ad is "in process" / "pending review" while it already delivers. */
+const ON = new Set(["ACTIVE", "IN_PROCESS", "PENDING_REVIEW", "PREAPPROVED", "WITH_ISSUES"]);
+export const isOn = (status: string | null | undefined) => ON.has(status || "");
+
+/** "▶ running", "▶ running · in process", "⏸ campaign paused". */
+export function adStatus(status: string | null | undefined, running?: boolean): string {
+  const s = (status || "").toLowerCase().replace(/_/g, " ");
+  if (running ?? isOn(status)) return status && status !== "ACTIVE" ? `▶ running · ${s}` : "▶ running";
+  return `⏸ ${s}`;
+}
+
+/** More than a day since the snapshot: its numbers and statuses may be out of date. */
+export const stale = (iso: string | null | undefined) => !iso || Date.now() - new Date(iso).getTime() > 864e5;
+
 /** "3h ago", "2d ago": how long since a scan. */
 export function ago(iso: string | null | undefined): string {
   if (!iso) return "never";
