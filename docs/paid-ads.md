@@ -1,6 +1,6 @@
 # Paid ads (your own ad accounts)
 
-Each business's own ad accounts on Meta (Facebook and Instagram), Google Ads and TikTok Ads, in one place: what's running, what it spends this month against a hard monthly cap, what each result costs, and Claude building and launching campaigns from a brief. Competitors' ads are a different feature: the [ads scout](ads-scout.md).
+Each business's own ad accounts on Meta (Facebook and Instagram), Google Ads, TikTok Ads and OpenAI Ads (ads in ChatGPT), in one place: what's running, what it spends this month against a hard monthly cap, what each result costs, and Claude building and launching campaigns from a brief. Competitors' ads are a different feature: the [ads scout](ads-scout.md).
 
 | | Where |
 |---|---|
@@ -8,6 +8,14 @@ Each business's own ad accounts on Meta (Facebook and Instagram), Google Ads and
 | Claude Code | `/ads <profile> [request]` (skill in `.claude/skills/ads/`) |
 | CLI | `python -m viral_scout paid <profile> pull \| status \| pacing [--send] \| cap \| pause \| resume \| budget \| log \| ask \| enforce \| autopilot` |
 | Data | `data/paid/<profile>.json` (last read), `data/paid/<profile>-log.jsonl` (every change), `web/data/paid/<profile>.json` (dashboard) |
+
+## OpenAI Ads (ChatGPT)
+
+Key `OPENAI_ADS_API_KEY` (ads.openai.com → Settings → Advertiser API key) in `.env`; the account id (`adacct_…`) in the
+profile's `paid.accounts.openai`. One key reads one ad account, so a pull refuses a key that belongs to another account.
+The card shows campaigns (budget in micros → USD, a lifetime budget counts what's left toward the cap), this month's
+spend, clicks and conversions, the ads inside each campaign, and Pause / Resume / Budget. A running campaign with no
+conversion events attached gets a note: its conversions stay 0. Code: `viral_scout/paid/openai_ads.py`.
 
 ## Before the first Meta campaign: is the account ready?
 

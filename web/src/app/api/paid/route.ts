@@ -60,7 +60,7 @@ export async function POST(req: NextRequest) {
     const r = await runCli(["paid", profile, "manual", ...args, "--by", "dashboard"], undefined, 180_000);
     return NextResponse.json({ ok: r.code === 0, output: r.output.slice(-1500) }, { status: r.code === 0 ? 200 : r.code === 3 ? 409 : 500 });
   }
-  if (!["pause", "resume", "budget"].includes(action) || !["meta", "google", "tiktok"].includes(platform) || !/^[\w-]{1,40}$/.test(campaign)) {
+  if (!["pause", "resume", "budget"].includes(action) || !["meta", "google", "tiktok", "openai"].includes(platform) || !/^[\w-]{1,40}$/.test(campaign)) {
     return NextResponse.json({ ok: false, output: "bad request" }, { status: 400 });
   }
   const args = ["paid", profile, action, platform, campaign];

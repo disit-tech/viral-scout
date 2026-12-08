@@ -225,6 +225,12 @@ KEYS = [
      "unlocks": "Which advertiser account to read.",
      "get": "TikTok Ads Manager → account info (Advertiser ID).",
      "docs": "https://business-api.tiktok.com/portal/docs"},
+    {"name": "OPENAI_ADS_API_KEY", "group": "OpenAI Ads API (ads in ChatGPT)", "cost": "free",
+     "unlocks": "Paid ads page: your ChatGPT ads campaigns, budgets, this month's spend, clicks and conversions, the ads "
+                "inside each campaign, and the Pause / Resume / Budget buttons.",
+     "get": "ads.openai.com → Settings → API keys → create an Advertiser API key. One key reads one ad account: put "
+            "the business's account id (adacct_…) in its profile (Paid ads page).",
+     "docs": "https://developers.openai.com/ads"},
     {"name": "GOOGLE_ADS_CLIENT_ID", "group": "Google Ads API (your ads)", "cost": "free",
      "unlocks": "Paid ads page: your Google Ads campaigns, budgets, this month's spend and conversions, and the "
                 "Pause / Resume / Budget buttons. Without it the cap check can't total a business that lists a Google account.",
@@ -311,7 +317,7 @@ TIER = {
     "GOOGLE_ADS_CLIENT_ID": "optional", "GOOGLE_ADS_CLIENT_SECRET": "optional", "GOOGLE_ADS_REFRESH_TOKEN": "optional",
     "GOOGLE_ADS_DEVELOPER_TOKEN": "optional", "GOOGLE_ADS_LOGIN_CUSTOMER_ID": "advanced",
     "TIKTOK_APP_ID": "optional", "TIKTOK_APP_SECRET": "optional", "TIKTOK_APP_REDIRECT_URI": "advanced",
-    "GOOGLE_PLACES_API_KEY": "optional", "GEMINI_API_KEY": "recommended", "TIKTOK_ADS_TOKEN": "optional", "TIKTOK_ADVERTISER_ID": "optional",
+    "GOOGLE_PLACES_API_KEY": "optional", "GEMINI_API_KEY": "recommended", "TIKTOK_ADS_TOKEN": "optional", "TIKTOK_ADVERTISER_ID": "optional", "OPENAI_ADS_API_KEY": "optional",
     "META_AD_LIBRARY_TOKEN": "optional", "TIKTOK_RESEARCH_CLIENT_KEY": "optional",
     "TIKTOK_RESEARCH_CLIENT_SECRET": "optional", "APIFY_TRENDS_ACTOR": "optional",
     "VIRAL_SCOUT_MCP_PAID": "advanced", "VIRAL_SCOUT_YTDLP": "advanced", "OBSIDIAN_VAULT": "recommended",
@@ -351,7 +357,7 @@ USES = {
     "META_ADS_TOKEN": ["performance", "paid"], "META_AD_ACCOUNT_ID": ["performance"],
     "TIKTOK_APP_ID": ["performance", "paid"], "TIKTOK_APP_SECRET": ["performance", "paid"],
     "TIKTOK_APP_REDIRECT_URI": ["performance", "paid"],
-    "TIKTOK_ADS_TOKEN": ["performance", "paid"], "TIKTOK_ADVERTISER_ID": ["performance"], "VIRAL_SCOUT_YTDLP": ["videos"],
+    "TIKTOK_ADS_TOKEN": ["performance", "paid"], "TIKTOK_ADVERTISER_ID": ["performance"], "OPENAI_ADS_API_KEY": ["paid"], "VIRAL_SCOUT_YTDLP": ["videos"],
     "OBSIDIAN_VAULT": ["tools"], "BACKUP_DB_URL": ["tools"], "BACKUP_DB_TOKEN": ["tools"],
     "TELEMETRY_DB_URL": ["tools"], "TELEMETRY_DB_TOKEN": ["tools"],
 }
@@ -548,6 +554,10 @@ def test(name):
             d = r.json()
             ok = d.get("code") == 0
             return ok, "ok" if ok else d.get("message", r.text[:120])
+        if name == "OPENAI_ADS_API_KEY":
+            r = requests.get("https://api.ads.openai.com/v1/ad_account", headers={"Authorization": f"Bearer {v}"}, timeout=20)
+            d = r.json() if r.headers.get("content-type", "").startswith("application/json") else {}
+            return r.ok, f"ok: {d.get('name')} ({d.get('id')}, {d.get('status')})" if r.ok else (d.get("error") or {}).get("message", r.text[:120])
         if name == "APIFY_MAX_USD_PER_RUN":
             try:
                 cap = float(v)

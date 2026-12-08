@@ -5,7 +5,7 @@ profiles/<name>.yaml:
   paid:
     monthly_cap_usd: 300          # hard limit per calendar month across all platforms; 0 or missing = nothing may start
     platforms: [meta, google, tiktok]
-    accounts: {meta: act_123, google: "123-456-7890", tiktok: "7000000000000000000"}
+    accounts: {meta: act_123, google: "123-456-7890", tiktok: "7000000000000000000", openai: adacct_123}
     brief:                        # the default brief Claude starts from (the dashboard edits it)
       goal: leads                 # leads | sales | traffic | awareness | messages | calls
       daily_budget_usd: 20
@@ -40,11 +40,11 @@ from pathlib import Path
 
 from .. import config
 
-PLATFORMS = ("meta", "google", "tiktok")
+PLATFORMS = ("meta", "google", "tiktok", "openai")
 # Ad platforms with no API for a small business (Nextdoor's Ads API is partner-only, Yelp's and Thumbtack's too):
 # the owner runs them in their apps and records them here (`paid <p> manual …`), so the cap still covers them.
 MANUAL = ("nextdoor", "yelp", "thumbtack", "angi", "bing", "other")
-NAMES = {"meta": "Meta (Facebook + Instagram)", "google": "Google Ads (search + Local Services)", "tiktok": "TikTok Ads",
+NAMES = {"meta": "Meta (Facebook + Instagram)", "google": "Google Ads (search + Local Services)", "tiktok": "TikTok Ads", "openai": "OpenAI Ads (ChatGPT)",
          "manual": "Run by hand (Nextdoor, Yelp, Thumbtack…)"}
 GOALS = ("leads", "sales", "traffic", "awareness", "messages", "calls")
 

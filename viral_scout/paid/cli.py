@@ -27,11 +27,11 @@ from pathlib import Path
 from datetime import datetime
 
 from .. import config
-from . import core, google, meta, tiktok
+from . import core, google, meta, openai_ads, tiktok
 
-MODS = {"meta": meta, "google": google, "tiktok": tiktok}
-WRITABLE = ("meta", "google", "tiktok")
-KEYS = {"meta": "META_ADS_TOKEN", "tiktok": "TIKTOK_ADS_TOKEN",
+MODS = {"meta": meta, "google": google, "tiktok": tiktok, "openai": openai_ads}
+WRITABLE = ("meta", "google", "tiktok", "openai")
+KEYS = {"meta": "META_ADS_TOKEN", "tiktok": "TIKTOK_ADS_TOKEN", "openai": "OPENAI_ADS_API_KEY",
         "google": "GOOGLE_ADS_CLIENT_ID + GOOGLE_ADS_CLIENT_SECRET + GOOGLE_ADS_REFRESH_TOKEN"}
 
 

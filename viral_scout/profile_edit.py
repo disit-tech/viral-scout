@@ -42,7 +42,7 @@ FIELDS = {
     "perf.meta_ad_account_id": "str",
     # Paid ads (docs/paid-ads.md): the cap, the accounts and the default brief Claude starts from
     "paid.monthly_cap_usd": "money", "paid.platforms": "paid_platforms",
-    "paid.accounts.meta": "str", "paid.accounts.google": "str", "paid.accounts.tiktok": "str",
+    "paid.accounts.meta": "str", "paid.accounts.google": "str", "paid.accounts.tiktok": "str", "paid.accounts.openai": "str",
     "paid.brief.goal": "paid_goal", "paid.brief.daily_budget_usd": "money", "paid.brief.geo": "str",
     "paid.brief.audience": "text", "paid.brief.offer": "str", "paid.brief.landing": "str", "paid.brief.notes": "text",
     # Paid ads autopilot (the daily job, viral_scout/paid/autopilot.py)
@@ -151,8 +151,8 @@ def _clean(path, kind, v):
             raise ValueError(f"{path}: expected an amount between 0 and 100000")
         return int(f) if f == int(f) else f
     if kind == "paid_platforms":
-        if not isinstance(v, list) or any(x not in ("meta", "google", "tiktok") for x in v):
-            raise ValueError(f"{path}: a list of meta, google, tiktok")
+        if not isinstance(v, list) or any(x not in ("meta", "google", "tiktok", "openai") for x in v):
+            raise ValueError(f"{path}: a list of meta, google, tiktok, openai")
         return list(dict.fromkeys(v))
     if kind == "paid_goal":
         if v not in ("leads", "sales", "traffic", "awareness", "messages", "calls"):

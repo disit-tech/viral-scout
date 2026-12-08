@@ -1,6 +1,6 @@
 /** Paid ads types and formatting, safe for client components (no fs). Loader: lib/paid.ts. */
-export type PaidPlatform = "meta" | "google" | "tiktok";
-export const PLATFORM_NAMES: Record<PaidPlatform, string> = { meta: "Meta (Facebook + Instagram)", google: "Google Ads (search + Local Services)", tiktok: "TikTok Ads" };
+export type PaidPlatform = "meta" | "google" | "tiktok" | "openai";
+export const PLATFORM_NAMES: Record<PaidPlatform, string> = { meta: "Meta (Facebook + Instagram)", google: "Google Ads (search + Local Services)", tiktok: "TikTok Ads", openai: "OpenAI Ads (ChatGPT)" };
 
 /** Ad platforms with no API for a small business: run in their own apps, recorded so the cap covers them
  *  (python -m viral_scout paid <p> manual …; same list as viral_scout/paid/core.py MANUAL). */

@@ -14,7 +14,7 @@ type Msg = { ok: boolean; text: string } | null;
 
 /** Scroll to a field of this page, focus it and flash it, so a "fill this in" message is one click away. */
 const jump = (id: string) => flashId(id, 0);
-const KEY_OF: Record<PaidPlatform, string> = { meta: "META_ADS_TOKEN", google: "GOOGLE_ADS_CLIENT_ID", tiktok: "TIKTOK_ADS_TOKEN" };
+const KEY_OF: Record<PaidPlatform, string> = { meta: "META_ADS_TOKEN", google: "GOOGLE_ADS_CLIENT_ID", tiktok: "TIKTOK_ADS_TOKEN", openai: "OPENAI_ADS_API_KEY" };
 const setupLink = (key: string) => `/setup?use=paid#key-${key}`;
 const FIELD = { goal: "brief-goal", daily_budget_usd: "brief-budget", geo: "brief-geo", audience: "brief-audience" } as const;
 const FIELD_NAME: Record<keyof typeof FIELD, string> = { goal: "goal", daily_budget_usd: "daily budget", geo: "area", audience: "audience" };
@@ -307,7 +307,7 @@ function AccountCard({ platform, account, accountId, local, busy, act }: {
         {account?.manage_url && <a href={account.manage_url} target="_blank" rel="noreferrer" className="ml-auto text-xs text-rise hover:underline">open in the ads app ↗</a>}
       </div>
       {!accountId && (
-        <p className="mt-2 text-muted">No account id yet ({platform === "meta" ? "act_…" : platform === "google" ? "123-456-7890" : "advertiser id"}).{" "}
+        <p className="mt-2 text-muted">No account id yet ({platform === "meta" ? "act_…" : platform === "google" ? "123-456-7890" : platform === "openai" ? "adacct_…" : "advertiser id"}).{" "}
           <button onClick={() => jump(`acc-${platform}`)} className="rounded border border-line px-2 py-0.5 text-xs text-rise hover:bg-panel-2">Add it →</button>
         </p>
       )}
@@ -868,7 +868,7 @@ function BriefForm({ paid, local }: { paid: Paid; local: boolean }) {
     const set: Record<string, unknown> = { "paid.monthly_cap_usd": Number(cap || 0), "paid.platforms": plats };
     for (const k of ["goal", "geo", "audience", "offer", "landing", "notes"] as const) if ((b[k] ?? "") !== (paid.brief[k] ?? "")) set[`paid.brief.${k}`] = b[k] ?? "";
     if (b.daily_budget_usd !== paid.brief.daily_budget_usd) set["paid.brief.daily_budget_usd"] = Number(b.daily_budget_usd || 0);
-    for (const k of ["meta", "google", "tiktok"] as const) if ((acc[k] ?? "") !== (paid.accounts[k] ?? "")) set[`paid.accounts.${k}`] = (acc[k] ?? "").trim();
+    for (const k of ["meta", "google", "tiktok", "openai"] as const) if ((acc[k] ?? "") !== (paid.accounts[k] ?? "")) set[`paid.accounts.${k}`] = (acc[k] ?? "").trim();
     const r = await fetch("/api/profile", { method: "POST", headers: { "content-type": "application/json" },
       body: JSON.stringify({ profile: paid.profile, base: g.base, set }) }).then((x) => x.json()).catch(() => ({ ok: false, error: "request failed" }));
     setSaving(false);
@@ -891,13 +891,13 @@ function BriefForm({ paid, local }: { paid: Paid; local: boolean }) {
         <label>Notes for Claude<input className={field} value={b.notes ?? ""} placeholder="never mention prices" onChange={(e) => setB({ ...b, notes: e.target.value })} /></label>
         <label>Monthly cap, all platforms (USD)<input id="brief-cap" type="number" min={0} className={field} value={cap} placeholder="0 = nothing may start" onChange={(e) => setCap(e.target.value)} /></label>
         <div>Platforms
-          <div className="mt-1 flex gap-3">{(["meta", "google", "tiktok"] as const).map((pl) => (
+          <div className="mt-1 flex gap-3">{(["meta", "google", "tiktok", "openai"] as const).map((pl) => (
             <label key={pl} className="flex items-center gap-1"><input type="checkbox" checked={plats.includes(pl)}
               onChange={(e) => setPlats(e.target.checked ? [...plats, pl] : plats.filter((x) => x !== pl))} />{pl}</label>))}</div>
         </div>
-        {(["meta", "google", "tiktok"] as const).map((pl) => (
+        {(["meta", "google", "tiktok", "openai"] as const).map((pl) => (
           <label key={pl}>{PLATFORM_NAMES[pl]} account id<input id={`acc-${pl}`} className={field} value={acc[pl] ?? ""} onChange={(e) => setAcc({ ...acc, [pl]: e.target.value })}
-            placeholder={pl === "meta" ? "act_1234567890" : pl === "google" ? "123-456-7890" : "7000000000000000000"} /></label>
+            placeholder={pl === "meta" ? "act_1234567890" : pl === "google" ? "123-456-7890" : pl === "openai" ? "adacct_…" : "7000000000000000000"} /></label>
         ))}
       </fieldset>
       {local && (
