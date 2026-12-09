@@ -89,13 +89,6 @@ export default function PaidView({ paid, local, diag = {} }: { paid: Paid; local
       {pacing && <div id="pacing" className={S}><PacingCard p={paid.snapshot!.pacing!} /></div>}
       {pacing && paid.snapshot!.pacing!.history?.some((d) => d.ch) && <div id="channels" className={S}><ChannelsCard p={paid.snapshot!.pacing!} /></div>}
 
-      {site && <div id="site" className={S}><SiteCard s={paid.snapshot!.site!} /></div>}
-      {behavior && <div id="behavior" className={S}><BehaviorCard b={paid.snapshot!.behavior!} /></div>}
-
-      {local && <div id="setup" className={S}><SetupChecklist paid={paid} onRead={() => act("pull", { action: "pull" })} busy={busy} /></div>}
-
-      <div id="ask" className={S}><AskClaude paid={paid} local={local} busy={busy} onAsk={(extra) => act("ask", { action: "ask", extra })} /></div>
-
       <DiagCtx.Provider value={diag}>
       <SiteCtx.Provider value={paid.snapshot?.site?.ads ?? {}}>
       <LeadsCtx.Provider value={paid.snapshot?.behavior?.leads?.by_ad ?? {}}>
@@ -111,15 +104,22 @@ export default function PaidView({ paid, local, diag = {} }: { paid: Paid; local
       </SiteCtx.Provider>
       </DiagCtx.Provider>
 
+      <div id="manual" className={S}><ManualCard account={paid.snapshot?.platforms.manual} local={local} busy={busy} act={act} /></div>
+
+      {site && <div id="site" className={S}><SiteCard s={paid.snapshot!.site!} /></div>}
+      {behavior && <div id="behavior" className={S}><BehaviorCard b={paid.snapshot!.behavior!} /></div>}
+
       <div id="stages" className={S}><StageSplit paid={paid} /></div>
       <p className="-mt-3 text-sm">
         <Link href={`/p/${paid.profile}/economics`} className="text-rise hover:underline">Profit &amp; planning →</Link>
         <span className="text-muted"> leads, cost per lead, CTR, CPA, ROI, LTV : CAC and the funnel planner on one page</span>
       </p>
 
-      <div id="manual" className={S}><ManualCard account={paid.snapshot?.platforms.manual} local={local} busy={busy} act={act} /></div>
-
       <BriefForm paid={paid} local={local} />
+
+      <div id="ask" className={S}><AskClaude paid={paid} local={local} busy={busy} onAsk={(extra) => act("ask", { action: "ask", extra })} /></div>
+
+      {local && <div id="setup" className={S}><SetupChecklist paid={paid} onRead={() => act("pull", { action: "pull" })} busy={busy} /></div>}
 
       <section id="log" className={`${S} rounded-2xl border border-line bg-panel p-4 text-sm`}>
         <h2 className="mb-2.5 font-semibold">Change log</h2>
@@ -148,8 +148,8 @@ export default function PaidView({ paid, local, diag = {} }: { paid: Paid; local
 
 const SHORT: Record<PaidPlatform, string> = { meta: "Meta", google: "Google", tiktok: "TikTok", openai: "ChatGPT" };
 
-/** Sticky jump bar under the site header: the month, each ad platform (spend + a status dot), what happens after the
- *  click, setup, brief and log. The chip of the section on screen is highlighted. */
+/** Sticky jump bar under the site header, in page order: the month, results (pacing, channels), each ad platform
+ *  (spend + a status dot), what happens after the click, then the plan (brief, Ask Claude, setup, log). The chip of the section on screen is highlighted. */
 function PaidNav({ paid, local, has }: { paid: Paid; local: boolean; has: { pacing: boolean; site: boolean; behavior: boolean } }) {
   const m = paid.month;
   const over = paid.cap > 0 && m.projected > paid.cap;
@@ -162,17 +162,19 @@ function PaidNav({ paid, local, has }: { paid: Paid; local: boolean; has: { paci
   });
   const groups: { name: string; items: { id: string; label: string; extra?: string; dot?: string; title?: string }[] }[] = [
     { name: "", items: [{ id: "month", label: "Month", extra: `${usd(m.projected)} / ${paid.cap > 0 ? usd(paid.cap) : "no cap"}`, dot: over ? "bg-mega" : "bg-above", title: m.check }] },
-    { name: "Platforms", items: [...plats, ...(paid.snapshot?.platforms.manual ? [{ id: "manual", label: "By hand", extra: usd(paid.snapshot.platforms.manual.month_spend ?? 0) }] : [{ id: "manual", label: "By hand" }])] },
     { name: "Results", items: [
       ...(has.pacing ? [{ id: "pacing", label: "Pacing" }] : []),
       ...(has.pacing && paid.snapshot?.pacing?.history?.some((d) => d.ch) ? [{ id: "channels", label: "Channels" }] : []),
-      ...(has.site ? [{ id: "site", label: "After the click" }] : []),
+    ] },
+    { name: "Platforms", items: [...plats, ...(paid.snapshot?.platforms.manual ? [{ id: "manual", label: "By hand", extra: usd(paid.snapshot.platforms.manual.month_spend ?? 0) }] : [{ id: "manual", label: "By hand" }])] },
+    { name: "After the click", items: [
+      ...(has.site ? [{ id: "site", label: "Site" }] : []),
       ...(has.behavior ? [{ id: "behavior", label: "Behaviour" }] : []),
       { id: "stages", label: "Funnel stages" },
     ] },
     { name: "Plan", items: [
-      ...(local ? [{ id: "setup", label: "Setup" }] : []),
-      { id: "ask", label: "Ask Claude" }, { id: "brief", label: "Brief & cap" }, { id: "log", label: "Change log" },
+      { id: "brief", label: "Brief & cap" }, { id: "ask", label: "Ask Claude" },
+      ...(local ? [{ id: "setup", label: "Setup" }] : []), { id: "log", label: "Change log" },
     ] },
   ];
   const ids = groups.flatMap((g) => g.items.map((i) => i.id));
