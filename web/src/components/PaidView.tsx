@@ -683,15 +683,59 @@ function PacingCard({ p }: { p: Pacing }) {
         Plan: {fmt(pl.revenue_usd, true)}/month goal ÷ average job = {fmt(pl.sales)} sales ÷ close rate = {fmt(pl.leads)} leads; spend = the cap.
       </p>
 
-      <div className="mt-3 flex h-16 items-end gap-1" aria-label="spend and leads per day">
-        {p.days.map((d) => (
-          <div key={d.date} className="flex flex-1 flex-col items-center justify-end gap-0.5" title={`${d.date}: ${usd(d.spend, 2)} spent, ${d.leads} leads, ${d.visitors} visitors, ${d.sales} sales`}>
-            {d.leads > 0 && <span className="text-[10px] font-semibold text-above">{d.leads}</span>}
-            <div className="w-full max-w-6 rounded-t bg-rise/70" style={{ height: `${Math.max(2, (d.spend / max) * 44)}px` }} />
-            <span className="text-[9px] text-muted">{d.date.slice(8)}</span>
+      {p.days.length > 0 && (() => {
+        const sum = (k: "spend" | "visitors" | "leads" | "sales") => p.days.reduce((a, d) => a + (d[k] || 0), 0);
+        const wk = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString("en-US", { weekday: "short" });
+        const cell = "px-2 py-1 text-right tabular-nums";
+        const rowsD: { k: string; get: (d: (typeof p.days)[number]) => number; total: number; money?: boolean; hi?: string }[] = [
+          { k: "Visitors", get: (d) => d.visitors, total: sum("visitors") },
+          { k: "Leads", get: (d) => d.leads, total: sum("leads"), hi: "text-above font-semibold" },
+          { k: "Sales", get: (d) => d.sales, total: sum("sales"), hi: "text-viral font-semibold" },
+        ];
+        return (
+          <div className="mt-4 overflow-x-auto">
+            <div className="text-[11px] uppercase tracking-wide text-muted">Day by day</div>
+            <table className="mt-1 w-full text-sm" aria-label="spend, visitors, leads and sales per day">
+              <thead>
+                <tr className="text-[11px] text-muted">
+                  <th className="px-2 py-1 text-left font-normal" />
+                  {p.days.map((d) => (
+                    <th key={d.date} className="px-2 py-1 text-right font-normal">{wk(d.date)} <span className="text-text">{d.date.slice(8)}</span></th>
+                  ))}
+                  <th className="px-2 py-1 text-right font-normal">Total</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr className="border-t border-line">
+                  <td className="px-2 py-1 text-muted">Spend</td>
+                  {p.days.map((d) => (
+                    <td key={d.date} className={cell}>
+                      <div>{usd(d.spend, 2)}</div>
+                      <div className="ml-auto mt-0.5 h-1 rounded-full bg-rise/70" style={{ width: `${Math.max(4, (d.spend / max) * 100)}%` }} />
+                    </td>
+                  ))}
+                  <td className={`${cell} font-semibold`}>{usd(sum("spend"), 2)}</td>
+                </tr>
+                {rowsD.map((r) => (
+                  <tr key={r.k} className="border-t border-line">
+                    <td className="px-2 py-1 text-muted">{r.k}</td>
+                    {p.days.map((d) => {
+                      const v = r.get(d);
+                      return <td key={d.date} className={`${cell} ${v > 0 && r.hi ? r.hi : v > 0 ? "" : "text-muted/60"}`}>{v}</td>;
+                    })}
+                    <td className={`${cell} font-semibold ${r.total > 0 && r.hi ? r.hi : ""}`}>{r.total}</td>
+                  </tr>
+                ))}
+                <tr className="border-t border-line text-[12px] text-muted">
+                  <td className="px-2 py-1">Cost / visitor</td>
+                  {p.days.map((d) => <td key={d.date} className={cell}>{d.visitors ? usd(d.spend / d.visitors, 2) : "—"}</td>)}
+                  <td className={cell}>{sum("visitors") ? usd(sum("spend") / sum("visitors"), 2) : "—"}</td>
+                </tr>
+              </tbody>
+            </table>
           </div>
-        ))}
-      </div>
+        );
+      })()}
       {p.pipeline && (
         <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg border border-line bg-panel-2/40 px-3 py-2 text-sm">
           <span className="text-[11px] uppercase tracking-wide text-muted">After the lead</span>
