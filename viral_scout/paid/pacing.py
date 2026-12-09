@@ -23,6 +23,7 @@ Only counts, dates and amounts are read: no names, phones or messages.
 """
 import calendar
 import importlib
+import json
 import os
 import re
 from datetime import datetime, timedelta, timezone
@@ -96,6 +97,118 @@ def _lead_source(src, medium, click):
     if src in ("chatgpt", "chatgpt.com", "openai") and paid:
         return "openai"
     return "other"
+
+
+# Channels: where each visit came from, from the first page of the visit (its link tags, then its referrer).
+# Paid = the link carries an ad click id or a paid utm_medium. Order = how the dashboard lists them.
+CHANNELS = [
+    ("meta_ads", "Meta ads", "meta"), ("chatgpt_ads", "ChatGPT ads", "openai"), ("google_ads", "Google ads", "google"),
+    ("tiktok_ads", "TikTok ads", "tiktok"), ("facebook", "Facebook (posts, shares)", None), ("instagram", "Instagram", None),
+    ("tiktok", "TikTok", None), ("youtube", "YouTube", None), ("linkedin", "LinkedIn", None), ("nextdoor", "Nextdoor", None),
+    ("yelp", "Yelp", None), ("google", "Google search", None), ("search", "Other search (Bing…)", None),
+    ("ai", "AI answers (ChatGPT, Perplexity…)", None), ("print", "Cards, flyers, QR", None), ("direct", "Direct (typed, saved)", None),
+    ("phone", "Phone call", None), ("other", "Other sites", None), ("unknown", "Unknown", None), ("manual", "Paid by hand", "manual"),
+]
+_SEARCH = ("bing", "duckduckgo", "yahoo", "baidu", "yandex", "ecosia", "brave")
+_AI = ("chatgpt", "openai", "perplexity", "claude.ai", "gemini", "copilot")
+
+
+def channel_of(source, utm_source, extra):
+    """One visit's first page → a CHANNELS key, or None for our own test visits (source claude-…)."""
+    src = (source or utm_source or "").lower()
+    if src.startswith("claude"):
+        return None
+    try:
+        x = json.loads(extra or "{}")
+    except ValueError:
+        x = {}
+    q, ref = (x.get("query") or "").lower(), (x.get("referrer") or "").lower()
+    medium = (re.search(r"utm_medium=([^&]+)", q) or [None, ""])[1]
+    paid = bool(PAID_MEDIUM.match(medium)) or any(k in q for k in ("fbclid=", "gclid=", "gbraid=", "wbraid=", "ttclid=", "oppref="))
+    hay = f"{src} {ref}"
+    if "chatgpt-ads" in src or "oppref=" in q:
+        return "chatgpt_ads"
+    if any(k in hay for k in ("facebook", "instagram", "fb.", "meta")) or src in META_SOURCES:
+        if paid:
+            return "meta_ads"
+        return "instagram" if "instagram" in hay or src in ("ig", "instagram") else "facebook"
+    if "tiktok" in hay:
+        return "tiktok_ads" if paid else "tiktok"
+    if "google" in hay and "googleads" not in hay:
+        return "google_ads" if paid else "google"
+    for k in ("youtube", "linkedin", "nextdoor", "yelp"):
+        if k in hay or (k == "youtube" and "youtu.be" in hay):
+            return k
+    if any(k in hay for k in _SEARCH):
+        return "search"
+    if any(k in hay for k in _AI):
+        return "ai"
+    if any(k in src for k in ("card", "flyer", "qr", "print", "sign", "door")):
+        return "print"
+    if not src or src == "direct":
+        return "direct" if not ref else "other"
+    return "other"
+
+
+def _lead_channel(src, medium, click, referrer, heard):
+    """A lead without a known visitor: its own tags, then 'how did you hear about us'."""
+    k = _lead_source(src, medium, click)
+    if k != "other":
+        return {"meta": "meta_ads", "openai": "chatgpt_ads", "google": "google_ads", "tiktok": "tiktok_ads"}[k]
+    h = f"{(src or '').lower()} {(referrer or '').lower()}"
+    if any(a in h for a in _AI):
+        return "ai"
+    if "google" in h:
+        return "google"
+    if any(a in h for a in _SEARCH):
+        return "search"
+    heard = (heard or "").lower()
+    if heard == "phone":
+        return "phone"
+    for k in ("google", "facebook", "instagram", "nextdoor", "yelp", "tiktok", "youtube", "linkedin"):
+        if k in heard:
+            return k
+    return "unknown"
+
+
+def _crm_channels(crm, since_utc, tz, cfg):
+    """{date: {channel: {visitors, leads, sales, sales_usd}}}. Visitors by the channel of each visit (crawlers and
+    our own test visits left out); leads and sales by the channel that first brought that visitor."""
+    from .behavior import CRAWLER_TOWNS, is_crawler
+    site = ((cfg.get("paid") or {}).get("site")) or {}
+    towns = [t.lower() for t in (site.get("crawler_towns") or CRAWLER_TOWNS)]
+    home = site.get("country") or "US"
+    rows = _query(crm, """select e.createdAt, coalesce(e.visitor, e.session), e.source, e.utmSource, e.extra, e.city, e.country
+                          from Event e join (select session, min(id) fid from Event where type = 'page_view' and createdAt >= ?
+                          and session is not null group by session) s on e.id = s.fid order by e.createdAt""", [since_utc])
+    out, seen, first = {}, set(), {}
+    cell = lambda d, ch: out.setdefault(d, {}).setdefault(ch, {"visitors": 0, "leads": 0, "sales": 0, "sales_usd": 0.0})
+    for at, who, source, utm, extra, city, country in rows:
+        if is_crawler(city, country, home, towns):
+            continue
+        ch = channel_of(source, utm, extra)
+        if not ch:
+            continue
+        first.setdefault(who, ch)
+        d = _day(at, tz)
+        if (d, ch, who) not in seen:
+            seen.add((d, ch, who))
+            cell(d, ch)["visitors"] += 1
+    for created, vid, src, med, click, ref, heard, status, paid_at, value, fee_at, fee in _query(crm, """select createdAt, visitorId,
+            utmSource, utmMedium, adClick, referrer, heardAbout, status, paidAt, jobValue, feePaidAt, referralFee from Lead
+            where createdAt >= ? or paidAt >= ? or feePaidAt >= ?""", [since_utc] * 3):
+        ch = first.get(vid) or _lead_channel(src, med, click, ref, heard)
+        if created >= since_utc:
+            cell(_day(created, tz), ch)["leads"] += 1
+        if status == "PAID" and paid_at and paid_at >= since_utc:
+            c = cell(_day(paid_at, tz), ch)
+            c["sales"] += 1
+            c["sales_usd"] += float(value or 0)
+        if fee_at and fee_at >= since_utc:
+            c = cell(_day(fee_at, tz), ch)
+            c["sales"] += 1
+            c["sales_usd"] += float(fee or 0)
+    return out
 
 
 def _day(iso, tz):
@@ -187,6 +300,18 @@ def _manual_days(cfg, tz, since):
     return out
 
 
+def _with_spend(ch, by):
+    """Each channel's day + the spend and clicks of the ad account behind it (Meta ads ← Meta, ChatGPT ads ← OpenAI…)."""
+    out = {k: dict(v) for k, v in ch.items()}
+    for key, _, plat in CHANNELS:
+        if plat and plat in by and (by[plat].get("spend") or by[plat].get("clicks")):
+            c = out.setdefault(key, {"visitors": 0, "leads": 0, "sales": 0, "sales_usd": 0.0})
+            c["spend"], c["clicks"] = by[plat].get("spend", 0), by[plat].get("clicks", 0)
+    for c in out.values():
+        c["sales_usd"] = round(c.get("sales_usd", 0), 2)
+    return out
+
+
 def compute(cfg, today=None):
     tz = _tz(cfg)
     today = today or datetime.now(tz).date()
@@ -215,7 +340,7 @@ def compute(cfg, today=None):
     meta_d = plat_d.get("meta", {})
     manual_d = _manual_days(cfg, tz, start.isoformat())
     crm = _crm_settings(cfg)
-    crm_d, pipeline = {}, None
+    crm_d, pipeline, chan_d = {}, None, {}
     if not crm:
         notes.append("no paid.crm in the profile: leads, visitors and sales not shown")
     elif not (crm["url"] and crm["token"]):
@@ -225,6 +350,10 @@ def compute(cfg, today=None):
         hist_utc = datetime(start.year, start.month, start.day, tzinfo=tz).astimezone(timezone.utc).isoformat()
         try:
             crm_d = _crm_days(crm, hist_utc, tz)
+            try:
+                chan_d = _crm_channels(crm, hist_utc, tz, cfg)
+            except Exception as err:  # noqa: BLE001
+                notes.append(f"channels: {str(err)[:150]}")
             pipeline = _crm_pipeline(crm, since_utc, datetime.now(timezone.utc))
         except Exception as err:  # noqa: BLE001
             notes.append(f"CRM: {str(err)[:150]}")
@@ -240,7 +369,7 @@ def compute(cfg, today=None):
         history.append({"date": d, "spend": round(sum(b["spend"] for b in by.values()), 2),
                         "clicks": sum(b["clicks"] for b in by.values()), "visitors": c.get("visitors", 0),
                         "leads": c.get("leads", 0), "sales": c.get("sales", 0), "sales_usd": round(c.get("sales_usd", 0), 2),
-                        "by": by})
+                        "by": by, "ch": _with_spend(chan_d.get(d, {}), by)})
     hist = {h["date"]: h for h in history}
     days = []
     for i in range((y - first).days + 1):
@@ -267,7 +396,8 @@ def compute(cfg, today=None):
             plan["leads"] = round(plan["sales"] / econ["lead_to_customer_rate"], 1)
     share = len(days) / dim
     return {"date": y.isoformat(), "month": first.strftime("%Y-%m"), "days_gone": len(days), "days_in_month": dim,
-            "days": days, "history": history, "yesterday": total(days[-1:]), "mtd": total(days), "plan": plan,
+            "days": days, "history": history,
+            "channels": [{"k": k, "label": label, "paid": bool(plat)} for k, label, plat in CHANNELS], "yesterday": total(days[-1:]), "mtd": total(days), "plan": plan,
             "plan_to_date": {k: (round(v * share, 2) if v else None) for k, v in plan.items()}, "pipeline": pipeline,
             "notes": notes}
 

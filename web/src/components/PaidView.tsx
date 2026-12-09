@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { Fragment, createContext, useContext, useEffect, useRef, useState } from "react";
 import { flashId } from "@/lib/flash";
 import { adStatus, ago, stale, when } from "@/lib/format";
 import { StageSplit, StageTag } from "@/components/PaidFunnel";
@@ -87,6 +87,7 @@ export default function PaidView({ paid, local, diag = {} }: { paid: Paid; local
       </section>
 
       {pacing && <div id="pacing" className={S}><PacingCard p={paid.snapshot!.pacing!} /></div>}
+      {pacing && paid.snapshot!.pacing!.history?.some((d) => d.ch) && <div id="channels" className={S}><ChannelsCard p={paid.snapshot!.pacing!} /></div>}
 
       {site && <div id="site" className={S}><SiteCard s={paid.snapshot!.site!} /></div>}
       {behavior && <div id="behavior" className={S}><BehaviorCard b={paid.snapshot!.behavior!} /></div>}
@@ -164,6 +165,7 @@ function PaidNav({ paid, local, has }: { paid: Paid; local: boolean; has: { paci
     { name: "Platforms", items: [...plats, ...(paid.snapshot?.platforms.manual ? [{ id: "manual", label: "By hand", extra: usd(paid.snapshot.platforms.manual.month_spend ?? 0) }] : [{ id: "manual", label: "By hand" }])] },
     { name: "Results", items: [
       ...(has.pacing ? [{ id: "pacing", label: "Pacing" }] : []),
+      ...(has.pacing && paid.snapshot?.pacing?.history?.some((d) => d.ch) ? [{ id: "channels", label: "Channels" }] : []),
       ...(has.site ? [{ id: "site", label: "After the click" }] : []),
       ...(has.behavior ? [{ id: "behavior", label: "Behaviour" }] : []),
       { id: "stages", label: "Funnel stages" },
@@ -809,6 +811,193 @@ function DailyBreakdown({ history }: { history: HDay[] }) {
       </div>
       {days.length === 0 && <p className="mt-2 text-[12px] text-muted">No days in this range.</p>}
     </div>
+  );
+}
+
+/** Channels: every source of visitors side by side (ads and free), for any range the pull kept. Visits by where each
+ *  visit came from (bots and our own tests left out); leads and sales by the channel that first brought that person;
+ *  spend from the ad account behind the channel (paid/pacing.py CHANNELS). */
+type ChNums = { visitors: number; leads: number; sales: number; sales_usd: number; spend: number; clicks: number };
+const CH_ZERO: ChNums = { visitors: 0, leads: 0, sales: 0, sales_usd: 0, spend: 0, clicks: 0 };
+const chAdd = (a: ChNums, b?: Partial<ChNums>): ChNums => b ? {
+  visitors: a.visitors + (b.visitors || 0), leads: a.leads + (b.leads || 0), sales: a.sales + (b.sales || 0),
+  sales_usd: a.sales_usd + (b.sales_usd || 0), spend: a.spend + (b.spend || 0), clicks: a.clicks + (b.clicks || 0) } : a;
+const CH_COLS: { k: string; label: string; get: (n: ChNums) => number | null; fmt: (v: number) => string; low?: boolean; title: string }[] = [
+  { k: "visitors", label: "Visitors", get: (n) => n.visitors, fmt: (v) => v.toLocaleString("en-US"), title: "people who opened the site (one per day)" },
+  { k: "leads", label: "Leads", get: (n) => n.leads, fmt: (v) => v.toLocaleString("en-US"), title: "quote requests, calls and texts logged in the CRM" },
+  { k: "rate", label: "Visit → lead", get: (n) => (n.visitors ? n.leads / n.visitors : null), fmt: (v) => `${(v * 100).toFixed(1)}%`, title: "leads ÷ visitors: how well this channel's people convert" },
+  { k: "spend", label: "Spend", get: (n) => n.spend || null, fmt: (v) => usd(v, 2), title: "from the ad account behind the channel" },
+  { k: "cpv", label: "Cost / visitor", get: (n) => (n.spend && n.visitors ? n.spend / n.visitors : null), fmt: (v) => usd(v, 2), low: true, title: "spend ÷ visitors" },
+  { k: "cpl", label: "Cost / lead", get: (n) => (n.spend && n.leads ? n.spend / n.leads : null), fmt: (v) => usd(v, 2), low: true, title: "spend ÷ leads" },
+  { k: "sales", label: "Sales", get: (n) => n.sales, fmt: (v) => v.toLocaleString("en-US"), title: "paid jobs + referral fees received" },
+  { k: "sales_usd", label: "Sales $", get: (n) => n.sales_usd || null, fmt: (v) => usd(v, 0), title: "value of those sales" },
+];
+
+function ChannelsCard({ p }: { p: Pacing }) {
+  const history = p.history ?? [];
+  const channels = p.channels ?? [];
+  const last = history[history.length - 1]?.date ?? p.date;
+  const first = history[0]?.date ?? last;
+  const monthStart = `${last.slice(0, 8)}01`;
+  const prevEnd = shift(monthStart, -1);
+  const ranges = [
+    { k: "7", label: "7 days", from: shift(last, -6), to: last },
+    { k: "30", label: "30 days", from: shift(last, -29), to: last },
+    { k: "month", label: "This month", from: monthStart, to: last },
+    { k: "prev", label: "Last month", from: `${prevEnd.slice(0, 8)}01`, to: prevEnd },
+    { k: "all", label: `${history.length} days`, from: first, to: last },
+  ];
+  const [rk, setRk] = useState("30");
+  const [sort, setSort] = useState<{ k: string; desc: boolean }>({ k: "visitors", desc: true });
+  const [open, setOpen] = useState<string | null>(null);
+  const [showAll, setShowAll] = useState(false);
+  const r = ranges.find((x) => x.k === rk)!;
+  const len = Math.round((dayOf(r.to).getTime() - dayOf(r.from).getTime()) / 864e5) + 1;
+  const prevFrom = shift(r.from, -len), prevTo = shift(r.from, -1);
+  const inR = history.filter((d) => d.date >= r.from && d.date <= r.to);
+  const inPrev = history.filter((d) => d.date >= prevFrom && d.date <= prevTo);
+  const hasPrev = prevFrom >= first;
+  const sum = (days: HDay[], k: string) => days.reduce((a, d) => chAdd(a, d.ch?.[k]), CH_ZERO);
+
+  const rows = channels.map((c) => ({ ...c, n: sum(inR, c.k), before: sum(inPrev, c.k) }))
+    .filter((c) => showAll || c.n.visitors || c.n.leads || c.n.spend || c.n.sales);
+  const total = rows.reduce((a, c) => chAdd(a, c.n), CH_ZERO);
+  const col = CH_COLS.find((c) => c.k === sort.k);
+  rows.sort((a, b) => {
+    const x = col ? col.get(a.n) ?? -1 : 0, y = col ? col.get(b.n) ?? -1 : 0;
+    return (x - y) * (sort.desc ? -1 : 1);
+  });
+  // The best channel on each rate (enough visitors to mean something): green.
+  const best: Record<string, number | null> = {};
+  for (const c of CH_COLS.filter((q) => ["rate", "cpv", "cpl"].includes(q.k))) {
+    const vals = rows.filter((x) => x.n.visitors >= 10).map((x) => c.get(x.n)).filter((v): v is number => v != null && v > 0);
+    best[c.k] = vals.length > 1 ? (c.low ? Math.min(...vals) : Math.max(...vals)) : null;
+  }
+  const maxV = Math.max(1, ...rows.map((x) => x.n.visitors));
+  const delta = (now: number, was: number) => {
+    if (!hasPrev || (!now && !was)) return null;
+    if (!was) return { t: "new", cls: "text-above" };
+    const d = (now - was) / was;
+    return { t: `${d >= 0 ? "▲" : "▼"} ${Math.abs(d * 100).toFixed(0)}%`, cls: d >= 0 ? "text-above" : "text-mega" };
+  };
+  const chip = (on: boolean) => `rounded-full border px-2.5 py-0.5 text-[12px] ${on ? "border-accent bg-accent/15 text-text" : "border-line text-muted hover:text-text"}`;
+  const head = (k: string, label: string, title: string) => (
+    <th key={k} title={title} className={`cursor-pointer select-none whitespace-nowrap px-2 py-1.5 text-right font-normal hover:text-text ${sort.k === k ? "text-text" : ""}`}
+      onClick={() => setSort((s) => ({ k, desc: s.k === k ? !s.desc : !CH_COLS.find((q) => q.k === k)?.low }))}>
+      {label}{sort.k === k ? (sort.desc ? " ↓" : " ↑") : ""}
+    </th>
+  );
+
+  if (!history.some((d) => d.ch)) return null;
+  return (
+    <section className="rounded-2xl border border-line bg-panel p-5">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="font-semibold">Channels <span className="text-sm font-normal text-muted">· what each source brings</span></h2>
+        <div className="flex flex-wrap gap-1">
+          {ranges.filter((x) => x.to >= first).map((x) => <button key={x.k} className={chip(rk === x.k)} onClick={() => setRk(x.k)}>{x.label}</button>)}
+        </div>
+      </div>
+      <p className="mt-1 text-[11px] text-muted">
+        {short(r.from)} – {short(r.to)}{hasPrev ? `, compared with the ${len} days before (${short(prevFrom)} – ${short(prevTo)})` : ""}. Click a channel to see its days.
+      </p>
+
+      <div className="mt-3 overflow-x-auto">
+        <table className="w-full text-sm" aria-label="results per channel">
+          <thead className="text-[11px] text-muted">
+            <tr>
+              <th className="px-2 py-1.5 text-left font-normal">Channel</th>
+              {CH_COLS.map((c) => head(c.k, c.label, c.title))}
+              <th className="px-2 py-1.5 text-right font-normal" title="visitors per day, leads marked">Trend</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((c) => {
+              const dv = delta(c.n.visitors, c.before.visitors), dl = delta(c.n.leads, c.before.leads);
+              const daily = inR.map((d) => d.ch?.[c.k]);
+              const top = Math.max(1, ...daily.map((x) => x?.visitors || 0));
+              return (
+                <Fragment key={c.k}>
+                  <tr className={`cursor-pointer border-t border-line hover:bg-panel-2/50 ${open === c.k ? "bg-panel-2/50" : ""}`} onClick={() => setOpen(open === c.k ? null : c.k)}>
+                    <td className="whitespace-nowrap px-2 py-1.5">
+                      <span className={`mr-2 rounded px-1.5 py-px text-[10px] uppercase ${c.paid ? "bg-viral/15 text-viral" : "bg-above/15 text-above"}`}>{c.paid ? "ad" : "free"}</span>
+                      {c.label}
+                    </td>
+                    {CH_COLS.map((col) => {
+                      const v = col.get(c.n);
+                      const good = v != null && best[col.k] != null && v === best[col.k] && c.n.visitors >= 10;
+                      return (
+                        <td key={col.k} className={`whitespace-nowrap px-2 py-1.5 text-right tabular-nums ${v ? "" : "text-muted/40"} ${good ? "font-semibold text-above" : ""} ${col.k === "leads" && v ? "font-semibold" : ""}`}>
+                          {col.k === "visitors" ? (
+                            <span className="inline-flex items-center justify-end gap-2">
+                              {c.n.visitors > 0 && <span className="h-1.5 rounded-full bg-accent/60" style={{ width: `${Math.max(2, (c.n.visitors / maxV) * 56)}px` }} />}
+                              {v ? col.fmt(v) : "—"}
+                            </span>
+                          ) : v ? col.fmt(v) : "—"}
+                          {col.k === "visitors" && dv && <div className={`text-[10px] ${dv.cls}`}>{dv.t}</div>}
+                          {col.k === "leads" && dl && <div className={`text-[10px] ${dl.cls}`}>{dl.t}</div>}
+                        </td>
+                      );
+                    })}
+                    <td className="px-2 py-1.5">
+                      <div className="ml-auto flex h-6 w-28 items-end gap-px" aria-hidden>
+                        {daily.map((x, i) => (
+                          <div key={i} className={`min-w-0 flex-1 rounded-t-sm ${x?.leads ? "bg-[#facc15]" : "bg-accent/50"}`}
+                            style={{ height: x?.leads ? "100%" : `${x?.visitors ? Math.max(8, (x.visitors / top) * 100) : 0}%` }} />
+                        ))}
+                      </div>
+                    </td>
+                  </tr>
+                  {open === c.k && (
+                    <tr className="bg-panel-2/30">
+                      <td colSpan={CH_COLS.length + 2} className="px-2 pb-3 pt-1">
+                        <div className="flex h-24 items-end gap-[3px] border-b border-line">
+                          {inR.map((d) => {
+                            const x = d.ch?.[c.k];
+                            return (
+                              <div key={d.date} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end"
+                                title={`${short(d.date)}: ${x?.visitors || 0} visitors, ${x?.leads || 0} leads${x?.spend ? `, ${usd(x.spend, 2)} spent` : ""}${x?.sales ? `, ${x.sales} sales` : ""}`}>
+                                {x?.leads ? <span className="text-[10px] font-semibold text-[#facc15]">★{x.leads > 1 ? x.leads : ""}</span> : null}
+                                {inR.length <= 31 && x?.visitors ? <span className="text-[9px] tabular-nums text-muted">{x.visitors}</span> : null}
+                                <div className="w-full max-w-8 rounded-t bg-accent/60" style={{ height: `${x?.visitors ? Math.max(3, (x.visitors / top) * 60) : 0}px` }} />
+                              </div>
+                            );
+                          })}
+                        </div>
+                        <div className="flex gap-[3px] pt-0.5">
+                          {inR.map((d, i) => (
+                            <div key={d.date} className="min-w-0 flex-1 text-center text-[9px] tabular-nums text-muted">
+                              {inR.length <= 16 || i % Math.ceil(inR.length / 16) === 0 ? d.date.slice(8) : ""}
+                            </div>
+                          ))}
+                        </div>
+                        {c.n.spend > 0 && (
+                          <div className="mt-1 text-[11px] text-muted">
+                            Spend per day: {inR.map((d) => d.ch?.[c.k]?.spend || 0).some(Boolean)
+                              ? inR.filter((d) => d.ch?.[c.k]?.spend).map((d) => `${d.date.slice(8)} ${usd(d.ch![c.k].spend!, 2)}`).join(" · ") : "—"}
+                          </div>
+                        )}
+                      </td>
+                    </tr>
+                  )}
+                </Fragment>
+              );
+            })}
+            <tr className="border-t border-line font-semibold">
+              <td className="px-2 py-1.5">All channels</td>
+              {CH_COLS.map((col) => { const v = col.get(total); return <td key={col.k} className="px-2 py-1.5 text-right tabular-nums">{v ? col.fmt(v) : "—"}</td>; })}
+              <td />
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted">
+        <span>
+          Visitors = people per day by where the visit came from (link tags, then the referring site); Meta&apos;s crawlers, foreign bots and our own test
+          visits are left out. A lead counts for the channel that first brought that person. Green = best rate among channels with 10+ visitors.
+        </span>
+        <button className="underline hover:text-text" onClick={() => setShowAll(!showAll)}>{showAll ? "hide empty channels" : "show every channel"}</button>
+      </div>
+    </section>
   );
 }
 
