@@ -13,7 +13,7 @@ Ad-group budgets aren't read yet: a campaign without its own budget counts as 0 
 """
 import json
 import os
-from datetime import date
+from datetime import date, timedelta
 
 import requests
 
@@ -82,6 +82,24 @@ def pull(account, goal="leads"):
             "account_status": info.get("status"), "month_spend": round(sum(r["month_spend"] for r in rows), 2),
             "result_label": "conversions", "campaigns": rows,
             "manage_url": f"https://ads.tiktok.com/i18n/perf/campaign?aadvid={account}"}
+
+
+def daily(account, since, until):
+    """{date: {spend, clicks, impressions, conversions}} for the advertiser, since..until; the day report takes 30 days a call."""
+    out, a, end = {}, date.fromisoformat(since), date.fromisoformat(until)
+    while a <= end:
+        b = min(end, a + timedelta(days=29))
+        rep = _call("GET", "report/integrated/get/", {
+            "advertiser_id": account, "report_type": "BASIC", "data_level": "AUCTION_ADVERTISER", "dimensions": ["stat_time_day"],
+            "metrics": ["spend", "impressions", "clicks", "conversion"], "start_date": a.isoformat(), "end_date": b.isoformat(),
+            "page_size": 1000}).get("list") or []
+        for r in rep:
+            m = r.get("metrics") or {}
+            d = str((r.get("dimensions") or {}).get("stat_time_day", ""))[:10]
+            out[d] = {"spend": round(float(m.get("spend") or 0), 2), "clicks": int(float(m.get("clicks") or 0)),
+                      "impressions": int(float(m.get("impressions") or 0)), "conversions": float(m.get("conversion") or 0)}
+        a = b + timedelta(days=1)
+    return out
 
 
 def set_status(account, campaign_id, active):

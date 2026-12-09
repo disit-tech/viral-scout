@@ -158,6 +158,26 @@ def pull(account, goal="leads"):
             "manage_url": f"https://ads.google.com/aw/campaigns?ocid={c}"}
 
 
+def daily(account, since, until):
+    """{date: {spend, clicks, impressions, conversions}} for the whole account, since..until (YYYY-MM-DD, inclusive)."""
+    try:
+        rows = _search(_cid(account), "SELECT segments.date, metrics.cost_micros, metrics.clicks, metrics.impressions, "
+                       f"metrics.conversions FROM customer WHERE segments.date BETWEEN '{since}' AND '{until}'", _headers())
+    except RuntimeError as err:
+        if NOT_ENABLED in str(err):
+            return {}
+        raise
+    out = {}
+    for r in rows:
+        d, m = (r.get("segments") or {}).get("date"), r.get("metrics") or {}
+        a = out.setdefault(d, {"spend": 0.0, "clicks": 0, "impressions": 0, "conversions": 0.0})
+        a["spend"] = round(a["spend"] + int(m.get("costMicros") or 0) / 1e6, 2)
+        a["clicks"] += int(m.get("clicks") or 0)
+        a["impressions"] += int(m.get("impressions") or 0)
+        a["conversions"] += float(m.get("conversions") or 0)
+    return out
+
+
 def set_status(account, campaign_id, active):
     c = _cid(account)
     return _post(f"customers/{c}/campaigns:mutate", {"operations": [{

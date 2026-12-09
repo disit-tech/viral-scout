@@ -7,7 +7,7 @@ import { flashId } from "@/lib/flash";
 import { adStatus, ago, stale, when } from "@/lib/format";
 import { StageSplit, StageTag } from "@/components/PaidFunnel";
 import RetentionChart from "@/components/perf/RetentionChart";
-import { MANUAL_PLATFORMS, PLATFORM_NAMES, usd, type Account, type AdDiag, type BusinessAgent, type AdRow, type Brief, type Campaign, type FunnelStage, type Pacing, type Paid, type PaidPlatform, type Behavior, type Site, type SiteNums } from "@/lib/paid-format";
+import { MANUAL_PLATFORMS, PLATFORM_NAMES, usd, type Account, type AdDiag, type BusinessAgent, type AdRow, type Brief, type Campaign, type FunnelStage, type Pacing, type PaceHistoryDay, type Paid, type PaidPlatform, type Behavior, type Site, type SiteNums } from "@/lib/paid-format";
 
 const GOALS = ["leads", "sales", "traffic", "awareness", "messages", "calls"];
 type Msg = { ok: boolean; text: string } | null;
@@ -615,6 +615,203 @@ const TILE: Record<string, { box: string; text: string; bar: string }> = {
   mega: { box: "border-mega bg-mega/10", text: "text-mega", bar: "bg-mega" },
 };
 
+/** Day by day: any date range the pull kept (paid.pacing.history_days, 90 by default), several metrics at once
+ *  (one chart strip each, same days underneath), grouped by day, by week or by platform. */
+type HDay = PaceHistoryDay;
+type Agg = { spend: number; clicks: number; visitors: number; leads: number; sales: number; sales_usd: number };
+const PLATFORMS: { k: string; label: string; color: string }[] = [
+  { k: "meta", label: "Meta", color: "#5b8def" },
+  { k: "google", label: "Google", color: "#34a853" },
+  { k: "tiktok", label: "TikTok", color: "#ff3b5c" },
+  { k: "openai", label: "OpenAI", color: "#b48cff" },
+  { k: "manual", label: "By hand", color: "#f5a623" },
+  { k: "other", label: "Not from ads", color: "#8a8f98" },
+];
+// split: whether the number exists per platform (spend and clicks from each ad account, leads from the lead's UTM / click id).
+const METRICS: { k: string; label: string; color: string; get: (a: Agg) => number | null; money?: boolean; pct?: boolean; split?: boolean }[] = [
+  { k: "spend", label: "Spend", color: "#3ecf8e", get: (a) => a.spend, money: true, split: true },
+  { k: "clicks", label: "Clicks", color: "#5b8def", get: (a) => a.clicks, split: true },
+  { k: "visitors", label: "Visitors", color: "#b48cff", get: (a) => a.visitors },
+  { k: "leads", label: "Leads", color: "#facc15", get: (a) => a.leads, split: true },
+  { k: "sales", label: "Sales", color: "#f5a623", get: (a) => a.sales },
+  { k: "sales_usd", label: "Sales $", color: "#f97316", get: (a) => a.sales_usd, money: true },
+  { k: "cpv", label: "Cost / visitor", color: "#ef4444", get: (a) => (a.visitors ? a.spend / a.visitors : null), money: true },
+  { k: "cpc", label: "Cost / click", color: "#ef4444", get: (a) => (a.clicks ? a.spend / a.clicks : null), money: true, split: true },
+  { k: "cpl", label: "Cost / lead", color: "#ef4444", get: (a) => (a.leads ? a.spend / a.leads : null), money: true, split: true },
+  { k: "conv", label: "Visitor → lead", color: "#06b6d4", get: (a) => (a.visitors ? a.leads / a.visitors : null), pct: true },
+];
+const ZERO: Agg = { spend: 0, clicks: 0, visitors: 0, leads: 0, sales: 0, sales_usd: 0 };
+const addAgg = (a: Agg, d: Partial<Agg>): Agg => ({
+  spend: a.spend + (d.spend || 0), clicks: a.clicks + (d.clicks || 0), visitors: a.visitors + (d.visitors || 0),
+  leads: a.leads + (d.leads || 0), sales: a.sales + (d.sales || 0), sales_usd: a.sales_usd + (d.sales_usd || 0) });
+const dayOf = (iso: string) => new Date(`${iso}T12:00:00`);
+const isoOf = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const shift = (iso: string, n: number) => { const d = dayOf(iso); d.setDate(d.getDate() + n); return isoOf(d); };
+const monday = (iso: string) => shift(iso, -((dayOf(iso).getDay() + 6) % 7));
+const short = (iso: string) => dayOf(iso).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+
+function DailyBreakdown({ history }: { history: HDay[] }) {
+  const first = history[0].date, last = history[history.length - 1].date;
+  const monthStart = `${last.slice(0, 8)}01`;
+  const prevEnd = shift(monthStart, -1), prevStart = `${prevEnd.slice(0, 8)}01`;
+  const clamp = (iso: string) => (iso < first ? first : iso > last ? last : iso);
+  const presets = [
+    { k: "7", label: "7 days", from: shift(last, -6), to: last },
+    { k: "30", label: "30 days", from: shift(last, -29), to: last },
+    { k: "month", label: "This month", from: monthStart, to: last },
+    { k: "prev", label: "Last month", from: prevStart, to: prevEnd },
+    { k: "all", label: `All ${history.length} days`, from: first, to: last },
+  ].filter((p) => p.to >= first).map((p) => ({ ...p, from: clamp(p.from), to: clamp(p.to) }));
+  const [from, setFrom] = useState(clamp(monthStart));
+  const [to, setTo] = useState(last);
+  const [group, setGroup] = useState<"day" | "week" | "platform">("day");
+  const [picked, setPicked] = useState<string[]>(["spend", "visitors", "leads"]);
+  const [sort, setSort] = useState<{ k: string; desc: boolean }>({ k: "key", desc: true });
+
+  const days = history.filter((d) => d.date >= from && d.date <= to);
+  const metrics = METRICS.filter((m) => picked.includes(m.k));
+  const toggle = (k: string) => setPicked((p) => (p.includes(k) ? (p.length > 1 ? p.filter((x) => x !== k) : p) : [...p, k]));
+  const fmtV = (v: number | null, m: (typeof METRICS)[number]) =>
+    v == null ? "—" : m.pct ? `${(v * 100).toFixed(1)}%` : m.money ? usd(v, 2) : v.toLocaleString("en-US");
+  const used = PLATFORMS.filter((pl) => days.some((d) => d.by?.[pl.k]));
+  const platAgg = (d: HDay, k: string): Agg => ({ ...ZERO, ...(d.by?.[k] || {}) } as Agg);
+
+  // Chart buckets: days, or weeks (Monday first). Platform grouping keeps days on the chart, split by colour.
+  const buckets: { key: string; label: string; title: string; agg: Agg; rows: HDay[] }[] = [];
+  for (const d of days) {
+    const key = group === "week" ? monday(d.date) : d.date;
+    let b = buckets[buckets.length - 1];
+    if (!b || b.key !== key) {
+      b = { key, label: group === "week" ? short(key) : d.date.slice(8), title: group === "week" ? `week of ${short(key)}` : `${dayOf(d.date).toLocaleDateString("en-US", { weekday: "short" })} ${short(d.date)}`, agg: ZERO, rows: [] };
+      buckets.push(b);
+    }
+    b.agg = addAgg(b.agg, d);
+    b.rows.push(d);
+  }
+  const total = days.reduce((a, d) => addAgg(a, d), ZERO);
+  const tableRows = group === "platform"
+    ? used.map((pl) => ({ key: pl.k, label: pl.label, color: pl.color, agg: days.reduce((a, d) => addAgg(a, platAgg(d, pl.k)), ZERO) }))
+    : buckets.map((b) => ({ key: b.key, label: b.title, color: "", agg: b.agg }));
+  const sorted = [...tableRows].sort((x, y) => {
+    const m = METRICS.find((q) => q.k === sort.k);
+    const a = m ? m.get(x.agg) ?? -1 : x.key, b = m ? m.get(y.agg) ?? -1 : y.key;
+    return (a < b ? -1 : a > b ? 1 : 0) * (sort.desc ? -1 : 1);
+  });
+
+  const chip = (on: boolean) => `rounded-full border px-2.5 py-0.5 text-[12px] ${on ? "border-accent bg-accent/15 text-text" : "border-line text-muted hover:text-text"}`;
+  const head = (k: string, label: string, left = false) => (
+    <th key={k} className={`cursor-pointer select-none whitespace-nowrap px-2 py-1 font-normal hover:text-text ${left ? "text-left" : "text-right"} ${sort.k === k ? "text-text" : ""}`}
+      onClick={() => setSort((s) => ({ k, desc: s.k === k ? !s.desc : true }))}>
+      {label}{sort.k === k ? (sort.desc ? " ↓" : " ↑") : ""}
+    </th>
+  );
+  const many = buckets.length > 16;
+  return (
+    <div className="mt-5">
+      <div className="text-[11px] uppercase tracking-wide text-muted">Day by day</div>
+      <div className="mt-2 flex flex-wrap items-center gap-1">
+        {presets.map((p) => <button key={p.k} className={chip(from === p.from && to === p.to)} onClick={() => { setFrom(p.from); setTo(p.to); }}>{p.label}</button>)}
+        <span className="ml-1 flex items-center gap-1 text-[12px] text-muted">
+          <input type="date" value={from} min={first} max={to} onChange={(e) => e.target.value && setFrom(clamp(e.target.value))} className="rounded border border-line bg-panel-2 px-1.5 py-0.5 text-text" />
+          –
+          <input type="date" value={to} min={from} max={last} onChange={(e) => e.target.value && setTo(clamp(e.target.value))} className="rounded border border-line bg-panel-2 px-1.5 py-0.5 text-text" />
+        </span>
+        <span className="ml-auto flex gap-1">
+          {(["day", "week", "platform"] as const).map((g) => <button key={g} className={chip(group === g)} onClick={() => setGroup(g)}>By {g}</button>)}
+        </span>
+      </div>
+      <div className="mt-2 flex flex-wrap gap-1">
+        {METRICS.map((m) => (
+          <button key={m.k} className={chip(picked.includes(m.k))} onClick={() => toggle(m.k)}>
+            <span className="mr-1 inline-block h-2 w-2 rounded-full" style={{ background: picked.includes(m.k) ? m.color : "transparent", border: `1px solid ${m.color}` }} />{m.label}
+          </button>
+        ))}
+      </div>
+      {group === "platform" && (
+        <div className="mt-2 flex flex-wrap gap-3 text-[11px] text-muted">
+          {used.map((pl) => <span key={pl.k}><span className="mr-1 inline-block h-2 w-2 rounded-sm" style={{ background: pl.color }} />{pl.label}</span>)}
+          <span>· visitors and sales aren&apos;t split by platform (grey)</span>
+        </div>
+      )}
+
+      <div className="mt-3 space-y-1">
+        {metrics.map((m, mi) => {
+          const vals = buckets.map((b) => m.get(b.agg));
+          const top = Math.max(0, ...vals.map((v) => v ?? 0)) || 1;
+          const stacked = group === "platform" && m.split && !["cpc", "cpl"].includes(m.k);
+          return (
+            <div key={m.k} className="grid grid-cols-[7.5rem_1fr] items-end gap-2">
+              <div className="pb-1 text-[11px] leading-tight">
+                <div className="text-muted">{m.label}</div>
+                <div className="font-semibold" style={{ color: m.color }}>{fmtV(m.get(total), m)}</div>
+              </div>
+              <div>
+                <div className="flex h-14 items-end gap-[3px] border-b border-line">
+                  {buckets.map((b, i) => {
+                    const v = vals[i];
+                    const h = v ? Math.max(2, (v / top) * 44) : 0;
+                    return (
+                      <div key={b.key} className="group flex h-full min-w-0 flex-1 flex-col items-center justify-end"
+                        title={`${b.title}: ${m.label} ${fmtV(v, m)}${stacked ? used.map((pl) => { const pv = m.get(b.rows.reduce((a, d) => addAgg(a, platAgg(d, pl.k)), ZERO)); return pv ? ` · ${pl.label} ${fmtV(pv, m)}` : ""; }).join("") : ""}`}>
+                        {!many && v != null && v !== 0 && <span className="text-[9px] tabular-nums text-muted">{fmtV(v, m)}</span>}
+                        {stacked ? (
+                          <div className="flex w-full max-w-10 flex-col-reverse overflow-hidden rounded-t" style={{ height: `${h}px` }}>
+                            {used.map((pl) => {
+                              const pv = m.get(b.rows.reduce((a, d) => addAgg(a, platAgg(d, pl.k)), ZERO)) || 0;
+                              return pv ? <div key={pl.k} style={{ height: `${(pv / (v || 1)) * 100}%`, background: pl.color }} /> : null;
+                            })}
+                          </div>
+                        ) : (
+                          <div className="w-full max-w-10 rounded-t" style={{ height: `${h}px`, background: group === "platform" ? "#8a8f98" : m.color, opacity: 0.8 }} />
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+                {mi === metrics.length - 1 && (
+                  <div className="flex gap-[3px] pt-0.5">
+                    {buckets.map((b, i) => (
+                      <div key={b.key} className="min-w-0 flex-1 text-center text-[9px] tabular-nums text-muted">
+                        {!many || i % Math.ceil(buckets.length / 16) === 0 ? b.label : ""}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      <div className="mt-3 max-h-72 overflow-auto rounded-lg border border-line">
+        <table className="w-full text-sm" aria-label="numbers per day, week or platform">
+          <thead className="sticky top-0 bg-panel text-[11px] text-muted">
+            <tr>{head("key", group === "platform" ? "Platform" : group === "week" ? "Week" : "Day", true)}{metrics.map((m) => head(m.k, m.label))}</tr>
+          </thead>
+          <tbody>
+            <tr className="border-t border-line bg-panel-2/40 font-semibold">
+              <td className="px-2 py-1">Total · {short(from)} – {short(to)}</td>
+              {metrics.map((m) => <td key={m.k} className="px-2 py-1 text-right tabular-nums">{fmtV(m.get(total), m)}</td>)}
+            </tr>
+            {sorted.map((r) => (
+              <tr key={r.key} className="border-t border-line">
+                <td className="whitespace-nowrap px-2 py-1">
+                  {r.color && <span className="mr-1.5 inline-block h-2 w-2 rounded-sm" style={{ background: r.color }} />}{r.label}
+                </td>
+                {metrics.map((m) => {
+                  const v = group === "platform" && !m.split ? null : m.get(r.agg);
+                  return <td key={m.k} className={`px-2 py-1 text-right tabular-nums ${v ? "" : "text-muted/50"}`}>{fmtV(v, m)}</td>;
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {days.length === 0 && <p className="mt-2 text-[12px] text-muted">No days in this range.</p>}
+    </div>
+  );
+}
+
 function PacingCard({ p }: { p: Pacing }) {
   const y = p.yesterday, m = p.mtd, pt = p.plan_to_date, pl = p.plan;
   const share = p.days_gone / p.days_in_month;
@@ -632,7 +829,6 @@ function PacingCard({ p }: { p: Pacing }) {
     { k: "Sales", have: m.sales, want: pt.sales, month: pl.sales },
     { k: "Sales $", have: m.sales_usd, want: pt.revenue_usd, month: pl.revenue_usd, money: true },
   ];
-  const max = Math.max(1, ...p.days.map((d) => d.spend));
   return (
     <section className="rounded-2xl border border-line bg-panel p-5">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -683,59 +879,7 @@ function PacingCard({ p }: { p: Pacing }) {
         Plan: {fmt(pl.revenue_usd, true)}/month goal ÷ average job = {fmt(pl.sales)} sales ÷ close rate = {fmt(pl.leads)} leads; spend = the cap.
       </p>
 
-      {p.days.length > 0 && (() => {
-        const sum = (k: "spend" | "visitors" | "leads" | "sales") => p.days.reduce((a, d) => a + (d[k] || 0), 0);
-        const wk = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString("en-US", { weekday: "short" });
-        const cell = "px-2 py-1 text-right tabular-nums";
-        const rowsD: { k: string; get: (d: (typeof p.days)[number]) => number; total: number; money?: boolean; hi?: string }[] = [
-          { k: "Visitors", get: (d) => d.visitors, total: sum("visitors") },
-          { k: "Leads", get: (d) => d.leads, total: sum("leads"), hi: "text-above font-semibold" },
-          { k: "Sales", get: (d) => d.sales, total: sum("sales"), hi: "text-viral font-semibold" },
-        ];
-        return (
-          <div className="mt-4 overflow-x-auto">
-            <div className="text-[11px] uppercase tracking-wide text-muted">Day by day</div>
-            <table className="mt-1 w-full text-sm" aria-label="spend, visitors, leads and sales per day">
-              <thead>
-                <tr className="text-[11px] text-muted">
-                  <th className="px-2 py-1 text-left font-normal" />
-                  {p.days.map((d) => (
-                    <th key={d.date} className="px-2 py-1 text-right font-normal">{wk(d.date)} <span className="text-text">{d.date.slice(8)}</span></th>
-                  ))}
-                  <th className="px-2 py-1 text-right font-normal">Total</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr className="border-t border-line">
-                  <td className="px-2 py-1 text-muted">Spend</td>
-                  {p.days.map((d) => (
-                    <td key={d.date} className={cell}>
-                      <div>{usd(d.spend, 2)}</div>
-                      <div className="ml-auto mt-0.5 h-1 rounded-full bg-rise/70" style={{ width: `${Math.max(4, (d.spend / max) * 100)}%` }} />
-                    </td>
-                  ))}
-                  <td className={`${cell} font-semibold`}>{usd(sum("spend"), 2)}</td>
-                </tr>
-                {rowsD.map((r) => (
-                  <tr key={r.k} className="border-t border-line">
-                    <td className="px-2 py-1 text-muted">{r.k}</td>
-                    {p.days.map((d) => {
-                      const v = r.get(d);
-                      return <td key={d.date} className={`${cell} ${v > 0 && r.hi ? r.hi : v > 0 ? "" : "text-muted/60"}`}>{v}</td>;
-                    })}
-                    <td className={`${cell} font-semibold ${r.total > 0 && r.hi ? r.hi : ""}`}>{r.total}</td>
-                  </tr>
-                ))}
-                <tr className="border-t border-line text-[12px] text-muted">
-                  <td className="px-2 py-1">Cost / visitor</td>
-                  {p.days.map((d) => <td key={d.date} className={cell}>{d.visitors ? usd(d.spend / d.visitors, 2) : "—"}</td>)}
-                  <td className={cell}>{sum("visitors") ? usd(sum("spend") / sum("visitors"), 2) : "—"}</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        );
-      })()}
+      {(p.history?.length || p.days.length) > 0 && <DailyBreakdown history={p.history?.length ? p.history : p.days.map((d) => ({ ...d, by: {} }))} />}
       {p.pipeline && (
         <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg border border-line bg-panel-2/40 px-3 py-2 text-sm">
           <span className="text-[11px] uppercase tracking-wide text-muted">After the lead</span>

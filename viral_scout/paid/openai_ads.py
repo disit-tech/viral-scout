@@ -178,6 +178,21 @@ def pull(account, goal="leads"):
             "note": f"no conversion events attached to {', '.join(no_conv)}: conversions stay 0" if no_conv else None}
 
 
+def daily(account, since, until):
+    """{date: {spend, clicks, impressions, conversions}} for the ad account, since..until (account-local days, at most 365)."""
+    fields = ["metadata.readable_time", "ad_account.spend", "ad_account.clicks", "ad_account.impressions"]
+    params = [("time_granularity", "daily"), ("aggregation_level", "ad_account"), ("limit", "2000"),
+              ("time_ranges[]", json.dumps({"type": "date_range", "since": since, "until": until}))]
+    params += [("fields[]", f) for f in fields]
+    out = {}
+    for r in _call("GET", "ad_account/insights", params).get("data") or []:
+        d = r.get("readable_time") or (r.get("metadata") or {}).get("readable_time") or (date.fromtimestamp(r["start_time"]).isoformat() if r.get("start_time") else None)
+        if d:
+            out[d[:10]] = {"spend": round(_num(r.get("spend")), 2), "clicks": int(_num(r.get("clicks"))),
+                           "impressions": int(_num(r.get("impressions")))}
+    return out
+
+
 def set_status(account, campaign_id, active):
     """A campaign (cmpn_…), ad group (adgrp_…) or a single ad (ad_…): the autopilot pauses single ads too."""
     kind = "ads" if campaign_id.startswith("ad_") else "ad_groups" if campaign_id.startswith("adgrp_") else "campaigns"

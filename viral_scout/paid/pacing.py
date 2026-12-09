@@ -1,7 +1,7 @@
 """Pacing ("hand on the pulse"): where the month stands against the plan, filled in each morning for yesterday.
 
 Per day, from the 1st of yesterday's month through yesterday (the business's timezone):
-  spend      Meta (insights, time_increment=1) + spend recorded by hand (`paid <p> manual spent`, the change log)
+  spend      every ad platform's day report (Meta, Google, TikTok, OpenAI) + spend recorded by hand (`paid <p> manual spent`, the change log)
   leads      the CRM's leads by the day they came in (every channel); ad_leads = those from a Meta ad
   visitors   unique website visitors (the site's own analytics, page_view events)
   sales      paid jobs (by paidAt) and their value + referral fees received (by feePaidAt)
@@ -22,6 +22,7 @@ profiles/<name>.yaml (optional; without it only the Meta numbers show):
 Only counts, dates and amounts are read: no names, phones or messages.
 """
 import calendar
+import importlib
 import os
 import re
 from datetime import datetime, timedelta, timezone
@@ -39,6 +40,7 @@ QUALIFIED = ("QUOTED", "BOOKED", "DONE", "PAID", "REFERRED")
 BOOKED = ("BOOKED", "DONE", "PAID")
 WON = ("PAID", "REFERRED")
 REPLY_SLA_MIN = 30          # speed to lead: after 30 minutes the odds of reaching a lead drop ~10× (revops)
+HISTORY_DAYS = 90          # Day by day: how far back the pull keeps per-day numbers (paid.pacing.history_days)
 MIN_CLOSE_SAMPLE = 10       # ad leads needed before the measured close rate replaces the profile's estimate
 
 
@@ -81,6 +83,21 @@ def _query(crm, sql, args=()):
     return [[c.get("value") for c in row] for row in res["response"]["result"]["rows"]]
 
 
+def _lead_source(src, medium, click):
+    """Which ad platform a lead came from (UTM tags or the click id on the lead), else 'other' (search, direct, referral…)."""
+    src, click = (src or "").lower(), click or ""
+    paid = bool(PAID_MEDIUM.match((medium or "").strip()))
+    if _is_meta_ad(src, medium, click):
+        return "meta"
+    if '"gclid"' in click or '"gbraid"' in click or '"wbraid"' in click or (src == "google" and paid):
+        return "google"
+    if '"ttclid"' in click or (src == "tiktok" and paid):
+        return "tiktok"
+    if src in ("chatgpt", "chatgpt.com", "openai") and paid:
+        return "openai"
+    return "other"
+
+
 def _day(iso, tz):
     """'2026-12-02T13:29:26.372+00:00' → the business's local date string."""
     return datetime.fromisoformat(iso.replace("Z", "+00:00")).astimezone(tz).date().isoformat()
@@ -89,12 +106,13 @@ def _day(iso, tz):
 def _crm_days(crm, since_utc, tz):
     """{date: {leads, ad_leads, visitors, sales, sales_usd}} from the CRM, totals only."""
     days = {}
-    row = lambda d: days.setdefault(d, {"leads": 0, "ad_leads": 0, "visitors": 0, "sales": 0, "sales_usd": 0.0})
+    row = lambda d: days.setdefault(d, {"leads": 0, "ad_leads": 0, "visitors": 0, "sales": 0, "sales_usd": 0.0, "by_source": {}})
     for created, src, medium, click in _query(crm, 'select createdAt, utmSource, utmMedium, adClick from "Lead" where createdAt >= ?', [since_utc]):
         r = row(_day(created, tz))
         r["leads"] += 1
-        meta_ad = (src or "").lower() in META_SOURCES and PAID_MEDIUM.match((medium or "").strip())
-        if meta_ad or '"fbclid"' in (click or "") or '"fbc"' in (click or ""):
+        k = _lead_source(src, medium, click)
+        r["by_source"][k] = r["by_source"].get(k, 0) + 1
+        if k == "meta":
             r["ad_leads"] += 1
     seen = {}
     for created, who in _query(crm, 'select createdAt, coalesce(visitor, session) from "Event" where type = ? and createdAt >= ?',
@@ -178,11 +196,24 @@ def compute(cfg, today=None):
     s = core.settings(cfg)
     econ = core.settings(cfg)["economics"]
     notes = []
-    try:
-        meta_d = _meta_days(s["accounts"].get("meta"), first.isoformat(), y.isoformat())
-    except Exception as err:  # noqa: BLE001
-        meta_d, _ = {}, notes.append(f"Meta: {str(err)[:150]}")
-    manual_d = _manual_days(cfg, tz, first.isoformat())
+    hist_days = int(((((cfg.get("paid") or {}).get("pacing")) or {}).get("history_days")) or HISTORY_DAYS)
+    start = min(first, y - timedelta(days=max(1, hist_days) - 1))
+    plat_d = {}
+    for name, mod in (("meta", None), ("google", "google"), ("tiktok", "tiktok"), ("openai", "openai_ads")):
+        acc = s["accounts"].get(name)
+        if not acc:
+            continue
+        try:
+            if mod is None:
+                plat_d[name] = _meta_days(acc, start.isoformat(), y.isoformat())
+            else:
+                m = importlib.import_module(f".{mod}", __package__)
+                if getattr(m, "available", lambda: True)():
+                    plat_d[name] = m.daily(acc, start.isoformat(), y.isoformat())
+        except Exception as err:  # noqa: BLE001 (one platform failing never hides the others)
+            notes.append(f"{name.capitalize() if name != 'openai' else 'OpenAI'} daily: {str(err)[:150]}")
+    meta_d = plat_d.get("meta", {})
+    manual_d = _manual_days(cfg, tz, start.isoformat())
     crm = _crm_settings(cfg)
     crm_d, pipeline = {}, None
     if not crm:
@@ -191,16 +222,31 @@ def compute(cfg, today=None):
         notes.append("paid.crm: the database url or token isn't in its env file")
     else:
         since_utc = datetime(first.year, first.month, 1, tzinfo=tz).astimezone(timezone.utc).isoformat()
+        hist_utc = datetime(start.year, start.month, start.day, tzinfo=tz).astimezone(timezone.utc).isoformat()
         try:
-            crm_d = _crm_days(crm, since_utc, tz)
+            crm_d = _crm_days(crm, hist_utc, tz)
             pipeline = _crm_pipeline(crm, since_utc, datetime.now(timezone.utc))
         except Exception as err:  # noqa: BLE001
             notes.append(f"CRM: {str(err)[:150]}")
+    history = []                                     # every day of the window, split by platform (the Day by day view)
+    for i in range((y - start).days + 1):
+        d = (start + timedelta(days=i)).isoformat()
+        c = crm_d.get(d, {})
+        by = {p: {"spend": v[d].get("spend", 0), "clicks": v[d].get("clicks", 0)} for p, v in plat_d.items() if d in v}
+        if manual_d.get(d):
+            by["manual"] = {"spend": round(manual_d[d], 2), "clicks": 0}
+        for src, n in (c.get("by_source") or {}).items():
+            by.setdefault(src, {"spend": 0, "clicks": 0})["leads"] = n
+        history.append({"date": d, "spend": round(sum(b["spend"] for b in by.values()), 2),
+                        "clicks": sum(b["clicks"] for b in by.values()), "visitors": c.get("visitors", 0),
+                        "leads": c.get("leads", 0), "sales": c.get("sales", 0), "sales_usd": round(c.get("sales_usd", 0), 2),
+                        "by": by})
+    hist = {h["date"]: h for h in history}
     days = []
     for i in range((y - first).days + 1):
         d = (first + timedelta(days=i)).isoformat()
         m, c = meta_d.get(d, {}), crm_d.get(d, {})
-        days.append({"date": d, "spend": round(m.get("spend", 0) + manual_d.get(d, 0), 2), "clicks": m.get("clicks", 0),
+        days.append({"date": d, "spend": hist[d]["spend"], "clicks": hist[d]["clicks"],
                      "page_views": m.get("page_views", 0), "pixel_leads": m.get("pixel_leads", 0),
                      "leads": c.get("leads", 0), "ad_leads": c.get("ad_leads", 0), "visitors": c.get("visitors", 0),
                      "sales": c.get("sales", 0), "sales_usd": round(c.get("sales_usd", 0), 2)})
@@ -221,7 +267,7 @@ def compute(cfg, today=None):
             plan["leads"] = round(plan["sales"] / econ["lead_to_customer_rate"], 1)
     share = len(days) / dim
     return {"date": y.isoformat(), "month": first.strftime("%Y-%m"), "days_gone": len(days), "days_in_month": dim,
-            "days": days, "yesterday": total(days[-1:]), "mtd": total(days), "plan": plan,
+            "days": days, "history": history, "yesterday": total(days[-1:]), "mtd": total(days), "plan": plan,
             "plan_to_date": {k: (round(v * share, 2) if v else None) for k, v in plan.items()}, "pipeline": pipeline,
             "notes": notes}
 

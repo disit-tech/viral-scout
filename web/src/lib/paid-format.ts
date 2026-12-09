@@ -51,7 +51,9 @@ export type PacingPlan = { revenue_usd?: number | null; spend?: number | null; s
 export type Pipeline = { stages: { leads: number; qualified: number; booked: number; won: number; lost: number };
   close: { ad_leads: number; won: number; rate: number | null; decided: number };
   speed: { median_min: number | null; over_sla: number; unanswered: number; sla_min: number; n: number } };
-export type Pacing = { pipeline?: Pipeline | null; date: string; month: string; days_gone: number; days_in_month: number; notes: string[]; error?: string;
+export type PaceHistoryDay = { date: string; spend: number; clicks: number; visitors: number; leads: number; sales: number; sales_usd: number;
+  by: Record<string, { spend: number; clicks: number; leads?: number }> };
+export type Pacing = { history?: PaceHistoryDay[]; pipeline?: Pipeline | null; date: string; month: string; days_gone: number; days_in_month: number; notes: string[]; error?: string;
   days: (Omit<PacingTotals, "cpl" | "conversion"> & { date: string; pixel_leads: number })[];
   yesterday: PacingTotals; mtd: PacingTotals; plan: PacingPlan; plan_to_date: PacingPlan };
 /** The profile's top-level economics block (docs/performance.md), shared with Your performance. */
