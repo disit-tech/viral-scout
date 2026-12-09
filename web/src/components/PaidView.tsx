@@ -618,28 +618,19 @@ const TILE: Record<string, { box: string; text: string; bar: string }> = {
 };
 
 /** Day by day: any date range the pull kept (paid.pacing.history_days, 90 by default), several metrics at once
- *  (one chart strip each, same days underneath), grouped by day, by week or by platform. */
+ *  (one chart strip each, same days underneath), by day or by week. Per source: the Channels card. */
 type HDay = PaceHistoryDay;
 type Agg = { spend: number; clicks: number; visitors: number; leads: number; sales: number; sales_usd: number };
-const PLATFORMS: { k: string; label: string; color: string }[] = [
-  { k: "meta", label: "Meta", color: "#5b8def" },
-  { k: "google", label: "Google", color: "#34a853" },
-  { k: "tiktok", label: "TikTok", color: "#ff3b5c" },
-  { k: "openai", label: "OpenAI", color: "#b48cff" },
-  { k: "manual", label: "By hand", color: "#f5a623" },
-  { k: "other", label: "Not from ads", color: "#8a8f98" },
-];
-// split: whether the number exists per platform (spend and clicks from each ad account, leads from the lead's UTM / click id).
-const METRICS: { k: string; label: string; color: string; get: (a: Agg) => number | null; money?: boolean; pct?: boolean; split?: boolean }[] = [
-  { k: "spend", label: "Spend", color: "#3ecf8e", get: (a) => a.spend, money: true, split: true },
-  { k: "clicks", label: "Clicks", color: "#5b8def", get: (a) => a.clicks, split: true },
+const METRICS: { k: string; label: string; color: string; get: (a: Agg) => number | null; money?: boolean; pct?: boolean }[] = [
+  { k: "spend", label: "Spend", color: "#3ecf8e", get: (a) => a.spend, money: true },
+  { k: "clicks", label: "Clicks", color: "#5b8def", get: (a) => a.clicks },
   { k: "visitors", label: "Visitors", color: "#b48cff", get: (a) => a.visitors },
-  { k: "leads", label: "Leads", color: "#facc15", get: (a) => a.leads, split: true },
+  { k: "leads", label: "Leads", color: "#facc15", get: (a) => a.leads },
   { k: "sales", label: "Sales", color: "#f5a623", get: (a) => a.sales },
   { k: "sales_usd", label: "Sales $", color: "#f97316", get: (a) => a.sales_usd, money: true },
   { k: "cpv", label: "Cost / visitor", color: "#ef4444", get: (a) => (a.visitors ? a.spend / a.visitors : null), money: true },
-  { k: "cpc", label: "Cost / click", color: "#ef4444", get: (a) => (a.clicks ? a.spend / a.clicks : null), money: true, split: true },
-  { k: "cpl", label: "Cost / lead", color: "#ef4444", get: (a) => (a.leads ? a.spend / a.leads : null), money: true, split: true },
+  { k: "cpc", label: "Cost / click", color: "#ef4444", get: (a) => (a.clicks ? a.spend / a.clicks : null), money: true },
+  { k: "cpl", label: "Cost / lead", color: "#ef4444", get: (a) => (a.leads ? a.spend / a.leads : null), money: true },
   { k: "conv", label: "Visitor → lead", color: "#06b6d4", get: (a) => (a.visitors ? a.leads / a.visitors : null), pct: true },
 ];
 const ZERO: Agg = { spend: 0, clicks: 0, visitors: 0, leads: 0, sales: 0, sales_usd: 0 };
@@ -666,7 +657,7 @@ function DailyBreakdown({ history }: { history: HDay[] }) {
   ].filter((p) => p.to >= first).map((p) => ({ ...p, from: clamp(p.from), to: clamp(p.to) }));
   const [from, setFrom] = useState(clamp(monthStart));
   const [to, setTo] = useState(last);
-  const [group, setGroup] = useState<"day" | "week" | "platform">("day");
+  const [group, setGroup] = useState<"day" | "week">("day");
   const [picked, setPicked] = useState<string[]>(["spend", "visitors", "leads"]);
   const [sort, setSort] = useState<{ k: string; desc: boolean }>({ k: "key", desc: true });
 
@@ -675,25 +666,20 @@ function DailyBreakdown({ history }: { history: HDay[] }) {
   const toggle = (k: string) => setPicked((p) => (p.includes(k) ? (p.length > 1 ? p.filter((x) => x !== k) : p) : [...p, k]));
   const fmtV = (v: number | null, m: (typeof METRICS)[number]) =>
     v == null ? "—" : m.pct ? `${(v * 100).toFixed(1)}%` : m.money ? usd(v, 2) : v.toLocaleString("en-US");
-  const used = PLATFORMS.filter((pl) => days.some((d) => d.by?.[pl.k]));
-  const platAgg = (d: HDay, k: string): Agg => ({ ...ZERO, ...(d.by?.[k] || {}) } as Agg);
 
-  // Chart buckets: days, or weeks (Monday first). Platform grouping keeps days on the chart, split by colour.
-  const buckets: { key: string; label: string; title: string; agg: Agg; rows: HDay[] }[] = [];
+  // Chart buckets and table rows: days, or weeks (Monday first).
+  const buckets: { key: string; label: string; title: string; agg: Agg }[] = [];
   for (const d of days) {
     const key = group === "week" ? monday(d.date) : d.date;
     let b = buckets[buckets.length - 1];
     if (!b || b.key !== key) {
-      b = { key, label: group === "week" ? short(key) : d.date.slice(8), title: group === "week" ? `week of ${short(key)}` : `${dayOf(d.date).toLocaleDateString("en-US", { weekday: "short" })} ${short(d.date)}`, agg: ZERO, rows: [] };
+      b = { key, label: group === "week" ? short(key) : d.date.slice(8), title: group === "week" ? `week of ${short(key)}` : `${dayOf(d.date).toLocaleDateString("en-US", { weekday: "short" })} ${short(d.date)}`, agg: ZERO };
       buckets.push(b);
     }
     b.agg = addAgg(b.agg, d);
-    b.rows.push(d);
   }
   const total = days.reduce((a, d) => addAgg(a, d), ZERO);
-  const tableRows = group === "platform"
-    ? used.map((pl) => ({ key: pl.k, label: pl.label, color: pl.color, agg: days.reduce((a, d) => addAgg(a, platAgg(d, pl.k)), ZERO) }))
-    : buckets.map((b) => ({ key: b.key, label: b.title, color: "", agg: b.agg }));
+  const tableRows = buckets.map((b) => ({ key: b.key, label: b.title, agg: b.agg }));
   const sorted = [...tableRows].sort((x, y) => {
     const m = METRICS.find((q) => q.k === sort.k);
     const a = m ? m.get(x.agg) ?? -1 : x.key, b = m ? m.get(y.agg) ?? -1 : y.key;
@@ -719,7 +705,7 @@ function DailyBreakdown({ history }: { history: HDay[] }) {
           <input type="date" value={to} min={from} max={last} onChange={(e) => e.target.value && setTo(clamp(e.target.value))} className="rounded border border-line bg-panel-2 px-1.5 py-0.5 text-text" />
         </span>
         <span className="ml-auto flex gap-1">
-          {(["day", "week", "platform"] as const).map((g) => <button key={g} className={chip(group === g)} onClick={() => setGroup(g)}>By {g}</button>)}
+          {(["day", "week"] as const).map((g) => <button key={g} className={chip(group === g)} onClick={() => setGroup(g)}>By {g}</button>)}
         </span>
       </div>
       <div className="mt-2 flex flex-wrap gap-1">
@@ -729,18 +715,11 @@ function DailyBreakdown({ history }: { history: HDay[] }) {
           </button>
         ))}
       </div>
-      {group === "platform" && (
-        <div className="mt-2 flex flex-wrap gap-3 text-[11px] text-muted">
-          {used.map((pl) => <span key={pl.k}><span className="mr-1 inline-block h-2 w-2 rounded-sm" style={{ background: pl.color }} />{pl.label}</span>)}
-          <span>· visitors and sales aren&apos;t split by platform (grey)</span>
-        </div>
-      )}
 
       <div className="mt-3 space-y-1">
         {metrics.map((m, mi) => {
           const vals = buckets.map((b) => m.get(b.agg));
           const top = Math.max(0, ...vals.map((v) => v ?? 0)) || 1;
-          const stacked = group === "platform" && m.split && !["cpc", "cpl"].includes(m.k);
           return (
             <div key={m.k} className="grid grid-cols-[7.5rem_1fr] items-end gap-2">
               <div className="pb-1 text-[11px] leading-tight">
@@ -754,18 +733,9 @@ function DailyBreakdown({ history }: { history: HDay[] }) {
                     const h = v ? Math.max(2, (v / top) * 44) : 0;
                     return (
                       <div key={b.key} className="group flex h-full min-w-0 flex-1 flex-col items-center justify-end"
-                        title={`${b.title}: ${m.label} ${fmtV(v, m)}${stacked ? used.map((pl) => { const pv = m.get(b.rows.reduce((a, d) => addAgg(a, platAgg(d, pl.k)), ZERO)); return pv ? ` · ${pl.label} ${fmtV(pv, m)}` : ""; }).join("") : ""}`}>
+                        title={`${b.title}: ${m.label} ${fmtV(v, m)}`}>
                         {!many && v != null && v !== 0 && <span className="text-[9px] tabular-nums text-muted">{fmtV(v, m)}</span>}
-                        {stacked ? (
-                          <div className="flex w-full max-w-10 flex-col-reverse overflow-hidden rounded-t" style={{ height: `${h}px` }}>
-                            {used.map((pl) => {
-                              const pv = m.get(b.rows.reduce((a, d) => addAgg(a, platAgg(d, pl.k)), ZERO)) || 0;
-                              return pv ? <div key={pl.k} style={{ height: `${(pv / (v || 1)) * 100}%`, background: pl.color }} /> : null;
-                            })}
-                          </div>
-                        ) : (
-                          <div className="w-full max-w-10 rounded-t" style={{ height: `${h}px`, background: group === "platform" ? "#8a8f98" : m.color, opacity: 0.8 }} />
-                        )}
+                        <div className="w-full max-w-10 rounded-t" style={{ height: `${h}px`, background: m.color, opacity: 0.8 }} />
                       </div>
                     );
                   })}
@@ -786,9 +756,9 @@ function DailyBreakdown({ history }: { history: HDay[] }) {
       </div>
 
       <div className="mt-3 max-h-72 overflow-auto rounded-lg border border-line">
-        <table className="w-full text-sm" aria-label="numbers per day, week or platform">
+        <table className="w-full text-sm" aria-label="numbers per day or week">
           <thead className="sticky top-0 bg-panel text-[11px] text-muted">
-            <tr>{head("key", group === "platform" ? "Platform" : group === "week" ? "Week" : "Day", true)}{metrics.map((m) => head(m.k, m.label))}</tr>
+            <tr>{head("key", group === "week" ? "Week" : "Day", true)}{metrics.map((m) => head(m.k, m.label))}</tr>
           </thead>
           <tbody>
             <tr className="border-t border-line bg-panel-2/40 font-semibold">
@@ -798,10 +768,10 @@ function DailyBreakdown({ history }: { history: HDay[] }) {
             {sorted.map((r) => (
               <tr key={r.key} className="border-t border-line">
                 <td className="whitespace-nowrap px-2 py-1">
-                  {r.color && <span className="mr-1.5 inline-block h-2 w-2 rounded-sm" style={{ background: r.color }} />}{r.label}
+                  {r.label}
                 </td>
                 {metrics.map((m) => {
-                  const v = group === "platform" && !m.split ? null : m.get(r.agg);
+                  const v = m.get(r.agg);
                   return <td key={m.k} className={`px-2 py-1 text-right tabular-nums ${v ? "" : "text-muted/50"}`}>{fmtV(v, m)}</td>;
                 })}
               </tr>
