@@ -346,7 +346,7 @@ def main(argv):
         print(f"{cfg['name']}: cap ${d['cap']:.0f}/month · spent ${d['month']['spent']:.2f} · running campaigns will add "
               f"${d['month']['running']:.2f} by month end · {d['month']['check']}")
         for p, a in snap["platforms"].items():
-            print(f"\n{core.NAMES.get(p, p)}: " + (a.get("note", "") if a.get("ok") else a.get("error", "")))
+            print(f"\n{core.NAMES.get(p, p)}: " + (a.get("note") or "" if a.get("ok") else a.get("error") or ""))
             for c in a.get("campaigns") or []:
                 if c["running"] or c["month_spend"]:
                     b = f"${c['daily_budget']:.2f}/day" if c.get("daily_budget") else (
