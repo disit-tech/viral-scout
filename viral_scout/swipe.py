@@ -59,7 +59,7 @@ def _yaml(v):
 
 def _on_screen(item):
     from .breakdown import render
-    return ["## On screen", "", f"_Gemini watched the video ({item.breakdown.get('date', '')})._", ""] + \
+    return ["## On screen", "", f"_{item.breakdown.get('source') or 'Gemini watched the video (' + item.breakdown.get('date', '') + ')'}._", ""] + \
         [line if line.startswith("- ") else line + "  " for line in render(item.breakdown)]
 
 
