@@ -242,6 +242,8 @@ def free_dates(cfg, start=None, horizon=14):
     s = settings(cfg)
     count = {}
     for r in read_queue(s["queue"]):
+        if stopped(r):                      # a held/stopped film gives its date back (owner held one 2026-12-09)
+            continue
         count[r["date"]] = count.get(r["date"], 0) + 1
     d = start or (date.today() + timedelta(days=1))
     per, gap = max(1, int(s["per_day"])), max(1, int(s.get("every_days") or 1))

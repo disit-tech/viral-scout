@@ -3,7 +3,7 @@
 {{per_day}} film(s) per post date (posting times {{times}}){{every_days_line}}. {{approval_intro}} Quality bar and look: the reference film named in the business rules below. Static text cards with captions are not a film: every film moves (camera, transitions, events timed to the words, sound).
 
 ### 0. Is a film needed?
-Read the queue `{{queue}}` (`{{publish}} plan --days 14` prints it with the free dates). If {{buffer}} or more films are queued for future dates and not posted, stop: the buffer is full. Otherwise the new film gets the first free date from tomorrow on, as `plan` lists it (a date is free until it holds {{per_day}} films; with films every few days only the spaced dates are listed). No free date in the next 14 days → stop. Two films on one date must differ in topic and format.
+Read the queue `{{queue}}` (`{{publish}} plan --days 14` prints it with the free dates). If {{buffer}} or more films are queued for future dates, not posted and not 🛑, stop: the buffer is full. Otherwise the new film gets the first free date from tomorrow on, as `plan` lists it (a date is free until it holds {{per_day}} films; with films every few days only the spaced dates are listed). No free date in the next 14 days → stop. Two films on one date must differ in topic and format.
 
 ### 1. Topic (first match wins)
 1. `{{ideas}} pull`: an idea with stage `script_ok`, then one with stage `script` (its script is in `<vault>/05 Marketing/Video Studio/scripts/*-idea<ID>.md`). Run `{{ideas}} stage <ID> making`.

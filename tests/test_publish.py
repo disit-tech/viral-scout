@@ -105,6 +105,12 @@ class PlanTest(Base):
         cfg = self.profile(publish={"every_days": 3})   # queue holds 11-16, 11-17, 11-19
         self.assertEqual(core.free_dates(cfg, date(2026, 11, 16), 12), ["2026-11-22", "2026-11-25"])
 
+    def test_free_dates_stopped_row_frees_its_date(self):
+        q = self.vd / "05 Marketing" / "Video Studio" / "ready-to-post.md"
+        q.write_text(q.read_text(encoding="utf-8").replace("✅ approved", "🛑 held by owner"), encoding="utf-8")
+        cfg = self.profile(publish={"every_days": 3})   # 11-19 is held → only 11-16, 11-17 count
+        self.assertEqual(core.free_dates(cfg, date(2026, 11, 16), 12), ["2026-11-20", "2026-11-23", "2026-11-26"])
+
 
 class PostPlanTest(Base):
     def test_default_is_manual_only(self):
