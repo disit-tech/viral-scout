@@ -18,6 +18,7 @@ const STATUS: Record<Test["status"], { icon: string; cls: string; word: string }
   warn: { icon: "!", cls: "border-viral/50 text-viral", word: "warn" },
   fail: { icon: "✕", cls: "border-mega/60 text-mega", word: "fail" },
   "n/a": { icon: "·", cls: "border-line text-muted", word: "n/a" },
+  early: { icon: "⏳", cls: "border-line text-muted", word: "early" },
 };
 const ROW_KPIS: Record<Kind, string[]> = {
   organic: ["views", "hook_rate", "avg_watch_time", "avg_pct_viewed", "completion_rate", "engagement_rate", "share_rate", "save_rate", "follower_conversion"],
@@ -204,6 +205,7 @@ function RecordCard({ r, defs }: { r: PerfRecord; defs: Map<string, KpiDef> }) {
   // A photo ad has nothing to watch: the video tests are all n/a, so only its funnel is shown.
   const photoAd = r.kind === "paid" && !r.duration;
   const early = r.kind === "paid" && (r.impressions ?? 0) < 1000;
+  const unsettled = r.diagnosis.unsettled ?? [];
   return (
     <article id={r.kind === "paid" ? `ad-${r.id}` : undefined}
       className="scroll-mt-4 rounded-2xl border border-line bg-panel p-4 target:ring-2 target:ring-accent">
@@ -287,7 +289,10 @@ function RecordCard({ r, defs }: { r: PerfRecord; defs: Map<string, KpiDef> }) {
       )}
 
       <div className="mt-3 rounded-xl bg-panel-2 p-3 text-sm">
-        {early ? (
+        {unsettled.length ? (
+          <div className="text-xs"><span className="font-semibold text-muted">Too early to judge:</span>
+            <ul className="mt-1 list-disc space-y-0.5 pl-5 text-muted">{unsettled.map((u) => <li key={u}>{u}</li>)}</ul></div>
+        ) : early ? (
           <div className="text-xs"><span className="font-semibold text-muted">Too early to judge:</span> <span className="text-muted">
             {(r.impressions ?? 0).toLocaleString("en-US")} impressions. Rates swing a lot under about 1,000, so there is no verdict yet.</span></div>
         ) : p ? (

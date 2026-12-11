@@ -382,7 +382,7 @@ def _fresh_posts(cfg, now, days=3):
 def measure(cfg, now, build=None):
     """Once a day (from 07:00): pull the business's own post numbers (perf), so the idea and film jobs can read what
     worked. Again from 19:00 while something posted in the last 3 days is still settling: a reel pulled hours after
-    posting is half counted (Meta's API lags its app), and the evening pull catches it up.
+    posting is still being shown to people, and the evening pull catches its numbers up.
     Only with the business's own keys; a failure is a log line, never an alert storm."""
     from ..perf import run as perf
     if now.hour < 7 or not perf.own_keys(cfg):

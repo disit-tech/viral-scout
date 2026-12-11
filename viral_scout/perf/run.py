@@ -111,8 +111,10 @@ def pull(cfg, store, errors, skipped, quiet=False):
     return pulled
 
 
-def analyze(records, econ, goal, history=None):
-    """Pure analysis (no I/O): KPIs, curves, medians, fatigue, diagnosis and the 5 tests for every record."""
+def analyze(records, econ, goal, history=None, now=None):
+    """Pure analysis (no I/O): KPIs, curves, medians, fatigue, diagnosis and the 5 tests for every record.
+    Videos whose numbers aren't settled yet (D.not_settled: too young, a curve from a handful of plays) get no verdict and stay out
+    of the medians, so one half-counted reel can't move everyone's benchmark."""
     history = history or {}
     rows = []
     for r in records:
@@ -122,10 +124,11 @@ def analyze(records, econ, goal, history=None):
         row["curve_summary"] = K.curve_summary(row["curve"], r.get("duration"))
         row["band"] = K.duration_band(r.get("duration"))
         rows.append(row)
-    meds = {kind: K.medians([x for x in rows if x["kind"] == kind]) for kind in ("organic", "paid")}
+    base = [x for x in rows if not D.not_settled(x, now)]
+    meds = {kind: K.medians([x for x in base if x["kind"] == kind]) for kind in ("organic", "paid")}
     by_platform = {}
     for kind, plat in {(x["kind"], x["platform"]) for x in rows}:
-        by_platform[(kind, plat)] = K.medians([x for x in rows if x["kind"] == kind and x["platform"] == plat])
+        by_platform[(kind, plat)] = K.medians([x for x in base if x["kind"] == kind and x["platform"] == plat])
     for row in rows:
         m = K.scoped_medians(meds[row["kind"]], by_platform.get((row["kind"], row["platform"])), row["platform"])
         fat = D.fatigue(D.daily_series(row)) if row["kind"] == "paid" else None
@@ -134,8 +137,8 @@ def analyze(records, econ, goal, history=None):
             series = [(ts[:10], d.get("frequency"), d.get("link_ctr", d.get("ctr"))) for ts, d in hist]
             fat = D.fatigue(series, min_points=3) or fat
         row["fatigue"] = fat
-        row["diagnosis"] = D.diagnose(row, m, econ, goal, fat)
-        row["tests"] = D.five_tests(row, m, econ, goal)
+        row["diagnosis"] = D.diagnose(row, m, econ, goal, fat, now)
+        row["tests"] = D.five_tests(row, m, econ, goal, now)
         if len(hist) >= 2:
             row["trend"] = {k: [hist[0][1].get(k), hist[-1][1].get(k)] for k in ("hook_rate", "ctr", "link_ctr",
                             "frequency", "cpa", "roas", "views", "engagement_rate")

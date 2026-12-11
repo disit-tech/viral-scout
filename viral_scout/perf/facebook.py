@@ -13,6 +13,9 @@ length, likes, comments and shares, and the record says what's missing.
 Reels metrics (checked Nov 2026, Graph API v26): blue_reels_play_count (plays started), fb_reels_replay_count,
 post_video_avg_time_watched (ms), post_video_view_time (ms total), post_video_followers (follows from it),
 post_video_retention_graph (share of viewers still watching at each point, 0–1).
+Not available for reels (checked Dec 2026): 3-second views (post_video_views errors out), so no hook rate; and the
+retention graph isn't the curve Facebook shows in the app (it stays at 100% for the first seconds while the app shows
+half the viewers gone at 0:01), so don't read a hook rate off it either.
 """
 import os
 

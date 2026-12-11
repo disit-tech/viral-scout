@@ -253,6 +253,10 @@ Per video, against your medians: ✅ at or above, ⚠️ within 25% below, ❌ m
 | Action | paid: link CTR → CTR. Organic: follower conversion → profile visit rate → CTR |
 | Business impact | paid: contribution margin > 0 → CPA (CPL for lead-gen) vs your target/max → ROAS vs break-even (+20% to pass) → CPA vs median. Organic: CVR → follower conversion |
 
+⏳ **Too early to judge** (organic): every test says `early` and no problem is named while a video is under 48 h old, has fewer than 50 views, has a flat 100% retention curve (a handful of plays), or (Facebook) shows an average watch time longer than the video with no rewatching in the curve. The young, flat and over-long ones also stay out of the medians, so one half-counted reel can't move everyone's benchmark; old videos with few views still count toward them. While something posted in the last 3 days is settling, the autopost job pulls the numbers a second time from 19:00.
+
+Facebook reels: the Graph API has no 3-second views, and its retention graph isn't the curve the app shows (100% for the first seconds), so there is no hook rate for them; Attention falls back to views.
+
 ### Organic vs paid priorities
 
 | Organic | Paid, sales | Paid, leads | Paid, awareness |

@@ -214,9 +214,14 @@ def daily_series(r):
     return out
 
 
-def diagnose(row, meds, econ=None, goal="sales", fatigue_info=None):
-    """row: record + {"kpis": {...}}. Returns {"problem", "findings", "caveats"}."""
+def diagnose(row, meds, econ=None, goal="sales", fatigue_info=None, now=None):
+    """row: record + {"kpis": {...}}. Returns {"problem", "findings", "caveats"} (+ "unsettled": reasons, when the
+    video can't be judged yet: then no problem is named)."""
     econ = econ or {}
+    why = unsettled(row, now)
+    if why:
+        return {"problem": None, "findings": [], "unsettled": [r for _, r in why],
+                "caveats": caveats(row, meds, econ)}
     kind = row.get("kind") or "organic"
     wkey = "organic" if kind == "organic" else (goal if goal in WEIGHTS else "sales")
     weights = WEIGHTS[wkey]
@@ -303,6 +308,61 @@ def diagnose(row, meds, econ=None, goal="sales", fatigue_info=None):
     return {"problem": found[0] if found else None, "findings": found, "caveats": caveats(row, meds, econ)}
 
 
+SETTLE_HOURS = 48      # platforms keep distributing (and counting) a reel for a day or two
+MIN_VIEWS = 50         # under this a rate says nothing about the video
+
+
+def _published(row):
+    from datetime import datetime, timezone
+    s = str(row.get("published") or "").strip().replace("Z", "+00:00")
+    if len(s) >= 5 and s[-5] in "+-" and s[-4:].isdigit():
+        s = s[:-2] + ":" + s[-2:]                 # 2026-12-10T03:12:43+0000 → +00:00
+    try:
+        t = datetime.fromisoformat(s)
+    except ValueError:
+        return None
+    return t if t.tzinfo else t.replace(tzinfo=timezone.utc)
+
+
+def unsettled(row, now=None):
+    """Why this organic video can't be judged yet: [(code, reason)], empty when it can.
+
+    young     posted under SETTLE_HOURS ago
+    flat      the retention curve is 100% from start to end (nobody left): a handful of plays, not an audience
+    overlong  avg watch time longer than the video while the curve shows no rewatching (Facebook, no replays in it)
+    few       under MIN_VIEWS views
+    'young', 'flat' and 'overlong' are numbers that will still change or aren't real yet, so those rows are also kept
+    out of the medians; 'few' is final for a small account, so it still counts toward them."""
+    from datetime import datetime, timezone
+    if row.get("kind") != "organic":
+        return []
+    out = []
+    t = _published(row)
+    now = now or datetime.now(timezone.utc)
+    if t and (now - t).total_seconds() < SETTLE_HOURS * 3600:
+        h = max(0, int((now - t).total_seconds() // 3600))
+        out.append(("young", f"Posted {h} h ago: the platform keeps showing it to people for 1–2 days, so the "
+                             "numbers will still move."))
+    pts = [p for p in (row.get("retention") or []) if p and p[1] is not None]
+    if len(pts) >= 5 and all(float(p[1]) >= 0.99 for p in pts) and max(float(p[1]) for p in pts) <= 1.005:
+        out.append(("flat", "The retention curve is a flat 100% (nobody left at any point): too few plays for a "
+                            "real curve."))
+    pct = ((row.get("kpis") or {}).get("avg_pct_viewed") or {}).get("value")
+    peak = max((float(p[1]) for p in pts), default=None)
+    if row.get("platform") == "facebook" and pct is not None and pct > 100 and (peak is None or peak <= 1.005):
+        out.append(("overlong", f"Avg % viewed is {pct:.0f}%, longer than the video, with no rewatching in the curve: "
+                                "the watch-time numbers aren't settled."))
+    v = row.get("views")
+    if v is not None and v < MIN_VIEWS:
+        out.append(("few", f"Only {v:,} views: too few for any rate to mean something (need {MIN_VIEWS}+)."))
+    return out
+
+
+def not_settled(row, now=None):
+    """True when the row's numbers will still change (keep it out of the medians)."""
+    return any(c in ("young", "flat", "overlong") for c, _ in unsettled(row, now))
+
+
 def caveats(row, meds, econ):
     out = []
     k = row["kpis"]
@@ -341,9 +401,15 @@ def _test(name, row, meds, kids, cost=False):
             "basis": "no data (or fewer than 3 comparable videos)"}
 
 
-def five_tests(row, meds, econ=None, goal="sales"):
-    """Attention, Retention, Engagement, Action, Business impact: pass / warn / fail vs the account's medians."""
+def five_tests(row, meds, econ=None, goal="sales", now=None):
+    """Attention, Retention, Engagement, Action, Business impact: pass / warn / fail vs the account's medians
+    ('early' for every test while the video can't be judged yet, see unsettled)."""
     econ = econ or {}
+    why = unsettled(row, now)
+    if why:
+        basis = "too early to judge: " + why[0][1]
+        return [{"test": n, "status": "early", "metric": None, "value": None, "benchmark": None, "basis": basis}
+                for n in ("Attention", "Retention", "Engagement", "Action", "Business impact")]
     paid = row.get("kind") == "paid"
     out = [
         _test("Attention", row, meds, ATTN + REACH),

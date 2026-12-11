@@ -358,6 +358,66 @@ def test_facebook_title_and_retention():
     assert F.retention({"0": 1.0}) is None and F.retention(None) is None
 
 
+def _fb(id_, views, pct, curve, published="2026-11-01T10:00:00+0000", duration=30):
+    r = blank("facebook", "organic", id_, platform="facebook", views=views, duration=duration, published=published,
+              avg_watch_time=duration * pct, likes=0, comments=0, shares=0)
+    r["retention"] = [[i / 10, y, None] for i, y in enumerate(curve)]
+    return r
+
+
+def test_young_or_placeholder_reels_get_no_verdict_and_stay_out_of_medians():
+    from datetime import datetime, timezone
+    now = datetime(2026, 12, 10, 13, 0, tzinfo=timezone.utc)
+    drop = [1.0, 0.3, 0.2, 0.15, 0.12, 0.1, 0.08, 0.07, 0.06, 0.05, 0.04]
+    old = [_fb(f"o{i}", 80 + i, 0.15, drop) for i in range(3)]
+    # The real case: 10 h after posting, 2 plays, 108% watched, a flat 100% curve: the card said 'retention pass'.
+    young = _fb("y", 2, 1.084, [1.0] * 11, published="2026-12-10T03:12:43+0000")
+    rows, meds, _ = analyze(old + [young], {}, "leads", now=now)
+    y = next(r for r in rows if r["id"] == "y")
+    assert {t["status"] for t in y["tests"]} == {"early"}
+    assert y["diagnosis"]["problem"] is None
+    why = " ".join(y["diagnosis"]["unsettled"])
+    assert "Posted 9 h ago" in why and "flat 100%" in why and "108%" in why and "Only 2 views" in why
+    assert meds["organic"]["all"]["views"] == 81                     # the half-counted reel isn't in the median
+    o = next(r for r in rows if r["id"] == "o0")
+    assert "unsettled" not in o["diagnosis"] and o["tests"][0]["status"] != "early"
+    # an old reel that simply got few views: no verdict, but it still counts toward the medians
+    few = _fb("f", 20, 0.15, drop)
+    rows, meds, _ = analyze(old + [few], {}, "leads", now=now)
+    f = next(r for r in rows if r["id"] == "f")
+    assert f["tests"][0]["status"] == "early" and meds["organic"]["n"]["views"] == 4
+    # paid records are never held back by these rules (their own 1,000-impression rule lives in the dashboard)
+    assert D.unsettled(paid("p", views=2, published="2026-12-10T12:00:00+0000"), now) == []
+
+
+def test_evening_pull_only_while_a_post_is_settling():
+    from datetime import datetime
+    from viral_scout import config
+    from viral_scout.perf import run as perf
+    from viral_scout.publish import auto
+    calls, keys, root = [], perf.own_keys, config.ROOT
+    with tempfile.TemporaryDirectory() as tmp:
+        config.ROOT, perf.own_keys = Path(tmp), (lambda cfg: {"FB_PAGE_TOKEN": "t"})
+        try:
+            cfg = {"name": "t"}
+
+            def build(cfg, pull, quiet):
+                calls.append(pull)
+                return {"records": [1], "sources": {"errors": []}}, ("r.md", "x.json")
+            assert auto.measure(cfg, datetime(2026, 12, 10, 8, 0), build)               # morning pull
+            assert auto.measure(cfg, datetime(2026, 12, 10, 20, 0), build) == []        # nothing posted lately
+            (auto.data_dir(cfg) / "published.jsonl").write_text(
+                json.dumps({"time": "2026-12-09T03:13:20.065Z", "platform": "facebook"}) + "\n", encoding="utf-8")
+            assert auto.measure(cfg, datetime(2026, 12, 10, 18, 0), build) == []        # not before 19:00
+            assert auto.measure(cfg, datetime(2026, 12, 10, 20, 0), build)              # evening catch-up
+            assert auto.measure(cfg, datetime(2026, 12, 10, 21, 0), build) == []        # once
+            assert auto.measure(cfg, datetime(2026, 12, 14, 20, 0), build)              # next morning's marker absent
+            assert auto.measure(cfg, datetime(2026, 12, 14, 21, 0), build) == []        # 5 days old: no evening pull
+            assert calls == [True, True, True]
+        finally:
+            config.ROOT, perf.own_keys = root, keys
+
+
 if __name__ == "__main__":
     fails = 0
     tests = [(n, f) for n, f in sorted(globals().items()) if n.startswith("test_") and callable(f)]
