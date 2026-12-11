@@ -38,6 +38,7 @@ Optional: the same profile drives ideas, ratings, scripts, videos, publishing an
 | [Video generation](video.md) | Recording + script → captioned 1080×1920 master, brand cards, voice clone, HyperFrames films, stills; the `video:` block and `/studio-video` |
 | [Telegram ideas service](telegram-service.md) | The always-on bot for idea buttons, reasons, comments and content packs (`service/`, Vercel); config and cutover |
 | [Publishing and jobs](publish-and-jobs.md) | Posting plan, morning post pack, opt-in API posting, the unattended Claude jobs and their schedule |
+| [LinkedIn rules](linkedin.md) | The two LinkedIn apps, Community Management tiers and limits, scopes, tokens, what may be stored, what is never allowed |
 
 ## Under the hood
 

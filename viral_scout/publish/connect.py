@@ -196,7 +196,9 @@ def linkedin(cfg, org=None, open_browser=True, timeout=300):
     cid, sec = os.environ.get(pre + "CLIENT_ID"), os.environ.get(pre + "CLIENT_SECRET")
     if not cid or not sec:
         raise ConnectError(f"{pre}CLIENT_ID / {pre}CLIENT_SECRET missing: " + _li_how(org))
-    scopes = ["w_organization_social", "r_organization_admin"] if org else ["openid", "profile", "w_member_social"]
+    # rw_organization_admin: the Community Management scope for Page stats (r_organization_admin is an Ads scope
+    # the Page app doesn't have, and an unknown scope fails the sign-in). Rules: docs/linkedin.md.
+    scopes = ["w_organization_social", "rw_organization_admin"] if org else ["openid", "profile", "w_member_social"]
     state = secrets.token_urlsafe(16)
     srv, got = loopback.server(LI_PORT, state)
     redirect = f"http://127.0.0.1:{LI_PORT}/"
