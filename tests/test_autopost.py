@@ -174,6 +174,43 @@ class AutopostTest(Base):
         self.assertIn("📤 posted", q.read_text(encoding="utf-8"))             # done without LinkedIn, not retried
         self.assertEqual(auto.resting(core.settings(cfg)["posts"], cfg, datetime(2026, 11, 20, 10, 1)), set())
 
+    def test_by_hand_linkedin_goes_to_the_bot_once(self):
+        class Bot:
+            def __init__(self):
+                self.files, self.texts = [], []
+
+            def send(self, file, caption="", reply_to=None, tags=""):
+                self.files.append((Path(file).name, caption))
+
+            def send_text(self, text):
+                self.texts.append(text)
+
+        cfg = self.profile({"approval": "auto", "by_hand": ["linkedin"], "platforms": ["instagram"],
+                            "auto_post": {"instagram": True, "linkedin": True, "facebook": True},
+                            "posts": {"enabled": True, "times": ["10:00"], "platforms": ["linkedin", "facebook"],
+                                      "every_days": {"linkedin": 3}}})
+        bot, node = Bot(), FakeNode(cfg)
+        out = auto.films(cfg, datetime(2026, 11, 18, 12, 5), run_node=node, hand_client=bot)
+        self.assertNotIn("linkedin", " ".join(node.calls[0]))                 # by_hand wins over auto_post: never the API
+        self.assertEqual(bot.files[0][0], "a-film.mp4")                       # the film, then its own LinkedIn text alone
+        self.assertEqual(bot.texts, ["LI text"])
+        self.assertTrue(any("linkedin (by hand): sent to the bot" in l for l in out))
+        auto.films(cfg, datetime(2026, 11, 18, 18, 31), run_node=node, hand_client=bot)
+        auto.films(cfg, datetime(2026, 11, 18, 19, 1), run_node=node, hand_client=bot)
+        self.assertEqual([f for f, _ in bot.files], ["a-film.mp4", "b-film.mp4"])   # each film once, at its own time
+        post = self.vd / "05 Marketing" / "Social" / "posts" / "2026-11-18-1-tip.md"
+        post.write_text("## LinkedIn\nLI post\n## Facebook\nFB\n", encoding="utf-8")
+        q = Path(core.settings(cfg)["posts_queue"])
+        q.write_text(f"| date | title | post | status |\n|---|---|---|---|\n| 2026-11-18 | Tip | `{post}` | ✅ auto |\n", encoding="utf-8")
+        auto.posts(cfg, datetime(2026, 11, 18, 10, 1), run_node=node, hand_client=bot)
+        cmd = node.calls[-1]
+        self.assertEqual(cmd[cmd.index("--only") + 1], "facebook")
+        self.assertEqual(bot.texts[-1], "LI post")                            # films sent today don't rest the posts
+        self.assertIn("📤 posted", q.read_text(encoding="utf-8"))
+        n = len(bot.texts)
+        auto.posts(cfg, datetime(2026, 11, 18, 10, 31), run_node=node, hand_client=bot)
+        self.assertEqual(len(bot.texts), n)
+
     def test_text_post_without_linkedin_section_skips_linkedin(self):
         cfg = self.profile({"auto_post": {"linkedin": True, "facebook": True},
                             "posts": {"enabled": True, "times": ["10:00"], "platforms": ["linkedin", "facebook"]}})

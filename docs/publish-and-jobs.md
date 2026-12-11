@@ -32,6 +32,7 @@ The shared `studio:` block (brand, vault folder, instructions note, compliance n
 | `utm` | medium social, campaign `{slug}` | `sources` renames utm_source per platform (e.g. `instagram_story`) |
 | `auto_post` | all false | per platform; instagram, facebook, youtube, linkedin, threads post; tiktok sends a draft to the TikTok app |
 | `per_day`, `times` | 1, 18:30 / 12:00 / 08:00 | films per post date; the n-th film of a date posts at `times[n]` on every auto platform |
+| `by_hand` | none | platforms the owner posts by hand, e.g. `[linkedin]`: never posted through the API (even with `auto_post: true`); when a film or post is due, its video or photo and that platform's own text (a separate message, to copy) go to the business's bot once |
 | `approval` | owner | `owner` (a row posts after ✅) or `auto` (rows are queued as `✅ auto`; 🛑 stops one) |
 | `late_days` | 1 | a due row the PC missed still posts this many days late, then it is reported as missed |
 | `posts` | off, 1 a day, 10:00 / 15:00, linkedin + facebook | text/photo posts: `enabled`, `per_day`, `times`, `platforms`, `queue` (default `<vault_dir>/05 Marketing/Social/post-queue.md`) |

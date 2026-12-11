@@ -7,6 +7,8 @@ approved (✅, or `✅ auto` when publish.approval is auto) and not stopped (�
 Text/photo posts (Social/post-queue.md): the same, at publish.posts.times, to publish.posts.platforms.
 Each platform posts once (published.jsonl); when every auto platform is done the row becomes `📤 posted <date>`.
 At most publish.max_per_run (default 1) films and posts go out per run, so a backlog is spread over the ticks.
+Platforms in publish.by_hand (e.g. [linkedin]) are never posted through the API: when a film or post is due, its media
+and that platform's own text go to the business's bot once, and the owner posts them by hand (docs/linkedin.md).
 Then the comment challenges: see replies.py.
 """
 import json
@@ -175,16 +177,64 @@ def _threads(cfg, text, link, key, field, dry):
     return r["link"] or r["id"]
 
 
+def by_hand(s):
+    """Platforms the owner posts by hand from the bot (publish.by_hand); never auto-posted."""
+    return [str(p).lower() for p in s.get("by_hand") or []]
+
+
+def _hand_targets(s, cap, done, key, plats):
+    """by_hand platforms this film/post goes to and that weren't sent yet. LinkedIn (OWN_SECTION_ONLY) needs its own
+    ## section; other platforms need to be in `plats` (the film or posts platforms) or have their own section."""
+    out = []
+    for p in by_hand(s):
+        if (p, key) in done:
+            continue
+        if p in cap["sections"] or (p not in core.OWN_SECTION_ONLY and p in plats):
+            out.append(p)
+    return out
+
+
+def _send_by_hand(cfg, platform, title, text, media, key, field, dry, client=None):
+    """The media (film or photo) with a short label, then the platform's text alone so it copies cleanly."""
+    if dry:
+        return f"dry run: {platform} text{' + ' + Path(media).name if media else ''} to the bot"
+    from .. import notes
+    c = client or notes.client(cfg)
+    label = f"✋ {platform.capitalize()}: post by hand · {title}\nThe text to copy is the next message."
+    if media:
+        c.send(str(media), label, tags=f"{platform} byhand")
+    else:
+        c.send_text(label)
+    c.send_text(text.strip())
+    with (data_dir(cfg) / "published.jsonl").open("a", encoding="utf-8") as fh:
+        fh.write(json.dumps({"time": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "platform": platform,
+                             "id": "", "mode": "by_hand", field: key}, ensure_ascii=False) + "\n")
+    return "sent to the bot"
+
+
+def _hand(cfg, s, row, cap, done, key, field, plats, media, dry, client):
+    out = []
+    for p in _hand_targets(s, cap, done, key, plats):
+        try:
+            text = cap.get(p) or ""
+            if field == "film" and cap["ai"] and not re.search(r"\bAI\b", text):   # no API label by hand: say it plainly
+                text = text.rstrip() + "\n\nAI voice."
+            out.append(f"{field} {row['title']} → {p} (by hand): {_send_by_hand(cfg, p, row['title'], text, media, key, field, dry, client)}")
+        except Exception as e:
+            out.append(f"{field} {row['title']} → {p} (by hand): failed to send to the bot: {str(e)[:300]}")
+    return out
+
+
 def _count(cfg):
     f = data_dir(cfg) / "published.jsonl"
     return len(f.read_text(encoding="utf-8").splitlines()) if f.exists() else 0
 
 
-def films(cfg, now, dry=False, run_node=None):
+def films(cfg, now, dry=False, run_node=None, hand_client=None):
     s = core.settings(cfg)
-    auto = [p for p in s["platforms"] if core.auto_post(s, p)]
+    auto = [p for p in s["platforms"] if core.auto_post(s, p) and p not in by_hand(s)]
     out = []
-    if not auto:
+    if not auto and not by_hand(s):
         return out
     rows = core.read_queue(s["queue"])
     done = published(cfg)
@@ -205,6 +255,8 @@ def films(cfg, now, dry=False, run_node=None):
         if not video.exists() or not cap:
             out.append(f"film {row['date']} {row['title']}: {'video not found' if not video.exists() else 'no caption.md in the film folder'}")
             continue
+        out += _hand(cfg, s, row, core.parse_caption(cap.read_text(encoding="utf-8")), done, video.name, "film",
+                     s["platforms"], video, dry, hand_client)
         todo = [p for p in auto if (p, video.name) not in done]
         if todo:
             pp = pcli.post_plan(cfg, video, cap.read_text(encoding="utf-8"), todo)
@@ -241,19 +293,20 @@ def films(cfg, now, dry=False, run_node=None):
                     out.append(f"film {row['title']} → threads: {str(e)[:300]}")
             done = published(cfg)
         left = [p for p in auto if (p, video.name) not in done]
-        if not left and not dry:
+        if auto and not left and not dry:
             set_status(s["queue"], row["video"], f"📤 posted {now:%Y-%m-%d} (auto)")
         elif left and not todo:
             out.append(f"film {row['title']}: still not on {', '.join(left)}")
     return out
 
 
-def posts(cfg, now, dry=False, run_node=None):
+def posts(cfg, now, dry=False, run_node=None, hand_client=None):
     s = core.settings(cfg)
     ps = s["posts"]
-    plats = [p for p in ps.get("platforms") or [] if p in ("facebook", "linkedin", "threads") and core.auto_post(s, p)]
+    plats = [p for p in ps.get("platforms") or [] if p in ("facebook", "linkedin", "threads") and core.auto_post(s, p)
+             and p not in by_hand(s)]
     out = []
-    if not ps.get("enabled") or not plats:
+    if not ps.get("enabled") or not (plats or by_hand(s)):
         return out
     rows = core.read_posts(s["posts_queue"])
     done = published(cfg)
@@ -272,6 +325,11 @@ def posts(cfg, now, dry=False, run_node=None):
             out.append(f"post {row['title']}: file not found {f}")
             continue
         cap = core.parse_caption(f.read_text(encoding="utf-8"))
+        photo = None
+        if cap["photo"]:
+            photo = Path(cap["photo"]) if Path(cap["photo"]).is_absolute() else f.parent / cap["photo"]
+        out += _hand(cfg, s, row, cap, done, f.name, "post", ps.get("platforms") or [],
+                     photo if photo and photo.exists() else None, dry, hand_client)
         rest = resting(ps, cfg, now)          # posts.every_days: this post skips a resting platform for good
         own = [p for p in plats if p in core.OWN_SECTION_ONLY and p not in cap["sections"]]
         if own:
@@ -291,8 +349,7 @@ def posts(cfg, now, dry=False, run_node=None):
         if todo:
             cmd = ["node", str(NODE / "post.mjs"), "--caption-file", str(f), "--only", ",".join(todo),
                    "--log", str(data_dir(cfg) / "published.jsonl")]
-            if cap["photo"]:
-                photo = Path(cap["photo"]) if Path(cap["photo"]).is_absolute() else f.parent / cap["photo"]
+            if photo:
                 cmd += ["--photo", str(photo)]
             if dry:
                 cmd.append("--dry-run")
@@ -302,18 +359,39 @@ def posts(cfg, now, dry=False, run_node=None):
                 _remember_challenge(cfg, cap, f.name, before)
             out.append(f"post {row['title']} → {', '.join(todo)}: exit {code}" + (f"\n{log[-600:]}" if code else ""))
             done = published(cfg)
-        if not [p for p in want if (p, f.name) not in done] and not dry:
+        if plats and not [p for p in want if (p, f.name) not in done] and not dry:
             set_status(s["posts_queue"], row["file"], f"📤 posted {now:%Y-%m-%d} (auto)")
     return out
 
 
+def _fresh_posts(cfg, now, days=3):
+    """Something went out in the last `days` days (published.jsonl): its numbers are still moving."""
+    f = data_dir(cfg) / "published.jsonl"
+    if not f.exists():
+        return False
+    cut = (now - timedelta(days=days)).strftime("%Y-%m-%d")
+    for line in f.read_text(encoding="utf-8").splitlines():
+        try:
+            if (json.loads(line).get("time") or "")[:10] >= cut:
+                return True
+        except ValueError:
+            continue
+    return False
+
+
 def measure(cfg, now, build=None):
     """Once a day (from 07:00): pull the business's own post numbers (perf), so the idea and film jobs can read what
-    worked. Only with the business's own Instagram or YouTube keys; a failure is a log line, never an alert storm."""
+    worked. Again from 19:00 while something posted in the last 3 days is still settling: a reel pulled hours after
+    posting is half counted (Meta's API lags its app), and the evening pull catches it up.
+    Only with the business's own keys; a failure is a log line, never an alert storm."""
     from ..perf import run as perf
-    marker = data_dir(cfg) / f"perf-{now:%Y-%m-%d}.done"
-    if marker.exists() or now.hour < 7 or not perf.own_keys(cfg):
+    if now.hour < 7 or not perf.own_keys(cfg):
         return []
+    marker = data_dir(cfg) / f"perf-{now:%Y-%m-%d}.done"
+    if marker.exists():
+        marker = data_dir(cfg) / f"perf-{now:%Y-%m-%d}-evening.done"
+        if marker.exists() or now.hour < 19 or not _fresh_posts(cfg, now):
+            return []
     marker.write_text(now.isoformat(timespec="seconds"), encoding="utf-8")
     try:
         data, (md, _) = (build or perf.build)(cfg, True, True)

@@ -83,6 +83,7 @@ Not requested, and not to be added without a reason written here: `r_organizatio
   - low volume: at most one LinkedIn post a day per business (`publish.posts.every_days.linkedin` keeps it lower);
   - no automated comments, reactions, reshares, follows or messages, as the Page or as a person;
   - no duplicate texts across businesses or repeats of the same post.
+- **By hand from the bot** (`publish.by_hand: [linkedin]`): nothing goes to LinkedIn through the API. When a film or post with a `## LinkedIn` section is due, autopost sends its video or photo and then the LinkedIn text alone to the business's Telegram bot, once; the owner copies it and posts it. Films with `ai: true` get "AI voice." added to that text, since a hand post has no AI label. This is the safe setting until LinkedIn answers.
 - When the answer comes, write it here with the date.
 
 ## What we may store, and for how long

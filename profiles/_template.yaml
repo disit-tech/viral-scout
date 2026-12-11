@@ -128,6 +128,7 @@ report: {top: 25, hooks: 20, transcripts: 40}   # hooks shown / transcripts fetc
 #   slots: {tiktok: "18:00", instagram: "18:30", youtube: "18:30", facebook: "19:30"}   # local posting times
 #   utm: {medium: social, campaign: "{slug}", sources: {instagram_story: instagram_story}}
 #   auto_post: {instagram: false, facebook: false, youtube: false, linkedin: false}
+#   by_hand: [linkedin]     # never via the API: the video/photo + LinkedIn text go to the bot, the owner posts by hand (docs/linkedin.md)
 #   approval: owner                                  # owner (✅ per row) | auto (queued as "✅ auto", 🛑 stops one)
 #   per_day: 1                                       # films per post date
 #   times: ["18:30", "12:00"]                        # the n-th film of a date posts at times[n] on the auto platforms

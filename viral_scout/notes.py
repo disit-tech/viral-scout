@@ -232,6 +232,17 @@ class Client:
                                "so files go straight to Telegram.")
         return self._service_upload(file, caption, reply_to, tags)
 
+    def send_text(self, text):
+        """A plain text message (≤ 4096 characters), straight to the bot's chat: the owner long-presses it to copy.
+        Needs the direct route (the bot token); without it the text goes as a .txt file through the service."""
+        if self.direct and self.direct.get("chat"):
+            res = self._telegram("sendMessage", {"chat_id": self.direct["chat"], "text": text[:4096],
+                                                 "link_preview_options": json.dumps({"is_disabled": True})})
+            return {"message_id": res.get("message_id"), "route": "telegram"}
+        f = Path(tempfile.gettempdir()) / f"text-{uuid.uuid4().hex[:8]}.txt"
+        f.write_text(text + "\n", encoding="utf-8")
+        return self.send(str(f), text[:900])
+
     def _service_upload(self, file, caption, reply_to, tags):
         fields = {"project": self.project, "caption": caption[:1024], **({"reply_to": str(reply_to)} if reply_to else {}),
                   **({"tags": tags} if tags else {})}
