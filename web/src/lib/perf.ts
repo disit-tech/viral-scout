@@ -6,7 +6,7 @@ const DIR = path.join(/*turbopackIgnore: true*/ process.cwd(), process.env.VIRAL
 
 export type Kpi = { value: number; num: number | null; den: number | null; denominator: string | null; n?: number };
 export type KpiDef = { id: string; group: string; label: string; unit: string; better: string | null; formula: string; note: string };
-export type Test = { test: string; status: "pass" | "warn" | "fail" | "n/a" | "early"; metric: string | null; value: number | null; benchmark: number | null; basis: string };
+export type Test = { test: string; status: "pass" | "warn" | "fail" | "n/a"; tentative?: boolean; metric: string | null; value: number | null; benchmark: number | null; basis: string };
 export type Finding = { rule: string; title: string; severity: number; score: number; evidence: string; investigate: string[] };
 export type Curve = { source: "retention" | "quartiles"; points: [number, number][]; drops: { from: number; to: number; drop: number; seconds?: [number, number] }[]; peak: number; end: number };
 export type Medians = { all: Record<string, number>; n: Record<string, number>; bands: Record<string, Record<string, number>> };
@@ -37,7 +37,7 @@ export type PerfRecord = {
   curve_summary: string;
   band: string | null;
   tests: Test[];
-  diagnosis: { problem: Finding | null; findings: Finding[]; caveats: string[]; unsettled?: string[] };   // unsettled: why there is no verdict yet
+  diagnosis: { problem: Finding | null; findings: Finding[]; caveats: string[]; unsettled?: string[] };   // unsettled: why the verdict may still change
   fatigue: { detected: boolean; frequency: [number, number]; ctr: [number, number]; from: string; to: string } | null;
   trend?: Record<string, [number | null, number | null]>;
   // raw counts some cards chart when the platform gives no retention curve

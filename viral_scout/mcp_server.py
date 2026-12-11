@@ -292,7 +292,7 @@ def _perf_brief(r):
             "kpis": {x: k[x]["value"] for x in pick if x in k},
             "tests": {t["test"]: t["status"] for t in r.get("tests") or []},
             "problem": p["title"] if p else None,
-            "too_early": (r.get("diagnosis") or {}).get("unsettled") or None}
+            "may_change": (r.get("diagnosis") or {}).get("unsettled") or None}
 
 
 @mcp.tool()

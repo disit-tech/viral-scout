@@ -215,13 +215,9 @@ def daily_series(r):
 
 
 def diagnose(row, meds, econ=None, goal="sales", fatigue_info=None, now=None):
-    """row: record + {"kpis": {...}}. Returns {"problem", "findings", "caveats"} (+ "unsettled": reasons, when the
-    video can't be judged yet: then no problem is named)."""
+    """row: record + {"kpis": {...}}. Returns {"problem", "findings", "caveats"} (+ "unsettled": why the numbers may
+    still change or are thin, see unsettled(); the diagnosis is still made: few views after days IS the result)."""
     econ = econ or {}
-    why = unsettled(row, now)
-    if why:
-        return {"problem": None, "findings": [], "unsettled": [r for _, r in why],
-                "caveats": caveats(row, meds, econ)}
     kind = row.get("kind") or "organic"
     wkey = "organic" if kind == "organic" else (goal if goal in WEIGHTS else "sales")
     weights = WEIGHTS[wkey]
@@ -305,7 +301,11 @@ def diagnose(row, meds, econ=None, goal="sales", fatigue_info=None, now=None):
             f"({f['from']} … {f['to']})")
 
     found.sort(key=lambda x: -x["score"])
-    return {"problem": found[0] if found else None, "findings": found, "caveats": caveats(row, meds, econ)}
+    out = {"problem": found[0] if found else None, "findings": found, "caveats": caveats(row, meds, econ)}
+    why = unsettled(row, now)
+    if why:
+        out["unsettled"] = [r for _, r in why]
+    return out
 
 
 SETTLE_HOURS = 48      # platforms keep distributing (and counting) a reel for a day or two
@@ -325,7 +325,8 @@ def _published(row):
 
 
 def unsettled(row, now=None):
-    """Why this organic video can't be judged yet: [(code, reason)], empty when it can.
+    """Why this organic video's verdict may still change or rests on few people: [(code, reason)], empty when not.
+    It's still graded (shown with ⏳): low views after days is a result, not a reason to hide the numbers.
 
     young     posted under SETTLE_HOURS ago
     flat      the retention curve is 100% from start to end (nobody left): a handful of plays, not an audience
@@ -354,7 +355,8 @@ def unsettled(row, now=None):
                                 "the watch-time numbers aren't settled."))
     v = row.get("views")
     if v is not None and v < MIN_VIEWS:
-        out.append(("few", f"Only {v:,} views: too few for any rate to mean something (need {MIN_VIEWS}+)."))
+        out.append(("few", f"Only {v:,} views: the low reach is the result; the rates (retention, engagement) rest on "
+                             f"too few people to read much into (under {MIN_VIEWS})."))
     return out
 
 
@@ -401,18 +403,23 @@ def _test(name, row, meds, kids, cost=False):
             "basis": "no data (or fewer than 3 comparable videos)"}
 
 
+RANK = {"fail": 0, "warn": 1, "pass": 2}
+
+
+def _attention(row, meds):
+    """The worse of hook rate and reach: a perfect hook on 3 views didn't stop anyone from scrolling."""
+    hook, reach = _test("Attention", row, meds, ATTN), _test("Attention", row, meds, REACH)
+    got = [t for t in (hook, reach) if t["status"] != "n/a"]
+    return min(got, key=lambda t: RANK[t["status"]]) if got else hook
+
+
 def five_tests(row, meds, econ=None, goal="sales", now=None):
-    """Attention, Retention, Engagement, Action, Business impact: pass / warn / fail vs the account's medians
-    ('early' for every test while the video can't be judged yet, see unsettled)."""
+    """Attention, Retention, Engagement, Action, Business impact: pass / warn / fail vs the account's medians.
+    Always graded; while the numbers may still change or are thin (see unsettled) each test is marked tentative."""
     econ = econ or {}
-    why = unsettled(row, now)
-    if why:
-        basis = "too early to judge: " + why[0][1]
-        return [{"test": n, "status": "early", "metric": None, "value": None, "benchmark": None, "basis": basis}
-                for n in ("Attention", "Retention", "Engagement", "Action", "Business impact")]
     paid = row.get("kind") == "paid"
     out = [
-        _test("Attention", row, meds, ATTN + REACH),
+        _attention(row, meds),
         _test("Retention", row, meds, RET),
         _test("Engagement", row, meds, ENG),
         _test("Action", row, meds, CTR if paid else ["follower_conversion", "profile_visit_rate", "ctr"]),
@@ -444,6 +451,11 @@ def five_tests(row, meds, econ=None, goal="sales", now=None):
         if biz["metric"] == "follower_conversion":
             biz["basis"] += " (follows as the organic business signal)"
     out.append(biz)
+    why = unsettled(row, now)
+    if why:
+        for t in out:
+            t["tentative"] = True
+            t["basis"] += " · may change: " + why[0][1]
     return out
 
 

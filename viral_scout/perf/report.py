@@ -1,7 +1,7 @@
 """Markdown report for own performance: <output_dir>/<date>-performance.md (Obsidian-friendly)."""
 from . import kpis as K
 
-ICON = {"pass": "✅", "warn": "⚠️", "fail": "❌", "n/a": "·", "early": "⏳"}
+ICON = {"pass": "✅", "warn": "⚠️", "fail": "❌", "n/a": "·"}
 PLATFORM = {"youtube": "YouTube", "instagram": "Instagram", "facebook": "Meta", "tiktok": "TikTok"}
 
 
@@ -122,12 +122,13 @@ def markdown(data):
 
     if rows:
         L += ["## The 5 tests", "", "Each video against your own medians: ✅ at or above · ⚠️ within 25% below · ❌ more "
-              "than 25% below (costs: the other way round) · · not measurable · ⏳ too early to judge.", "",
+              "than 25% below (costs: the other way round) · · not measurable · ⏳ may still change (new or very few views).", "",
               "| Video | Kind | Attention | Retention | Engagement | Action | Business impact |", "|---|---|---|---|---|---|---|"]
         for r in rows:
             cells = []
             for t in r["tests"]:
-                cells.append(ICON[t["status"]] + (f" {fmt(t['metric'], t['value'])}" if t["metric"] else ""))
+                cells.append(ICON[t["status"]] + (" ⏳" if t.get("tentative") else "")
+                             + (f" {fmt(t['metric'], t['value'])}" if t["metric"] else ""))
             L.append(f"| {_name(r, 40)} | {r['kind']} | " + " | ".join(cells) + " |")
         L.append("")
 
@@ -148,8 +149,8 @@ def markdown(data):
                      + (f" · {r['duration']:.0f} s" if r.get("duration") else "") + "*")
             L.append("")
             if d.get("unsettled"):
-                L.append("**Too early to judge.** " + " ".join(d["unsettled"]))
-            elif d["problem"]:
+                L += ["⏳ *May still change:* " + " ".join(d["unsettled"]), ""]
+            if d["problem"]:
                 p = d["problem"]
                 L += [f"**Biggest problem: {p['title']}**. {p['evidence']}", "", "Investigate:"]
                 L += [f"- {x}" for x in p["investigate"]]

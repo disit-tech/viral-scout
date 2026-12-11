@@ -374,18 +374,18 @@ def test_young_or_placeholder_reels_get_no_verdict_and_stay_out_of_medians():
     young = _fb("y", 2, 1.084, [1.0] * 11, published="2026-12-10T03:12:43+0000")
     rows, meds, _ = analyze(old + [young], {}, "leads", now=now)
     y = next(r for r in rows if r["id"] == "y")
-    assert {t["status"] for t in y["tests"]} == {"early"}
-    assert y["diagnosis"]["problem"] is None
+    assert all(t["tentative"] for t in y["tests"]) and y["tests"][0]["status"] == "fail"   # graded, marked
+    assert y["diagnosis"]["problem"]["rule"] == "low_reach"            # 2 views IS the finding
     why = " ".join(y["diagnosis"]["unsettled"])
     assert "Posted 9 h ago" in why and "flat 100%" in why and "108%" in why and "Only 2 views" in why
     assert meds["organic"]["all"]["views"] == 81                     # the half-counted reel isn't in the median
     o = next(r for r in rows if r["id"] == "o0")
-    assert "unsettled" not in o["diagnosis"] and o["tests"][0]["status"] != "early"
+    assert "unsettled" not in o["diagnosis"] and not any(t.get("tentative") for t in o["tests"])
     # an old reel that simply got few views: no verdict, but it still counts toward the medians
     few = _fb("f", 20, 0.15, drop)
     rows, meds, _ = analyze(old + [few], {}, "leads", now=now)
     f = next(r for r in rows if r["id"] == "f")
-    assert f["tests"][0]["status"] == "early" and meds["organic"]["n"]["views"] == 4
+    assert f["tests"][0]["status"] == "fail" and f["tests"][0]["tentative"] and meds["organic"]["n"]["views"] == 4
     # paid records are never held back by these rules (their own 1,000-impression rule lives in the dashboard)
     assert D.unsettled(paid("p", views=2, published="2026-12-10T12:00:00+0000"), now) == []
 

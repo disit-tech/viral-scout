@@ -18,7 +18,6 @@ const STATUS: Record<Test["status"], { icon: string; cls: string; word: string }
   warn: { icon: "!", cls: "border-viral/50 text-viral", word: "warn" },
   fail: { icon: "✕", cls: "border-mega/60 text-mega", word: "fail" },
   "n/a": { icon: "·", cls: "border-line text-muted", word: "n/a" },
-  early: { icon: "⏳", cls: "border-line text-muted", word: "early" },
 };
 const ROW_KPIS: Record<Kind, string[]> = {
   organic: ["views", "hook_rate", "avg_watch_time", "avg_pct_viewed", "completion_rate", "engagement_rate", "share_rate", "save_rate", "follower_conversion"],
@@ -253,7 +252,7 @@ function RecordCard({ r, defs }: { r: PerfRecord; defs: Map<string, KpiDef> }) {
             <div key={t.test} className={`rounded-lg border px-1.5 py-1 text-center ${s.cls}`}
               title={t.metric ? `${defs.get(t.metric)?.label ?? t.metric}: ${fmtKpi(unit, t.value)} vs ${fmtKpi(unit, t.benchmark)} (${t.basis})` : t.basis}>
               <div className="text-[10px] uppercase tracking-wide">{t.test === "Business impact" ? "Business" : t.test}</div>
-              <div className="text-xs font-semibold"><span aria-hidden>{s.icon}</span> {s.word}</div>
+              <div className="text-xs font-semibold"><span aria-hidden>{s.icon}</span> {s.word}{t.tentative && <span title="may still change" aria-label="may still change"> ⏳</span>}</div>
               {t.metric && <div className="truncate text-[10px] text-muted">{fmtKpi(unit, t.value)}</div>}
             </div>
           );
@@ -289,13 +288,14 @@ function RecordCard({ r, defs }: { r: PerfRecord; defs: Map<string, KpiDef> }) {
       )}
 
       <div className="mt-3 rounded-xl bg-panel-2 p-3 text-sm">
-        {unsettled.length ? (
-          <div className="text-xs"><span className="font-semibold text-muted">Too early to judge:</span>
-            <ul className="mt-1 list-disc space-y-0.5 pl-5 text-muted">{unsettled.map((u) => <li key={u}>{u}</li>)}</ul></div>
-        ) : early ? (
-          <div className="text-xs"><span className="font-semibold text-muted">Too early to judge:</span> <span className="text-muted">
-            {(r.impressions ?? 0).toLocaleString("en-US")} impressions. Rates swing a lot under about 1,000, so there is no verdict yet.</span></div>
-        ) : p ? (
+        {(unsettled.length > 0 || early) && (
+          <div className="mb-2 text-xs text-muted"><span className="font-semibold">⏳ May still change:</span>
+            <ul className="mt-1 list-disc space-y-0.5 pl-5">
+              {unsettled.map((u) => <li key={u}>{u}</li>)}
+              {early && <li>{(r.impressions ?? 0).toLocaleString("en-US")} impressions: rates swing a lot under about 1,000.</li>}
+            </ul></div>
+        )}
+        {p ? (
           <>
             <div className="font-semibold"><span className="text-mega">Biggest problem:</span> {p.title}</div>
             <div className="text-xs text-muted">{p.evidence}</div>

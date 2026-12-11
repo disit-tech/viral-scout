@@ -247,13 +247,13 @@ Per video, against your medians: ✅ at or above, ⚠️ within 25% below, ❌ m
 
 | Test | Measured by (first available) |
 |---|---|
-| Attention | hook rate → 2-s / 6-s view rate → views / reach / impressions |
+| Attention | the worse of: hook rate → 2-s / 6-s view rate, and views / reach / impressions (a perfect hook on 3 views still fails) |
 | Retention | avg % viewed → completion → 50% rate → ThruPlay rate → avg watch time (length band) |
 | Engagement | engagement rate → share rate → save rate |
 | Action | paid: link CTR → CTR. Organic: follower conversion → profile visit rate → CTR |
 | Business impact | paid: contribution margin > 0 → CPA (CPL for lead-gen) vs your target/max → ROAS vs break-even (+20% to pass) → CPA vs median. Organic: CVR → follower conversion |
 
-⏳ **Too early to judge** (organic): every test says `early` and no problem is named while a video is under 48 h old, has fewer than 50 views, has a flat 100% retention curve (a handful of plays), or (Facebook) shows an average watch time longer than the video with no rewatching in the curve. The young, flat and over-long ones also stay out of the medians, so one half-counted reel can't move everyone's benchmark; old videos with few views still count toward them. While something posted in the last 3 days is settling, the autopost job pulls the numbers a second time from 19:00.
+⏳ **May still change** (organic): every video is always graded and its numbers always shown, but the grades carry ⏳ and the card says why while a video is under 48 h old, has fewer than 50 views (low reach is then the result itself: Attention fails), has a flat 100% retention curve (a handful of plays), or (Facebook) shows an average watch time longer than the video with no rewatching in the curve. The young, flat and over-long ones also stay out of the medians, so one half-counted reel can't move everyone's benchmark; old videos with few views still count toward them. While something posted in the last 3 days is settling, the autopost job pulls the numbers a second time from 19:00.
 
 Facebook reels: the Graph API's retention graph counts only viewers who passed 3 s, and it has no 3-second views. viral-scout estimates the share past 3 s from the average watch time (within ~1 point of the app on the reel we checked), rescales the curve to all plays so it matches the app's, and uses that share as the hook rate (a proxy, like Instagram's and YouTube's).
 
