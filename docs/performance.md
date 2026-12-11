@@ -255,7 +255,7 @@ Per video, against your medians: ✅ at or above, ⚠️ within 25% below, ❌ m
 
 ⏳ **Too early to judge** (organic): every test says `early` and no problem is named while a video is under 48 h old, has fewer than 50 views, has a flat 100% retention curve (a handful of plays), or (Facebook) shows an average watch time longer than the video with no rewatching in the curve. The young, flat and over-long ones also stay out of the medians, so one half-counted reel can't move everyone's benchmark; old videos with few views still count toward them. While something posted in the last 3 days is settling, the autopost job pulls the numbers a second time from 19:00.
 
-Facebook reels: the Graph API has no 3-second views, and its retention graph isn't the curve the app shows (100% for the first seconds), so there is no hook rate for them; Attention falls back to views.
+Facebook reels: the Graph API's retention graph counts only viewers who passed 3 s, and it has no 3-second views. viral-scout estimates the share past 3 s from the average watch time (within ~1 point of the app on the reel we checked), rescales the curve to all plays so it matches the app's, and uses that share as the hook rate (a proxy, like Instagram's and YouTube's).
 
 ### Organic vs paid priorities
 

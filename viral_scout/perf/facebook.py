@@ -13,9 +13,11 @@ length, likes, comments and shares, and the record says what's missing.
 Reels metrics (checked Nov 2026, Graph API v26): blue_reels_play_count (plays started), fb_reels_replay_count,
 post_video_avg_time_watched (ms), post_video_view_time (ms total), post_video_followers (follows from it),
 post_video_retention_graph (share of viewers still watching at each point, 0–1).
-Not available for reels (checked Dec 2026): 3-second views (post_video_views errors out), so no hook rate; and the
-retention graph isn't the curve Facebook shows in the app (it stays at 100% for the first seconds while the app shows
-half the viewers gone at 0:01), so don't read a hook rate off it either.
+The retention graph is NOT the app's curve: it's the share of 3-SECOND VIEWERS still watching (so it sits at 100% for
+the first 3 s). Checked Dec 2026 against the app on one reel: graph × the app's 3-s share (16%) matched the app's curve
+within ~1 point at every second. The API gives no 3-second views for reels (post_video_views errors out), so
+past_3s() estimates that share from the average watch time, and to_plays() rescales the graph to "% of all plays",
+the curve the app shows (estimate: 16.9% vs the app's 16% on that reel).
 """
 import os
 
@@ -63,6 +65,27 @@ def retention(graph):
     pts = sorted((int(k), v) for k, v in graph.items() if str(k).isdigit() and isinstance(v, (int, float)))
     n = pts[-1][0] or 1
     return [[round(i / n, 4), float(v), None] for i, v in pts]
+
+
+SHORT_WATCH = 1.0      # seconds a viewer who leaves before 3 s watches on average (the app shows most go by 0:01)
+
+
+def past_3s(curve, duration, avg_watch):
+    """Share of plays (0–1) still watching at 3 s, from the average watch time and the 3-second viewers' curve:
+    avg = (1 − p) × SHORT_WATCH + p × (seconds the curve's viewers watch). None when it can't be worked out."""
+    if not curve or not duration or avg_watch is None or duration < 6:
+        return None
+    area = sum((x1 - x0) * duration * (y0 + y1) / 2 for (x0, y0, _), (x1, y1, _) in zip(curve, curve[1:]))
+    if area <= SHORT_WATCH:
+        return None
+    return max(0.0, min(1.0, (avg_watch - SHORT_WATCH) / (area - SHORT_WATCH)))
+
+
+def to_plays(curve, duration, p):
+    """The 3-second viewers' curve → % of all plays, like the app: a straight line from 100% to p over the first 3 s
+    (the API says nothing about those seconds), then p × the graph."""
+    cut = 3 / duration
+    return [[x, round(1 - (1 - p) * x / cut, 4) if x < cut else round(p * y, 4), rel] for x, y, rel in curve]
 
 
 def reels(limit, errors):
@@ -127,11 +150,18 @@ def pull(cfg, errors):
                   url=("https://www.facebook.com" + link) if link.startswith("/") else link,
                   thumbnail=v.get("picture"), published=v.get("created_time"))
         ms = lambda k: vals[k] / 1000 if isinstance(vals.get(k), (int, float)) else None     # ms → s
+        curve, avg = retention(vals.get("post_video_retention_graph")), ms("post_video_avg_time_watched")
+        p = past_3s(curve, v.get("length"), avg)
+        if p is not None:
+            curve = to_plays(curve, v["length"], p)
         r.update(duration=v.get("length"), views=vals.get("blue_reels_play_count"), reach=counts.get("reach"),
                  likes=counts.get("likes"), comments=counts.get("comments"), shares=counts.get("shares"),
-                 follows=vals.get("post_video_followers"), avg_watch_time=ms("post_video_avg_time_watched"),
-                 total_watch_time=ms("post_video_view_time"),
-                 retention=retention(vals.get("post_video_retention_graph")), view_definition=VIEWS)
+                 follows=vals.get("post_video_followers"), avg_watch_time=avg,
+                 total_watch_time=ms("post_video_view_time"), retention=curve,
+                 past_3s_est=round(p * 100, 1) if p is not None else None, view_definition=VIEWS)
+        if p is not None:
+            r["notes"].append(f"Retention: Meta's API curve counts only viewers past 3 s; it's rescaled to all plays "
+                              f"with an estimated {p * 100:.0f}% past 3 s (from the avg watch time), like the app's curve.")
         if no_insights:
             r["notes"].append("No views, watch time, reach or retention: the Meta sign-in lacks read_insights "
                               "(add it to the login configuration, then `publish <profile> connect meta` again).")

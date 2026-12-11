@@ -36,6 +36,7 @@ FIELDS = {
     "engaged_views": "YouTube engagedViews",
     "skip_rate_given": "Instagram reels_skip_rate, % of plays skipped in the first 3 s",
     "stayed_pct_given": "YouTube Studio 'Stayed to watch' % for Shorts (vs swiped away)",
+    "past_3s_est": "Facebook reels: estimated % of plays still watching at 3 s (from avg watch time and the curve)",
     # B. retention
     "p25": "plays reaching 25% of the length", "p50": "plays reaching 50%", "p75": "plays reaching 75%",
     "p100": "plays reaching 100% (completed)",

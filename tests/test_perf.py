@@ -390,6 +390,27 @@ def test_young_or_placeholder_reels_get_no_verdict_and_stay_out_of_medians():
     assert D.unsettled(paid("p", views=2, published="2026-12-10T12:00:00+0000"), now) == []
 
 
+def test_facebook_curve_rescaled_from_3s_viewers_to_all_plays():
+    from viral_scout.perf import facebook as F
+    # The real reel (Dec 2026): API graph of 3-s viewers, 31.6 s, avg 3.6 s. The app showed 16% at 3 s, 9% at 6 s.
+    g = {str(i): v for i, v in enumerate([1.0] * 4 + [0.92, 0.77] + [0.54] * 9 + [0.46] * 6 + [0.39] * 3
+                                         + [0.31] * 6 + [0.28] * 4 + [0.23] * 2)}
+    curve = F.retention(g)
+    p = F.past_3s(curve, 31.6, 3.6)
+    assert 0.15 <= p <= 0.18                                          # the app: 16%
+    plays = F.to_plays(curve, 31.6, p)
+    assert plays[0][1] == 1.0
+    end = plays[-1][1] * 100
+    assert 3 <= end <= 5                                               # the app: ~4% at the end
+    six = next(y for x, y, _ in plays if x * 31.6 >= 6) * 100
+    assert 7 <= six <= 11                                              # the app: 9% at 6 s
+    assert F.past_3s(curve, 31.6, None) is None and F.past_3s(curve, 4, 3.0) is None
+    assert F.past_3s([[0, 1.0, None], [1, 1.0, None]], 33, 36) == 1.0   # longer than the video: capped
+    r = blank("facebook", "organic", "x", platform="facebook", duration=31.6, past_3s_est=16.9)
+    k = K.compute(r)
+    assert k["hook_rate"]["value"] == 16.9 and "estimated" in k["hook_rate"]["denominator"]
+
+
 def test_evening_pull_only_while_a_post_is_settling():
     from datetime import datetime
     from viral_scout import config

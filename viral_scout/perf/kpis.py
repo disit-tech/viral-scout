@@ -134,6 +134,8 @@ def _k_hook(r, e):
         return 100 - r["skip_rate_given"], None, None, "plays (100 − Instagram reels_skip_rate; proxy)"
     if r.get("stayed_pct_given") is not None:
         return r["stayed_pct_given"], None, None, "Shorts feed views (YouTube 'Stayed to watch'; proxy)"
+    if r.get("past_3s_est") is not None:
+        return r["past_3s_est"], None, None, "plays (Facebook: share past 3 s, estimated from avg watch time; proxy)"
     return None
 
 
@@ -277,7 +279,8 @@ KPIS = [
     ("views", "A", "Views", "count", "high", "platform view count", _k_count("views", "platform definition"),
      "definitions differ per platform"),
     ("hook_rate", "A", "Hook rate", "pct", "high", "3-second views ÷ impressions × 100", _k_hook,
-     "Instagram: 100 − skip rate; YouTube Shorts: 'Stayed to watch' (proxies, not comparable across platforms)"),
+     "Instagram: 100 − skip rate; YouTube Shorts: 'Stayed to watch'; Facebook reels: share past 3 s, estimated "
+     "(proxies, not comparable across platforms)"),
     ("view_rate_2s", "A", "2-s view rate", "pct", "high", "2-second views ÷ impressions × 100",
      _k_div("views_2s", "impressions", 100, "impressions"), "TikTok/Meta 2-s continuous"),
     ("view_rate_6s", "A", "6-s view rate", "pct", "high", "6-second views ÷ impressions × 100",
