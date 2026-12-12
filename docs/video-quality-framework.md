@@ -56,6 +56,7 @@ This is a useful pattern, not a rule. Entertainment and education run on differe
 | Resolution | pixels | at least 1080×1920 |
 | Frame rate | fps | 24 or more |
 | Audio | present, integrated loudness, true peak | about -14 LUFS (-16 to -12); peaks ≤ -1 dBTP |
+| Audio complete | holes between audio packets (a decoder fills them with silence, so loudness and the transcript still look fine) | none |
 | Black frames | at the start | under 0.2 s |
 | First visual change | first visual change: a hard cut, a dissolve or a big move (the frame compared with 0.5 s earlier) | within 3 s |
 | Pacing | average time between visual changes | 4 s or less (heuristic) |

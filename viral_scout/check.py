@@ -97,6 +97,25 @@ def changes(path, gap=0.5, threshold=12.0, size=(36, 64)):
     return sorted(round((i + k / 2) / fps, 2) for i in peaks)
 
 
+def audio_gaps(path, min_gap=0.1):
+    """Holes in the audio stream: (start s, length s) wherever one packet ends well before the next starts.
+    Decoders fill a hole with silence, so loudness and the transcript look fine while the viewer hears dropouts
+    (a 2026-12-11 film kept 16.5 s of its 43.9 s of audio this way)."""
+    out = _run(["ffprobe", "-v", "error", "-select_streams", "a:0", "-show_entries", "packet=pts_time,duration_time",
+                "-of", "csv=p=0", str(path)])
+    gaps, end = [], None
+    for line in out.splitlines():
+        parts = line.split(",")
+        try:
+            t, d = float(parts[0]), float(parts[1])
+        except (ValueError, IndexError):
+            continue
+        if end is not None and t - end > min_gap:
+            gaps.append((round(end, 2), round(t - end, 2)))
+        end = t + d
+    return gaps
+
+
 def visual_changes(path):
     """Hard cuts plus gradual changes, merged when closer than 0.6 s."""
     out = []
@@ -161,6 +180,7 @@ def run_check(cfg, video, platform="any"):
     dur = p["duration"]
     loud = loudness(video) if p["has_audio"] else {"lufs": None, "true_peak": None}
     sil = silences(video) if p["has_audio"] else []
+    holes = audio_gaps(video) if p["has_audio"] else []
     cut = visual_changes(video)
     black = black_start(video)
     pics = frames(video, data_dir, dur)
@@ -184,6 +204,10 @@ def run_check(cfg, video, platform="any"):
     ]
     if loud["lufs"] is not None:
         lo, hi = t["lufs"]
+        missing = sum(g for _, g in holes)
+        results.append(("Audio complete", status(not holes),
+                        "no holes in the audio stream" if not holes else
+                        f"{len(holes)} holes, {missing:.1f} s of audio missing (first at {holes[0][0]:.1f} s): viewers hear dropouts; re-mux the audio"))
         results.append(("Loudness", status(lo <= loud["lufs"] <= hi, warn=lo - 4 <= loud["lufs"] <= hi + 2),
                         f"{loud['lufs']:.1f} LUFS integrated; aim for about -14 (-16 to -12)"))
     if loud["true_peak"] is not None:

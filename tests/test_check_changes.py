@@ -3,6 +3,7 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from viral_scout import check
 
@@ -27,6 +28,16 @@ class VisualChanges(unittest.TestCase):
             subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=0x406080:s=108x192:r=30:d=3",
                             "-pix_fmt", "yuv420p", str(mp4)], check=True)
             self.assertEqual(check.visual_changes(mp4), [])
+
+
+    def test_holes_in_the_audio_stream_are_found(self):
+        whole = "".join(f"{i * 0.021333:.6f},0.021333\n" for i in range(140))
+        holed = ("-0.021333,0.021333,Skip Samples\n0.000000,0.021333\n0.021333,0.021333\n"
+                 "2.090667,0.021333\n2.112000,0.021333\n")
+        with mock.patch.object(check, "_run", return_value=whole):
+            self.assertEqual(check.audio_gaps("x.mp4"), [])
+        with mock.patch.object(check, "_run", return_value=holed):
+            self.assertEqual(check.audio_gaps("x.mp4"), [(0.04, 2.05)])
 
 
 if __name__ == "__main__":

@@ -242,7 +242,7 @@ A film folder (`<films_dir>/<name>/`) holds:
 | `assets/voice/` | the voice; `work-words.json` from `video <profile> film words` (the voice is the clock) |
 | `labels.json` | written by the scene script: each pointer label's screen position (the 3D anchor projected through the camera) and its time window, plus the shot cuts and key word times |
 | `smooth_cuts.py` | turns every shot change in `labels.json` into a 0.5 s dissolve with a small push (the old shot drifts forward as it fades, the new one settles from a slight zoom). It blends the rendered frames into `out/smooth/`, so it takes a minute and needs no re-render. `compose.py` reads `out/smooth/` when it exists |
-| `compose.py` | puts the overlay on the Blender frames with ffmpeg: headline at frame 0, cards with their source line, labels, captions from `work-words.json`, ✓/✕ marks, the CTA, sound effects and the voice. Output: `out/<name>-film.mp4` |
+| `compose.py` | puts the overlay on the Blender frames with ffmpeg: headline at frame 0, cards with their source line, labels, captions from `work-words.json`, ✓/✕ marks, the CTA, sound effects and the voice. Output: `out/<name>-film.mp4`. It mixes the audio to `work/mix.wav` first, then muxes it with the video: mixed in the same ffmpeg run as the slow 1080p encode, most audio packets were dropped (2026-12-11, heard as dropouts). `check` flags that as "Audio complete" |
 
 How the scene script works:
 - **The voice is the clock.** It reads `work-words.json` and finds every cut and event by its word (`T("lift")`). Re-voice the film and the shots follow.
