@@ -57,15 +57,15 @@ This is a useful pattern, not a rule. Entertainment and education run on differe
 | Frame rate | fps | 24 or more |
 | Audio | present, integrated loudness, true peak | about -14 LUFS (-16 to -12); peaks ≤ -1 dBTP |
 | Black frames | at the start | under 0.2 s |
-| First visual change | first scene cut | within 3 s |
-| Pacing | average shot length | 4 s or less (heuristic) |
-| Pattern interrupts | longest single shot | 8 s or less |
+| First visual change | first visual change: a hard cut, a dissolve or a big move (the frame compared with 0.5 s earlier) | within 3 s |
+| Pacing | average time between visual changes | 4 s or less (heuristic) |
+| Pattern interrupts | longest stretch without a visual change | 8 s or less |
 | Silence in the hook | silence in the first 3 s | under 0.5 s |
 | Speech start | first words | within 1 s |
 | CTA | words in the last 5 s | present |
 | By eye | captions readable and timed, safe zones, branding, accurate claims and rights, readable on a phone | checklist |
 
-Frames (first, 1 s, 3 s, middle, last) are saved so the AI step can judge first-frame impact and on-screen text, then fill the scorecard. These targets are practical starting points, not platform rules.
+Frames (first, 1 s, 3 s, middle, last) are saved so the AI step can judge first-frame impact and on-screen text, then fill the scorecard. These targets are practical starting points, not platform rules. A visual change doesn't have to be a hard cut: dissolves and camera moves count the same, so the check never pushes a film toward jump cuts (owner, 2026-12-11: smooth transitions, not rough cuts).
 
 ## KPIs, formulas and diagnosis
 
