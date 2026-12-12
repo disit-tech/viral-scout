@@ -35,6 +35,7 @@ def resolve_dir(v: dict, d: str) -> Path:
 # (fonts, sfx and their CREDITS.md), captions.json, other scripts.
 SKIP_NAMES = {"out", "work", ".hyperframes", "snapshots", "work-words.json", "voice-check.md", "REVIEW.md",
               "POST.md", "still.png",
+              "caption.md", "labels.json", "send_direct.py", "resume_and_send.ps1", "rerender_and_send.ps1",  # 3D films: per-film
               "make_captions.py"}   # replaced by `film captions` (an unattended job can't run a film folder's Python)
 SKIP_DIRS_CONTENT = {Path("assets") / "voice"}
 

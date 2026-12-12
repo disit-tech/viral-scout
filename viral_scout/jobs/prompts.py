@@ -85,11 +85,18 @@ def profile_part(cfg, job):
     return "\n\n".join(out)
 
 
+def prompt_name(cfg, job):
+    """film with jobs.film.kind: 3d → film-3d.md (whole films in Blender)."""
+    if job == "film" and str(S.settings(cfg)["film"].get("kind", "")).lower() == "3d":
+        return "film-3d"
+    return job
+
+
 def assemble(cfg, job, now=None, done_file=""):
     if job not in S.JOBS:
         raise ValueError(f"unknown job {job!r} (jobs: {', '.join(S.JOBS)})")
     vals = values(cfg, job, now, done_file)
-    parts = [(DIR / "_header.md").read_text(encoding="utf-8"), (DIR / f"{job}.md").read_text(encoding="utf-8"),
+    parts = [(DIR / "_header.md").read_text(encoding="utf-8"), (DIR / f"{prompt_name(cfg, job)}.md").read_text(encoding="utf-8"),
              profile_part(cfg, job), (DIR / "_footer.md").read_text(encoding="utf-8")]
     return fill("\n\n".join(x.strip() for x in parts), vals) + "\n"
 

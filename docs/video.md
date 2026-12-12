@@ -231,6 +231,13 @@ The same 3D tools serve different goals, so pick one per video:
 
 **Save a reference.** `python -m viral_scout save <profile> <url> --note "GOOD REFERENCE (format): …"` stores the post in the database, tracks it and writes a swipe note. Set `format: "3D cutaway explainer"` in the note and add the tags `reference` and `format/3d-cutaway`. Then list the note under the profile's `video.formats[].references`. To study it frame by frame: `python -m yt_dlp <url>` from `$VIRAL_SCOUT_YTDLP`, `video <profile> transcribe <mp4>`, and a contact sheet (`ffmpeg -i in.mp4 -vf "fps=1/4,scale=360:-1,tile=4x2" sheet%02d.png`).
 
+**Unattended (the film job).** With `jobs.film.kind: 3d` the film job uses `viral_scout/jobs/prompts/film-3d.md`: whole films are 3D, and 2D appears only inside them as `compose.py` overlays (stats, small diagrams, source tags, check cards). A flat 2D film got 3 views and "worst reel ever" from the owner, 2026-12-12. The job builds the film and checks it with `video <p> film3d stills <dir> --frames 30,240,600` (Blender `--preview` stills in `work/stills/`). It queues the film as `⏳ rendering (3D)` and starts `video <p> film3d render <dir>`, which runs in its own process outside the job:
+1. It waits while any other Blender runs (one GPU), then renders and resumes after the last frame on disk.
+2. It runs `smooth_cuts.py` and `compose.py`, then `check`. Any ❌ line fails the chain.
+3. It writes the final transcript, sends the master with `notes send` (caption from `work/send-caption.txt`), and flips the queue row to `✅ auto`.
+
+A failure leaves the row at `⏳ rendering` and alerts the business's bot. Run `film3d render` again to resume. `film3d status <dir>` prints `work/chain.log` and the frame count. Blender's path is `VIRAL_SCOUT_BLENDER`, or the default 5.3 install.
+
 **Build it in Blender.** Blender is free and GPL; install it from blender.org, because winget's download gets a 403 from download.blender.org. The 3D is rendered there, and the text, captions and sound go on top. Browser 3D (Three.js inside a HyperFrames composition) was tried first and dropped. With box geometry and no collision it looked like an old video game, with objects passing through walls.
 
 A film folder (`<films_dir>/<name>/`) holds:

@@ -52,7 +52,7 @@ Standard token names: `INSTAGRAM_ACCESS_TOKEN`, `INSTAGRAM_USER_ID`, `FACEBOOK_P
 | `ideas` | off, 08:00 daily, `count: 5` | runs the `/studio-ideas` skill |
 | `script` | off, 08:30 daily | one script for the best approved idea, sent for ✅ |
 | `notes` | off, every 15 min | starts Claude only when a note waits |
-| `film` | off, 06:00 daily, hourly until 22:00, `max_tries: 2`, `buffer: 4` | `publish.per_day` finished films a day (one per run; markers `film-<date>.done`, `film-<date>-2.done`) |
+| `film` | off, 06:00 daily, hourly until 22:00, `max_tries: 2`, `buffer: 4` | `publish.per_day` finished films a day (one per run; markers `film-<date>.done`, `film-<date>-2.done`). `kind: 3d`: Blender films (prompt `film-3d.md`, background render via `video film3d render`, docs/video.md#3d-cutaway-films) |
 | `posts` | off, 07:00 daily | `publish.posts.per_day` text/photo posts (and challenges) for tomorrow into the posts queue |
 | `blog` | off, Monday 08:45 | one blog draft a week, sent for ✅ |
 | `owner`, `language` | "the owner", English | how prompts name and talk to the approver |

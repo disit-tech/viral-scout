@@ -10,6 +10,7 @@
   video <profile> voice <ref.wav|profile> <out.wav> <text|script.md|file.txt> [--cfg 0.5 0.3] [--exaggeration 0.5]
   video <profile> film new <name> --from <reference film>   a new film folder seeded from a reference film
   video <profile> film words|captions|check|render <film dir> ...
+  video <profile> film3d stills <dir> --frames 30,240 | render <dir> | status <dir>   3D (Blender) films: previews, the background render chain
   video <profile> still --top a.png --bottom b.png --top-text ... --bottom-text ... --out still.png [--source ...]
 Missing optional tools exit with code 3 and a message saying how to install them.
 """
@@ -92,6 +93,13 @@ def _parser() -> argparse.ArgumentParser:
     fr.add_argument("dir")
     fr.add_argument("--out")
     fr.add_argument("--quality", default="delivery", choices=["draft", "standard", "high", "delivery"])
+    f3 = sub.add_parser("film3d")
+    f3s = f3.add_subparsers(dest="f3_action", required=True)
+    f3t = f3s.add_parser("stills")
+    f3t.add_argument("dir")
+    f3t.add_argument("--frames", required=True, help="comma list of frame numbers (30 fps)")
+    for n in ("render", "chain", "status"):
+        f3s.add_parser(n).add_argument("dir")
     st = sub.add_parser("still")
     st.add_argument("--top", required=True)
     st.add_argument("--bottom", required=True)
@@ -183,6 +191,17 @@ def main(argv: list[str]) -> int:
             if a.film_action == "check":
                 return film.check(v, a.dir)
             return film.render(v, a.dir, a.out, a.quality)
+        if a.action == "film3d":
+            from . import blender3d, film
+            d = film.resolve_dir(v, a.dir)
+            if a.f3_action == "stills":
+                return blender3d.stills(d, a.frames)
+            if a.f3_action == "render":
+                return blender3d.start(profile, d)
+            if a.f3_action == "status":
+                return blender3d.status(d)
+            from .. import config
+            return blender3d.chain(config.load(profile), profile, d)
         if a.action == "still":
             from . import still
             print(still.make(v, a.top, a.bottom, a.top_text, a.bottom_text, a.out, a.source, a.brand, a.top_y, a.bottom_y))

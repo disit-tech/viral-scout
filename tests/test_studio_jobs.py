@@ -379,3 +379,18 @@ def test_job_env_makes_viral_scout_importable_from_any_cwd(monkeypatch):
     assert env["PYTHONPATH"].split(os.pathsep)[0] == str(config.ROOT)
     assert "X:/other" in env["PYTHONPATH"]
     assert env["PYTHONIOENCODING"] == "utf-8"
+
+
+class Film3dPromptTest(Base):
+    def test_kind_3d_uses_the_blender_prompt(self):
+        cfg = self.profile({"film": {"enabled": True, "kind": "3d"}})
+        self.assertEqual(prompts.prompt_name(cfg, "film"), "film-3d")
+        text = prompts.assemble(cfg, "film", datetime(2026, 12, 12, 7, 0), "x.done")
+        self.assertIn("3D in Blender", text)
+        self.assertIn("film3d render", text)
+        self.assertIn("⏳ rendering (3D)", text)
+
+    def test_default_film_prompt_unchanged(self):
+        cfg = self.profile({"film": {"enabled": True}})
+        self.assertEqual(prompts.prompt_name(cfg, "film"), "film")
+        self.assertNotIn("film3d", prompts.assemble(cfg, "film", datetime(2026, 12, 12, 7, 0), "x.done"))
