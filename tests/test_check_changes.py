@@ -42,3 +42,11 @@ class VisualChanges(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_long_closing_line_counts_as_the_cta():
+    from viral_scout.transcripts import split
+    segs = [(0.0, "Your fan might blow steam into the attic."), (30.0, "Ask one thing."),
+            (34.5, "Remodeling your bathroom? Get a free in-home estimate at our site.")]
+    assert "free in-home estimate" in split(segs, 40.7)["cta"]
+    assert split([(0.0, "a"), (10.0, "b")], 40.0)["cta"] == ""     # silence at the end stays a warning

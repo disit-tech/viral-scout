@@ -28,6 +28,8 @@ def split(segments, duration=None):
     hook = _clean(" ".join(x for t, x in segments if t < HOOK_SECONDS)) or _clean(segments[0][1])
     end = duration or segments[-1][0] + 2
     cta = _clean(" ".join(x for t, x in segments if t >= end - CTA_SECONDS)) if end > 2 * CTA_SECONDS else ""
+    if not cta and end > 2 * CTA_SECONDS and end - segments[-1][0] <= 3 * CTA_SECONDS:
+        cta = _clean(segments[-1][1])    # one long closing line that starts before the last 5 s still is the ending
     words = hook.split()
     if len(words) > HOOK_MAX_WORDS:
         hook = " ".join(words[:HOOK_MAX_WORDS]) + "…"
