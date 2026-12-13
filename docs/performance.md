@@ -59,6 +59,28 @@ This is Google's installed-app flow with a loopback redirect and PKCE. The old c
 
 All keys appear on the dashboard's **Setup** page with a live test.
 
+## Account stats (each platform's own dashboard numbers)
+
+Every `perf <profile>` run (the daily perf task included) also pulls the account-level numbers per day, the ones each
+platform's own dashboard shows, into `perf_daily` in the profile's sqlite (90 days, `perf.account_days`):
+
+| Platform | Numbers per day | API |
+|---|---|---|
+| Facebook | Views (the Professional dashboard's "Views", `page_media_view`), split organic / from ads, unique viewers, 3-second video views (organic / paid), 30-s views, watch time, engagements, follows, unfollows, page visits, posts (all of the Page's posts), followers | Page insights (`read_insights`) + `published_posts` |
+| Instagram | views, reach, likes, comments, shares, profile visits, follows, posts, followers | account insights (last 30 days) |
+| YouTube | views, watch time, average view, subscribers gained/lost, likes, comments, shares | Analytics `dimensions=day` |
+| Threads | views, followers | `threads_insights` |
+| Ours | films and text posts the posting job put out, per platform | `published.jsonl` |
+
+TikTok (drafts finished by hand) and LinkedIn (Community Management API not approved yet) have no organic account API:
+they are listed as skipped; import a TikTok Studio export with `perf import`.
+
+The report gets an **Accounts** section (findings, 30 days vs the 30 before, the last 15 days day by day), the
+dashboard's Video performance page shows it with views per day (organic vs from ads) over the posts of each day, and
+the MCP `perf_results` returns it as `accounts`. Findings it states when the data allows: the views trend, the share
+from ads, the share of views that lasted 3 s, watch time per view, and organic views per post on 1-post days vs days
+with 2+ posts.
+
 ## CSV column mappings
 
 Headers are matched case-insensitively, after removing a trailing currency code like `(USD)` or `(EUR)`. Unknown columns are ignored and listed. `Total` rows are skipped. Exports broken down by day (`Day`, `By Day`, `Date`) are summed into one record per ad, and the daily rows feed the fatigue check. The table lives in code at `viral_scout/perf/csvimport.py` (`COLUMNS`).

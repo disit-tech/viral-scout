@@ -314,7 +314,9 @@ def perf_run(profile: str, pull: bool = True) -> dict:
 @mcp.tool()
 def perf_results(profile: str, kind: str = "all", limit: int = 20) -> dict:
     """Latest own-performance results: per video/ad KPIs and 5-test statuses, account KPIs, medians, unit
-    economics, skipped sources. kind: all | organic | paid."""
+    economics, skipped sources, and `accounts`: each platform's own account numbers per day (Facebook dashboard views
+    split organic/ads, 3-s views, watch time, follows, posts; YouTube, Instagram, Threads) with findings.
+    kind: all | organic | paid."""
     d = _perf(profile)
     rows = [r for r in d["records"] if kind == "all" or r["kind"] == kind]
     rows.sort(key=lambda r: -((r.get("spend") or 0) * 1000 + (r.get("views") or 0)))
@@ -323,6 +325,8 @@ def perf_results(profile: str, kind: str = "all", limit: int = 20) -> dict:
     return {"profile": profile, "date": d["date"], "goal": d["goal"], "account": acc,
             "unit_economics": {k: v["value"] for k, v in d["unit_economics"].items()},
             "records": [_perf_brief(r) for r in rows[:max(1, min(limit, 100))]],
+            "accounts": {p: {"last_30_days": v["last"], "previous_30_days": v["prev"], "findings": v["signals"],
+                             "daily": v["daily"][-30:]} for p, v in (d.get("account_daily") or {}).items()},
             "skipped_sources": d["sources"]["skipped"], "errors": d["sources"]["errors"][:10]}
 
 

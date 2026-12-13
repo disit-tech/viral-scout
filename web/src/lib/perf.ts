@@ -45,6 +45,9 @@ export type PerfRecord = {
   link_clicks?: number | null; landing_page_views?: number | null; leads?: number | null; purchases?: number | null;
 };
 
+export type AccountDay = { date: string } & Record<string, number | string | undefined | null>;
+export type AccountDaily = Record<string, { daily: AccountDay[]; last: Record<string, number>; prev: Record<string, number>; signals: string[] }>;
+
 export type Perf = {
   name: string;
   date: string;
@@ -60,6 +63,7 @@ export type Perf = {
   kpi_defs: KpiDef[];
   groups: Record<string, string>;
   platform_differences: [string, string][];
+  account_daily?: AccountDaily;
 };
 
 export async function loadPerf(name: string): Promise<Perf | null> {

@@ -82,6 +82,8 @@ def markdown(data):
                  f"`python -m viral_scout perf import {data['name']} file.csv --source meta|tiktok|youtube|generic`")
     L.append("")
 
+    L += account_section(data.get("account_daily") or {})
+
     if data["unit_economics"]:
         L += ["## Unit economics (from the profile)", "", "| Limit | Value | Formula | Note |", "|---|---|---|---|"]
         for k, v in data["unit_economics"].items():
@@ -191,3 +193,33 @@ def markdown(data):
     if s["errors"]:
         L += ["## Errors", ""] + [f"- {x}" for x in s["errors"][:30]] + [""]
     return "\n".join(L)
+
+
+ACC_COLS = [("views", "Views"), ("views_organic", "Organic"), ("views_paid", "From ads"), ("video_views_3s", "3-s views"),
+            ("watch_time_s", "Watch (s)"), ("engagements", "Engagements"), ("follows", "Follows"), ("posts", "Posts"),
+            ("our_films", "Our films"), ("our_posts", "Our posts")]
+
+
+def account_section(acc):
+    """Each platform's account numbers (what its own dashboard shows), last 30 days vs the 30 before, the findings,
+    and the last 14 days day by day."""
+    from .account import LABELS
+    L = []
+    plats = {p: v for p, v in acc.items() if any(k not in ("our_films", "our_posts") for k in v["last"])}
+    if not plats:
+        return L
+    L += ["## Accounts (each platform's own numbers, last 30 days)", ""]
+    for plat, v in plats.items():
+        L += [f"### {plat.capitalize()}", ""]
+        for x in v["signals"]:
+            L.append(f"- {x}")
+        L += ["", "| Metric | Last 30 days | 30 days before |", "|---|---|---|"]
+        for k, val in v["last"].items():
+            pv = v["prev"].get(k)
+            L.append(f"| {LABELS.get(k, k)} | {val:,.0f} | {'' if pv is None else f'{pv:,.0f}'} |")
+        cols = [(k, h) for k, h in ACC_COLS if any(d.get(k) is not None for d in v["daily"])]
+        L += ["", "| Day | " + " | ".join(h for _, h in cols) + " |", "|---|" + "---|" * len(cols)]
+        for d in v["daily"][-15:]:
+            L.append(f"| {d['date']} | " + " | ".join("" if d.get(k) is None else f"{d[k]:,.0f}" for k, _ in cols) + " |")
+        L.append("")
+    return L

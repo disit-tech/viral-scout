@@ -333,7 +333,9 @@ def test_cli_without_keys_lists_skipped_sources():
         ex.WEB_DATA = Path(tmp) / "web"
         try:
             data, (md, js) = build(cfg)
-            assert len(data["sources"]["skipped"]) == 5
+            sk = data["sources"]["skipped"]
+            assert len([x for x in sk if not any(w in x for w in ("account stats", "page stats", "channel stats"))]) == 5
+            assert any(x.startswith("Facebook account stats") for x in sk)          # account stats say what's missing too
             text = Path(md).read_text(encoding="utf-8")
             assert "## Skipped sources" in text and "META_ADS_TOKEN" in text and "perf auth youtube" in text
             import_csv(cfg, str(FIX / "meta_ads_export.csv"), "meta")

@@ -1,5 +1,6 @@
 "use client";
 
+import AccountStats from "./AccountStats";
 import RunButton from "@/components/RunButton";
 import PerfImport from "./PerfImport";
 import { useMemo, useState } from "react";
@@ -61,6 +62,8 @@ export default function PerformanceView({ perf, local, fixed }: { perf: Perf; lo
 
       {!perf.records.length && local && <SetupNeeds profile={perf.name} sections={["performance"]} title="Your performance needs" />}
       {!perf.records.length && <EmptyState name={perf.name} local={local} />}
+
+      {kind !== "paid" && <AccountStats acc={perf.account_daily} />}
 
       {acc && kind !== "paid" && (
         <section>

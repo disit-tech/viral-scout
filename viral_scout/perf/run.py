@@ -162,6 +162,14 @@ def build(cfg, do_pull=True, quiet=False):
     errors, skipped = [], []
     store = PerfStore(cfg["db"])
     pulled = pull(cfg, store, errors, skipped, quiet) if do_pull else {}
+    from . import account as acct
+    skipped_acc = {}
+    if do_pull:                                       # account-level daily numbers (what each platform's dashboard shows)
+        try:
+            got = acct.pull(cfg, errors, skipped, int((cfg.get("perf") or {}).get("account_days", 90)))
+            skipped_acc = got
+        except Exception as err:                      # never fail the run over the account stats
+            errors.append(f"account stats: {type(err).__name__}: {err}")
     if not do_pull:
         skipped.append("API sources: not pulled this time (import only); their last pulled data is reused.")
     p, econ, goal = settings(cfg)
@@ -177,9 +185,9 @@ def build(cfg, do_pull=True, quiet=False):
     data = {
         "name": cfg["name"], "date": now.isoformat(timespec="seconds"), "goal": goal, "days": p.get("days", 28),
         "economics": econ, "unit_economics": K.unit_economics(econ),
-        "sources": {"pulled": pulled, "skipped": skipped, "errors": errors,
+        "sources": {"pulled": pulled, "account_days": skipped_acc, "skipped": skipped, "errors": errors,
                     "stored": {s: {"records": n, "updated": u} for s, (n, u) in srcs.items()}},
-        "records": rows, "medians": meds, "account": account, "priorities": D.priorities(goal),
+        "records": rows, "medians": meds, "account": account, "account_daily": acct.summary(cfg["db"], 30), "priorities": D.priorities(goal),
         "kpi_defs": K.definitions(), "groups": K.GROUPS, "platform_differences": K.PLATFORM_DIFFERENCES,
         "usage": usage.snapshot(),
     }
