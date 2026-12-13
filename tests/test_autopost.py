@@ -131,6 +131,30 @@ class AutopostTest(Base):
         auto.run(cfg, now=datetime(2026, 11, 18, 18, 31), run_node=node, replier=lambda c, dry: [])
         self.assertEqual(len(node.calls), 2)
 
+    def test_per_day_is_a_hard_cap_per_calendar_day(self):
+        cfg = self.profile({"approval": "auto", "per_day": 1})      # owner 2026-12-12: max 1 video per day
+        self.queue.write_text(self.queue.read_text(encoding="utf-8").replace("| 2026-11-18 | B", "| 2026-11-17 | B"),
+                              encoding="utf-8")                     # B is a day late (catch-up), A is today's film
+        node = FakeNode(cfg)
+        auto.run(cfg, now=datetime(2026, 11, 18, 12, 5), run_node=node, replier=lambda c, dry: [])
+        self.assertEqual(len(node.calls), 1)
+        out = auto.run(cfg, now=datetime(2026, 11, 18, 12, 35), run_node=node, replier=lambda c, dry: [])
+        self.assertEqual(len(node.calls), 1)                         # the second film waits: one already went out today
+        self.assertIn("already posted today", out)
+        self.assertEqual(auto.films_posted_on(cfg, core.settings(cfg), datetime(2026, 11, 18).date()), {"a-film.mp4"})
+
+    def test_pause_until_posts_nothing(self):
+        cfg = self.profile({"approval": "auto", "pause_until": "2026-11-20"})
+        node = FakeNode(cfg)
+        out = auto.run(cfg, now=datetime(2026, 11, 18, 19, 0), run_node=node, replier=lambda c, dry: [])
+        self.assertEqual(node.calls, [])
+        self.assertIn("paused: nothing posts before 2026-11-20", out)
+        cfg = self.profile({"approval": "auto", "pause_until": "2026-11-18"})
+        auto.run(cfg, now=datetime(2026, 11, 18, 19, 0), run_node=node, replier=lambda c, dry: [])
+        self.assertEqual(len(node.calls), 1)                         # the break is over on its date
+        cfg = self.profile({"pause_until": "2026-11-21"})
+        self.assertEqual(core.free_dates(cfg, datetime(2026, 11, 19).date(), 3), ["2026-11-21"])
+
     def test_stopped_and_future_rows_wait(self):
         cfg = self.profile()
         self.queue.write_text(self.queue.read_text(encoding="utf-8").replace("✅ auto", "🛑 stopped by Alex"), encoding="utf-8")

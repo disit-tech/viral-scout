@@ -81,6 +81,41 @@ def set_status(path, match, status):
     p.write_text("\n".join(lines), encoding="utf-8")
 
 
+def films_posted_on(cfg, s, day):
+    """Video file names posted through the API on `day` (the profile's local date): the per_day cap counts these."""
+    f = data_dir(cfg) / "published.jsonl"
+    out = set()
+    if not f.exists():
+        return out
+    try:
+        from zoneinfo import ZoneInfo
+        tz = ZoneInfo(s["timezone"])
+    except Exception:
+        tz = None
+    for line in f.read_text(encoding="utf-8").splitlines():
+        try:
+            r = json.loads(line)
+            t = datetime.fromisoformat(r["time"].replace("Z", "+00:00"))
+        except (ValueError, KeyError, TypeError):
+            continue
+        if not r.get("video") or r.get("mode") == "by_hand":
+            continue
+        if t.tzinfo and tz:
+            t = t.astimezone(tz)
+        if t.date() == day:
+            out.add(r["video"])
+    return out
+
+
+def paused(s, now):
+    """The break date when publish.pause_until is still ahead, else ''."""
+    p = str(s.get("pause_until") or "")
+    try:
+        return p if p and now.date() < date.fromisoformat(p) else ""
+    except ValueError:
+        return ""
+
+
 def due(s, rows, row, now, times, late_days):
     """None when the row should post now, else why not."""
     try:
@@ -239,10 +274,14 @@ def films(cfg, now, dry=False, run_node=None, hand_client=None):
     rows = core.read_queue(s["queue"])
     done = published(cfg)
     cap_n, sent = int(s.get("max_per_run", 1)), 0   # catch-up after the PC was off: one film per tick, not a burst
+    today = films_posted_on(cfg, s, now.date())     # publish.per_day is a hard cap per calendar day, catch-up included
     for row in rows:
         why = due(s, rows, row, now, s["times"], int(s.get("late_days", 1)))
         if not why and sent >= cap_n:
             out.append(f"film {row['date']} {row['title']}: next run (max_per_run {cap_n})")
+            continue
+        if not why and Path(row["video"]).name not in today and len(today) >= max(1, int(s["per_day"])):
+            out.append(f"film {row['date']} {row['title']}: tomorrow (publish.per_day {s['per_day']} already posted today)")
             continue
         if why:
             if why == "waiting for approval":
@@ -267,6 +306,7 @@ def films(cfg, now, dry=False, run_node=None, hand_client=None):
                 out.append(f"film {row['title']}: keys missing for {', '.join(pp['missing'])}")
                 continue
             sent += 1
+            today.add(video.name)
             if "tiktok" in pp["auto"]:
                 try:
                     out.append(f"film {row['title']} → tiktok draft: {_tiktok(cfg, row, video, cap, dry)}")
@@ -429,7 +469,11 @@ def run(cfg, now=None, dry=False, run_node=None, replier=None, alert=None):
     if not dry and not lock.acquire():
         return "busy: another autopost run is posting"
     try:
-        out = films(cfg, now, dry, run_node) + posts(cfg, now, dry, run_node) + short_day(cfg, s, now)
+        brk = paused(s, now)
+        if brk:   # publish.pause_until: a break the owner asked for; nothing posts, the rest (measure, alerts) runs
+            out = [f"paused: nothing posts before {brk} (publish.pause_until)"]
+        else:
+            out = films(cfg, now, dry, run_node) + posts(cfg, now, dry, run_node) + short_day(cfg, s, now)
         if not dry:
             out += measure(cfg, now)
         if s["challenges"].get("enabled"):

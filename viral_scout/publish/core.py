@@ -32,6 +32,9 @@ DEFAULTS = {
     "times": ["18:30", "12:00", "08:00"],
     # Post films only every N days (3 = a film day, then two days off). The film job gets only those dates as free.
     "every_days": 1,
+    # A break: nothing (films or text posts) goes out before this date (YYYY-MM-DD, profile timezone). Rows dated
+    # inside the break are skipped like missed ones, so move the ones worth keeping to a later date.
+    "pause_until": "",
     # owner: nothing is posted before the owner's ✅. auto: every finished film and post is approved when queued; the
     # owner can still stop one (🛑 in the queue row, or a 🛑 reply in the bot) until its time.
     "approval": "owner",
@@ -248,9 +251,15 @@ def free_dates(cfg, start=None, horizon=14):
     d = start or (date.today() + timedelta(days=1))
     per, gap = max(1, int(s["per_day"])), max(1, int(s.get("every_days") or 1))
     taken = {date.fromisoformat(k) for k in count if re.match(r"^\d{4}-\d{2}-\d{2}$", k)}
+    try:
+        brk = date.fromisoformat(str(s.get("pause_until") or ""))
+    except ValueError:
+        brk = None
     out = []
     for i in range(horizon):
         day = d + timedelta(days=i)
+        if brk and day < brk:               # publish.pause_until: nothing posts on these days, so no film goes there
+            continue
         if count.get(str(day), 0) >= per:
             continue
         if gap > 1 and any(0 < abs((day - t).days) < gap for t in taken):
