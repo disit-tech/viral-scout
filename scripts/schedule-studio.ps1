@@ -25,6 +25,8 @@ if ($Remove) {
 }
 
 $pwsh = (Get-Command pwsh -ErrorAction SilentlyContinue).Source
+# Tasks start pwsh inside a headless console: no window pops up (pwsh -WindowStyle Hidden still flashes one).
+$conhost = "$env:WINDIR\System32\conhost.exe"
 if (-not $pwsh) { $pwsh = (Get-Command powershell).Source }
 $env:PYTHONIOENCODING = "utf-8"
 Push-Location $repo
@@ -50,8 +52,8 @@ function New-StudioTrigger($t) {
 foreach ($t in $plan.tasks) {
   $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -WakeToRun -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `
     -ExecutionTimeLimit (New-TimeSpan -Hours $t.time_limit_hours) -MultipleInstances IgnoreNew
-  $action = New-ScheduledTaskAction -Execute $pwsh -WorkingDirectory $repo `
-    -Argument "-NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$repo\scripts\studio.ps1`" $($t.args)"
+  $action = New-ScheduledTaskAction -Execute $conhost -WorkingDirectory $repo `
+    -Argument "--headless `"$pwsh`" -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$repo\scripts\studio.ps1`" $($t.args)"
   Register-ScheduledTask -TaskName $t.name -Action $action -Trigger (New-StudioTrigger $t.trigger) -Settings $settings `
     -Description "viral-scout studio: $($t.what)" -Force | Out-Null
   if ($Paused) { Disable-ScheduledTask -TaskName $t.name | Out-Null }

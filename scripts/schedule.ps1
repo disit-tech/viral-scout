@@ -18,6 +18,8 @@ param(
 $ErrorActionPreference = "Stop"
 $repo = Split-Path $PSScriptRoot -Parent
 $pwsh = (Get-Command pwsh -ErrorAction SilentlyContinue).Source
+# Tasks start pwsh inside a headless console: no window pops up (pwsh -WindowStyle Hidden still flashes one).
+$conhost = "$env:WINDIR\System32\conhost.exe"
 if (-not $pwsh) { $pwsh = (Get-Command powershell).Source }
 
 $existing = Get-ScheduledTask -ErrorAction SilentlyContinue | Where-Object { $_.TaskName -like "viral-scout *" }
@@ -34,14 +36,14 @@ function Trigger($when) {
 $label = if ($Day -eq "Daily") { "daily" } else { "every $Day" }
 foreach ($p in $Profiles) {
   $args = "-NoProfile -ExecutionPolicy Bypass -File `"$repo\scripts\run-daily.ps1`" -Profile $p" + $(if ($Analyze) { " -Analyze" } else { "" })
-  $action = New-ScheduledTaskAction -Execute $pwsh -Argument $args -WorkingDirectory $repo
+  $action = New-ScheduledTaskAction -Execute $conhost -Argument "--headless `"$pwsh`" $args" -WorkingDirectory $repo
   Register-ScheduledTask -TaskName "viral-scout $p" -Action $action -Trigger (Trigger $at) `
     -Settings $settings -Force | Out-Null
   "viral-scout $p  $label $($at.ToString('HH:mm'))"
   $at = $at.AddMinutes($GapMinutes)
 }
 if ($Publish) {
-  $action = New-ScheduledTaskAction -Execute $pwsh -Argument "-NoProfile -ExecutionPolicy Bypass -File `"$repo\scripts\publish.ps1`"" -WorkingDirectory $repo
+  $action = New-ScheduledTaskAction -Execute $conhost -Argument "--headless `"$pwsh`" -NoProfile -ExecutionPolicy Bypass -File `"$repo\scripts\publish.ps1`"" -WorkingDirectory $repo
   Register-ScheduledTask -TaskName "viral-scout publish" -Action $action -Trigger (Trigger $at) `
     -Settings $settings -Force | Out-Null
   "viral-scout publish  $label $($at.ToString('HH:mm'))"

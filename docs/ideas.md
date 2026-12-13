@@ -113,7 +113,7 @@ The local dashboard's **Ideas** page (`/ideas`) shows every business's ideas and
 
 Schedule it (Claude's auto mode blocks registering tasks, so the owner runs this):
 ```powershell
-$a = New-ScheduledTaskAction -Execute "<full path to pwsh.exe>" -Argument '-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "D:\repo\viral-scout\scripts\ideas-daily.ps1" -Profile myhomes'
+$a = New-ScheduledTaskAction -Execute "$env:WINDIR\System32\conhost.exe" -Argument '--headless "<full path to pwsh.exe>" -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "D:\repo\viral-scout\scripts\ideas-daily.ps1" -Profile myhomes'
 $t = New-ScheduledTaskTrigger -Daily -At 08:15
 $s = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Minutes 30)
 Register-ScheduledTask "Homeworks Ideas" -Action $a -Trigger $t -Settings $s

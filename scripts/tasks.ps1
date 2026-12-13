@@ -28,6 +28,8 @@ $ErrorActionPreference = "Stop"
 $OutputEncoding = [Text.UTF8Encoding]::new($false)
 $repo = Split-Path $PSScriptRoot -Parent
 $pwsh = (Get-Command pwsh -ErrorAction SilentlyContinue).Source
+# Tasks start pwsh inside a headless console: no window pops up (pwsh -WindowStyle Hidden still flashes one).
+$conhost = "$env:WINDIR\System32\conhost.exe"
 if (-not $pwsh) { $pwsh = (Get-Command powershell).Source }
 $days = "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"   # DaysOfWeek bit order
 
@@ -72,7 +74,7 @@ function New-Action([string]$p, [bool]$analyze) {
   } else {
     $a = "-NoProfile -ExecutionPolicy Bypass -File `"$repo\scripts\run-daily.ps1`" -Profile $p" + $(if ($analyze) { " -Analyze" } else { "" })
   }
-  New-ScheduledTaskAction -Execute $pwsh -Argument $a -WorkingDirectory $repo
+  New-ScheduledTaskAction -Execute $conhost -Argument "--headless `"$pwsh`" $a" -WorkingDirectory $repo
 }
 
 function Get-About([string]$path, [int]$max = 12) {
@@ -192,8 +194,8 @@ switch ($Command) {
     foreach ($t in $plan) {
       $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -WakeToRun -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `
         -ExecutionTimeLimit (New-TimeSpan -Hours $t.time_limit_hours) -MultipleInstances IgnoreNew
-      $action = New-ScheduledTaskAction -Execute $pwsh -WorkingDirectory $repo `
-        -Argument "-NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$repo\scripts\studio.ps1`" $($t.args)"
+      $action = New-ScheduledTaskAction -Execute $conhost -WorkingDirectory $repo `
+        -Argument "--headless `"$pwsh`" -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$repo\scripts\studio.ps1`" $($t.args)"
       Register-ScheduledTask -TaskName $t.name -Action $action -Trigger (New-StudioTrigger $t.trigger) -Settings $settings `
         -Description "viral-scout studio: $($t.what)" -Force | Out-Null
       # Only a task that was already on stays on; a new or paused one is paused (turning it on is the owner's click).

@@ -61,7 +61,8 @@ def start(profile: str, d: Path) -> int:
     _need(d)
     flags = 0
     if sys.platform == "win32":
-        flags = subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP | 0x01000000   # CREATE_BREAKAWAY_FROM_JOB
+        # CREATE_NO_WINDOW, not DETACHED_PROCESS: a detached python gives every child (blender, ffmpeg) a new visible console.
+        flags = subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP | 0x01000000   # CREATE_BREAKAWAY_FROM_JOB
     cmd = [sys.executable, "-m", "viral_scout", "video", profile, "film3d", "chain", str(d)]
     env = dict(os.environ, PYTHONIOENCODING="utf-8")
     root = Path(__file__).resolve().parents[2]
