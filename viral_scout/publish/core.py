@@ -35,6 +35,9 @@ DEFAULTS = {
     # A break: nothing (films or text posts) goes out before this date (YYYY-MM-DD, profile timezone). Rows dated
     # inside the break are skipped like missed ones, so move the ones worth keeping to a later date.
     "pause_until": "",
+    # Days without a queued film before autopost alerts "the film job is behind" (default: every_days). Set it above
+    # every_days when the film job may skip a day rather than queue a weak film.
+    "alert_after_days": 0,
     # owner: nothing is posted before the owner's ✅. auto: every finished film and post is approved when queued; the
     # owner can still stop one (🛑 in the queue row, or a 🛑 reply in the bot) until its time.
     "approval": "owner",
