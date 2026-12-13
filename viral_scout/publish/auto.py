@@ -100,8 +100,8 @@ def films_posted_on(cfg, s, day):
             continue
         if not r.get("video") or r.get("mode") == "by_hand":
             continue
-        if t.tzinfo and tz:
-            t = t.astimezone(tz)
+        if t.tzinfo:   # no tz database on the PC (no tzdata): the PC's own zone, which is what core.now_in falls back to
+            t = t.astimezone(tz) if tz else t.astimezone()
         if t.date() == day:
             out.add(r["video"])
     return out
