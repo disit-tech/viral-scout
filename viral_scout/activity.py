@@ -7,6 +7,8 @@ command prints, plus progress lines that --quiet hides from the terminal) and da
   python -m viral_scout activity              # JSON for the dashboard's Activity page (jobs + Apify)
   python -m viral_scout activity --jobs-only  # local jobs only, no Apify calls (the nav's "running" dot)
   python -m viral_scout activity meta         # Meta Marketing API rate limits per ad account (fresh check)
+  python -m viral_scout activity machine      # this PC: GPU temperature + history, heavy processes, film renders, tasks
+  python -m viral_scout activity sample       # store one GPU reading (fills the chart while the page is closed)
   python -m viral_scout activity register <profile> <kind> <log> <pid>   # show a run started some other way
 
 Apify reads here are free (run list, actor lookup, usage limits) and cached for a few seconds.
@@ -89,14 +91,35 @@ def keep_awake():
             k32.SetThreadExecutionState(0x80000000 | 0x00000001)    # ES_CONTINUOUS | ES_SYSTEM_REQUIRED
         except Exception:  # noqa: BLE001 (never fail a run over this)
             k32 = None
+    stop = _gpu_sampler()
     try:
         yield
     finally:
+        stop()
         if k32 is not None:
             try:
                 k32.SetThreadExecutionState(0x80000000)               # ES_CONTINUOUS: back to normal
             except Exception:  # noqa: BLE001
                 pass
+
+
+def _gpu_sampler(every=60):
+    """While a run, job or render works, store a GPU reading every minute so the Activity page's temperature chart
+    has the history even when nobody had the page open. A daemon thread; never fails the run. Returns stop()."""
+    import threading
+    ev = threading.Event()
+
+    def loop():
+        from . import machine
+        while not ev.is_set():
+            try:
+                if not machine.sample().get("available"):
+                    return                     # no NVIDIA card: nothing to record
+            except Exception:  # noqa: BLE001
+                return
+            ev.wait(every)
+    threading.Thread(target=loop, daemon=True, name="gpu-sampler").start()
+    return ev.set
 
 
 @contextmanager
@@ -419,18 +442,32 @@ def status(jobs_only=False):
     out = {"now": _now().isoformat(), "jobs": jobs(tail=40 if jobs_only else 200)}
     if jobs_only:
         out["jobs"] = [{k: j[k] for k in ("id", "profile", "kind", "status", "elapsed_s")} for j in out["jobs"]]
+        try:          # the nav dot also lights up for a film render (cheap: files only, no process list)
+            from . import machine
+            out["renders"] = sum(1 for r in machine.renders(procs=[]) if r["state"] == "finishing")
+        except Exception:  # noqa: BLE001
+            out["renders"] = 0
     else:
         out["apify"] = apify()
         try:
             out["meta"] = meta()
         except Exception as err:  # noqa: BLE001 (never break the page)
             out["meta"] = {"configured": True, "error": str(err)[:200]}
+        try:
+            from . import machine
+            out["machine"] = machine.status()
+        except Exception as err:  # noqa: BLE001 (never break the page)
+            out["machine"] = {"error": str(err)[:200]}
     return out
 
 
 def cli(args):
     if args and args[0] == "meta":
         print(json.dumps(meta(force=True), ensure_ascii=False, indent=1))
+        return 0
+    if args and args[0] in ("machine", "sample"):
+        from . import machine
+        print(json.dumps(machine.status() if args[0] == "machine" else machine.sample(), ensure_ascii=False, indent=1))
         return 0
     if args and args[0] == "register":
         if len(args) < 5:

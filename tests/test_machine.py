@@ -1,0 +1,56 @@
+"""The Activity page's "This PC" block: process labels, film render progress from send.log, task times."""
+import os
+import time
+
+from viral_scout import machine
+
+
+def test_labels_for_heavy_processes():
+    k, w = machine._label("blender.exe", '"C:\\B\\blender.exe" -b -P scene_full.py -- out/full --from 824 --to 831')
+    assert k == "render" and "824-831" in w
+    assert machine._label("blender.exe", "blender.exe")[0] == "app"
+    k, w = machine._label("python.exe", "python.exe -m viral_scout.video.voice ref.wav D:\\x\\films\\away-heat-55\\voice.wav t.txt")
+    assert k == "voice" and "away-heat-55" in w
+    k, w = machine._label("powershell.exe", "powershell.exe -NoProfile -File D:\\v\\films\\kitchen\\render_and_send.ps1")
+    assert k == "script" and "render_and_send.ps1 (kitchen)" == w
+    assert machine._label("powershell.exe", "powershell.exe -File D:\\r\\scripts\\tasks.ps1 list") is None
+    assert machine._label("python.exe", "python.exe -m viral_scout activity") is None
+    assert machine._label("node.exe", "node.exe server.js") is None
+
+
+def test_task_scheduler_times():
+    assert machine._iso("2026-12-14T21:00:00.1234567-06:00").microsecond == 123456
+    assert machine._iso(None) is None
+
+
+def _film(tmp_path, lines, frames, total=100):
+    film = tmp_path / "data" / "video" / "biz" / "films" / "f1"
+    (film / "work").mkdir(parents=True)
+    (film / "out" / "full").mkdir(parents=True)
+    (film / "render_and_send.ps1").write_text(f"$total = {total}\n", encoding="utf-8")
+    for i in range(1, frames + 1):
+        (film / "out" / "full" / f"f_{i:04d}.png").write_bytes(b"")
+    (film / "work" / "send.log").write_text("\ufeff" + "\n".join(lines) + "\n", encoding="utf-8")
+    return film
+
+
+def test_render_progress_and_states(tmp_path, monkeypatch):
+    monkeypatch.setattr(machine.config, "ROOT", tmp_path)
+    film = _film(tmp_path, ["2026-12-14T20:00:00 render 1-30 (GPU 77 C)", "2026-12-14T20:10:00 render 31-60 (GPU 79 C)"], 45)
+    procs = [{"pid": 5, "name": "powershell.exe", "kind": "script", "what": "", "cmd": f"-File {film}\\render_and_send.ps1"}]
+    r = machine.renders(procs=procs)[0]
+    assert (r["state"], r["frames_done"], r["frames_total"]) == ("waiting", 45, 100)
+    assert r["sec_per_frame"] == 20.0 and r["eta_local"]
+    assert [c["gpu_c"] for c in r["chunks"]] == [77, 79]
+    procs.append({"pid": 6, "name": "blender.exe", "kind": "render", "what": "", "cmd": "blender -b -P scene_full.py"})
+    assert machine.renders(procs=procs)[0]["state"] == "rendering"
+    # no process: recent log → finishing; old log → stopped; a last line saying sent/done → done
+    assert machine.renders(procs=[])[0]["state"] == "finishing"
+    log = film / "work" / "send.log"
+    old = time.time() - 3600
+    os.utime(log, (old, old))
+    assert machine.renders(procs=[])[0]["state"] == "stopped"
+    log.write_text("2026-12-14T21:06:58 render done, 100 frames\nsent: message 596, 14.7 MB\n", encoding="utf-8")
+    assert machine.renders(procs=[])[0]["state"] == "done"
+    log.write_text("2026-12-14T21:07:21 FAILED: blender exit 1\n", encoding="utf-8")
+    assert machine.renders(procs=[])[0]["state"] == "failed"

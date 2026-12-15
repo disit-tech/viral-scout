@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
-/** "Activity" nav link with a pulsing dot while a run is going (local dashboard only; jobs only, no Apify calls). */
+/** "Activity" nav link with a pulsing dot while a run or a film render is going (local dashboard only; jobs only, no Apify calls). */
 export default function NavActivity({ local }: { local: boolean }) {
   const [running, setRunning] = useState(0);
 
@@ -12,7 +12,7 @@ export default function NavActivity({ local }: { local: boolean }) {
     let stop = false;
     async function poll() {
       const r = await fetch("/api/activity?jobs=1").then((x) => x.json()).catch(() => null);
-      if (!stop && r?.ok) setRunning((r.jobs ?? []).filter((j: { status: string }) => j.status === "running").length);
+      if (!stop && r?.ok) setRunning((r.jobs ?? []).filter((j: { status: string }) => j.status === "running").length + (r.renders ?? 0));
     }
     poll();
     const t = setInterval(() => document.visibilityState === "visible" && poll(), 10_000);

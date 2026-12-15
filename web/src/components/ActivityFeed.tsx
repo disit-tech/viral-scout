@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { stamp } from "@/lib/format";
+import MachinePanel, { type Machine } from "@/components/MachinePanel";
 
 type PlanStep = { source: string; steps: number; what: string };
 type Progress = {
@@ -24,7 +25,7 @@ type MetaAccount = {
   ads_management?: MetaUse; ads_insights?: MetaUse; insights_throttle?: { app_pct: number; account_pct: number };
 };
 type Meta = { configured: boolean; error?: string; checked?: string; every_s?: number; accounts?: MetaAccount[]; dashboard_url?: string };
-type Data = { ok: boolean; now: string; jobs: Job[]; apify?: Apify; meta?: Meta; output?: string };
+type Data = { ok: boolean; now: string; jobs: Job[]; apify?: Apify; meta?: Meta; machine?: Machine; output?: string };
 
 const KIND: Record<string, string> = { ads: "Ads scout", run: "Scouting run", perf: "Own performance" };
 const SOURCE: Record<string, string> = {
@@ -66,6 +67,7 @@ export default function ActivityFeed() {
     <div className="mt-5 space-y-5">
       {error && <p className="text-xs text-mega">{error}</p>}
 
+      <MachinePanel m={data.machine} updated={updated} />
       <ApifyPanel a={data.apify} updated={updated} />
       <MetaPanel m={data.meta} />
 

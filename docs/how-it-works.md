@@ -103,6 +103,7 @@ Report sections:
 | `mcp_server.py` | MCP tools |
 | `demand.py` | search demand: Google Trends via Apify (async run), seasons, start-by dates, buyer searches, wording, report ([search-demand.md](search-demand.md)) |
 | `activity.py` | live logs and status of every run/ads/perf command (`data/activity/`), Apify run list and spend for the Activity page |
+| `machine.py` | this PC for the Activity page: GPU temperature and history, heavy processes, film renders (progress, video, review, check, queue), scheduled tasks |
 | `search.py` | BM25 search over everything collected |
 | `keys.py` | key registry, live tests, `.env` writes |
 | `newproject.py` | profile generation from a description and keywords |
