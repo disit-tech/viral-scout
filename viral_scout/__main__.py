@@ -197,6 +197,8 @@ def _main(argv):
     ck.add_argument("profile")
     ck.add_argument("file")
     ck.add_argument("--platform", default="any", choices=["any", "tiktok", "reels", "shorts"])
+    ck.add_argument("--no-voice", action="store_true",
+                    help="a voiceless film by design (music/effects, text on screen): skip the speech checks")
     sc = sub.add_parser("score", help="creative scorecard: show, template, set (JSON on stdin), or run <profile> <post_id> (Claude scores it)")
     sc.add_argument("action", choices=["show", "set", "template"])
     sc.add_argument("profile", nargs="?")
@@ -279,7 +281,7 @@ def _main(argv):
     cfg = config.load(args.profile)
     if args.cmd == "check":
         from .check import run_check
-        rep, note = run_check(cfg, args.file, args.platform)
+        rep, note = run_check(cfg, args.file, args.platform, no_voice=args.no_voice)
         icon = {"pass": "✅", "warn": "⚠️", "fail": "❌"}
         for r in rep["results"]:
             print(f"{icon[r['status']]} {r['area']}: {r['detail']}")

@@ -1,6 +1,7 @@
 """Pre-publish check for YOUR OWN video file: technical standards, pacing, sound, script structure.
 
-  python -m viral_scout check <profile> <video file> [--platform tiktok|reels|shorts]
+  python -m viral_scout check <profile> <video file> [--platform tiktok|reels|shorts] [--no-voice]
+  --no-voice: a film with no voice by design (a build/transformation film); the speech and spoken-CTA checks are skipped
 Measures with the system ffmpeg/ffprobe (and faster-whisper if installed), writes a report next to the profile's
 reports (<output_dir>/checks/) and JSON in data/checks/<profile>/. Frames are saved so the /viral-scout skill can
 judge first-frame impact, on-screen text and captions, then fill the 20-criteria scorecard (score set ... check:<id>).
@@ -167,7 +168,7 @@ def status(ok, warn=False):
     return "pass" if ok else ("warn" if warn else "fail")
 
 
-def run_check(cfg, video, platform="any"):
+def run_check(cfg, video, platform="any", no_voice=False):
     video = Path(video)
     if not video.exists():
         raise FileNotFoundError(video)
@@ -184,7 +185,7 @@ def run_check(cfg, video, platform="any"):
     cut = visual_changes(video)
     black = black_start(video)
     pics = frames(video, data_dir, dur)
-    tr = transcript(video, dur, errors) if p["has_audio"] else None
+    tr = transcript(video, dur, errors) if p["has_audio"] and not no_voice else None
 
     shots = [b - a for a, b in zip([0.0] + cut, cut + [dur])] if dur else []
     avg_shot = sum(shots) / len(shots) if shots else None
@@ -224,7 +225,9 @@ def run_check(cfg, video, platform="any"):
         ("Silence in the hook", status(silent_hook < 0.5, warn=silent_hook < 1.2),
          f"{silent_hook:.1f} s of silence in the first 3 s"),
     ]
-    if tr:
+    if no_voice:
+        results.append(("Voice", "pass", "none by design (--no-voice): speech checks skipped; the next step must be on screen at the end"))
+    elif tr:
         ss = tr.get("speech_start")
         results.append(("Speech starts", status(ss is not None and ss <= t["speech_start_s"], warn=ss is not None and ss <= 2),
                         f"first words at {ss:.1f} s" if ss is not None else "no speech detected"))
