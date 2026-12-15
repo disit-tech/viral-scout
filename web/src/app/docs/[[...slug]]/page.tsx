@@ -34,9 +34,9 @@ export default async function DocsPage({ params }: { params: Promise<{ slug?: st
   const nav = await Promise.all(groups.map(async ([label, s]) => [label, await Promise.all(s.map(async (x) => [x, await title(x)] as const))] as const));
   return (
     <div className="grid gap-6 lg:grid-cols-[220px_1fr]">
-      <aside className="lg:sticky lg:top-20 lg:self-start">
+      <aside className="lg:sticky lg:top-20 lg:flex lg:max-h-[calc(100vh-6rem)] lg:flex-col lg:self-start">
         <DocsSearch />
-        <nav className="flex gap-1 overflow-x-auto lg:flex-col">
+        <nav className="flex gap-1 overflow-x-auto lg:min-h-0 lg:flex-col lg:overflow-x-hidden lg:overflow-y-auto lg:pr-1">
           {nav.map(([label, items]) => (
             <div key={label || "top"} className="flex shrink-0 gap-1 lg:mb-3 lg:flex-col">
               {label && <p className="hidden px-3 pb-1 pt-1 text-[11px] uppercase tracking-wide text-muted lg:block">{label}</p>}
