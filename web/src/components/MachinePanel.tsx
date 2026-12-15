@@ -14,6 +14,8 @@ type Chunk = { t: string; from: number; to: number; gpu_c: number | null };
 type Render = {
   film: string; profile: string; state: "rendering" | "waiting" | "finishing" | "done" | "failed" | "stopped";
   frames_done: number; frames_total: number | null; sec_per_frame: number | null; eta_local: string | null;
+  finish_local: string | null;
+  run: { from: number | null; to: number | null; frames_done: number; frames_total: number | null; frames_left: number } | null;
   chunks: Chunk[]; log_tail: string[]; log: string; updated: string; pids: number[];
   video: { file: string; path: string; mb: number; made: string } | null; sent_message: number | null;
   check: { fails: string[]; warns: string[]; passes: number; report: string | null } | null;
@@ -179,7 +181,11 @@ const RSTATE: Record<Render["state"], [string, string]> = {
 
 function RenderCard({ r, hot }: { r: Render; hot: number }) {
   const [open, setOpen] = useState(r.state === "failed");
-  const pct = r.frames_total ? Math.min(100, (r.frames_done / r.frames_total) * 100) : 0;
+  const live = r.state === "rendering" || r.state === "waiting";
+  // while it renders, the bar is this run's frames (a re-render of part of the film), not the frames on disk
+  const doneN = live && r.run?.frames_total ? r.run.frames_done : r.frames_done;
+  const totalN = live && r.run?.frames_total ? r.run.frames_total : r.frames_total;
+  const pct = totalN ? Math.min(100, (doneN / totalN) * 100) : 0;
   const [label, cls] = RSTATE[r.state];
   const temps = r.chunks.filter((c) => c.gpu_c != null);
   return (
@@ -188,6 +194,12 @@ function RenderCard({ r, hot }: { r: Render; hot: number }) {
         <span className="font-medium">{r.film}</span>
         <span className="text-xs text-muted">{r.profile}</span>
         <span className={`rounded-full border px-2 py-0.5 text-[11px] ${cls}`}>{label}</span>
+        {live && r.finish_local && (
+          <span className="rounded-full border border-above/40 bg-above/10 px-2.5 py-0.5 text-xs text-above"
+            title="All frames, then about 3 min to put the film together, check it and send it. A chunk waits whenever the card is above the limit, so this can slip.">
+            expected done ~{hhmm(r.finish_local)}
+          </span>
+        )}
         <span className="ml-auto text-xs text-muted">log updated {stamp(r.updated)}</span>
       </div>
       <div className="mt-2 flex items-center gap-3">
@@ -195,9 +207,10 @@ function RenderCard({ r, hot }: { r: Render; hot: number }) {
           <div className={`h-full rounded-full ${r.state === "failed" ? "bg-mega" : "bg-above"} transition-all`} style={{ width: `${pct}%` }} />
         </div>
         <span className="whitespace-nowrap text-xs tabular-nums text-muted">
-          {r.frames_done} of {r.frames_total ?? "?"} frames
+          {doneN} of {totalN ?? "?"} frames
+          {live && r.run?.from != null && r.run.frames_total !== r.frames_total ? ` (re-rendering ${r.run.from}-${r.run.to})` : ""}
           {r.sec_per_frame ? ` · ${r.sec_per_frame} s a frame` : ""}
-          {r.eta_local ? ` · frames done ~${hhmm(r.eta_local)}` : ""}
+          {r.eta_local ? ` · last frame ~${hhmm(r.eta_local)}` : ""}
         </span>
       </div>
       {temps.length > 0 && (

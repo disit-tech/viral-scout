@@ -306,19 +306,16 @@ def renders(hours=36, procs=None):
             state = "finishing"
         else:
             state = "stopped"
-        rate = None
-        if len(chunks) >= 2:
-            a, b = chunks[-2], chunks[-1]
-            secs = (datetime.fromisoformat(b["t"]) - datetime.fromisoformat(a["t"])).total_seconds()
-            n = a["to"] - a["from"] + 1
-            if secs > 0 and n > 0:
-                rate = round(secs / n, 1)
-        eta = None
-        if rate and total and state in ("rendering", "waiting"):
-            left = max(0, total - done)
-            eta = (datetime.now() + timedelta(seconds=left * rate)).isoformat(timespec="minutes")
+        run = _this_run(lines, chunks, total, done)
+        rate, eta, finish = run["sec_per_frame"], None, None
+        if rate and state in ("rendering", "waiting"):
+            now = datetime.now()
+            left_s = run["frames_left"] * rate - run["into_chunk_s"]
+            eta = (now + timedelta(seconds=max(0, left_s))).isoformat(timespec="minutes")
+            finish = (now + timedelta(seconds=max(0, left_s) + AFTER_RENDER_S)).isoformat(timespec="minutes")
         out.append({**_after(film, lines), "film": name, "profile": film.parent.parent.name, "state": state, "frames_done": done,
-                    "frames_total": total, "sec_per_frame": rate, "eta_local": eta, "chunks": chunks[-40:],
+                    "frames_total": total, "sec_per_frame": rate, "eta_local": eta, "finish_local": finish,
+                    "run": run, "chunks": chunks[-40:],
                     "log_tail": [ln.lstrip("\ufeff") for ln in lines[-12:]], "log": str(log),
                     "updated": datetime.fromtimestamp(mtime, timezone.utc).isoformat(timespec="seconds"),
                     "pids": [p["pid"] for p in alive]})
@@ -367,6 +364,43 @@ def _after(film, lines):
     profile = film.parent.parent.name
     return {"video": video, "sent_message": sent, "check": check,
             "queued": _queued(profile, video["file"]) if video else None}
+
+
+AFTER_RENDER_S = 180    # compose + check + send after the last frame, about 3 min
+_RUN_END = re.compile(r"render done|\bdone\b|FAILED|sent: message", re.I)
+_RUN_RANGE = re.compile(r"re-render (\d+)-(\d+)")
+
+
+def _this_run(lines, chunks, total, done):
+    """The render going on now: the chunks after the last finished/failed run, the frame range it covers (a
+    "re-render A-B" line, else first chunk to the film's total), how far it is and seconds a frame (average of
+    its finished chunks, else the previous run's last chunk)."""
+    cut = 0
+    for i, ln in enumerate(lines):
+        if _RUN_END.search(ln) and not _CHUNK.match(ln):
+            cut = i + 1
+    rest = lines[cut:]
+    mine = [c for c in chunks if any(ln.lstrip("\ufeff").startswith(c["t"]) for ln in rest)]
+    rng = next((_RUN_RANGE.search(ln) for ln in rest if _RUN_RANGE.search(ln)), None)
+    if not mine:
+        return {"from": None, "to": None, "frames_done": done, "frames_total": total, "frames_left": 0,
+                "into_chunk_s": 0, "sec_per_frame": None}
+    a = int(rng.group(1)) if rng else mine[0]["from"]
+    b = int(rng.group(2)) if rng else (total or mine[-1]["to"])
+    ts = [datetime.fromisoformat(c["t"]) for c in mine]
+    rates = [(ts[i + 1] - ts[i]).total_seconds() / (mine[i]["to"] - mine[i]["from"] + 1) for i in range(len(mine) - 1)]
+    if not rates and len(chunks) >= 2:      # first chunk of a new run: use the last finished chunk before it
+        k = chunks.index(mine[0])
+        if k >= 1:
+            prev = (datetime.fromisoformat(chunks[k]["t"]) - datetime.fromisoformat(chunks[k - 1]["t"])).total_seconds()
+            rates = [prev / (chunks[k - 1]["to"] - chunks[k - 1]["from"] + 1)]
+    rate = round(sum(rates[-4:]) / len(rates[-4:]), 1) if rates else None
+    into = max(0.0, (datetime.now() - ts[-1]).total_seconds())
+    cur_done = int(into / rate) if rate else 0
+    cur_size = mine[-1]["to"] - mine[-1]["from"] + 1
+    done_run = (mine[-1]["from"] - a) + min(cur_size, cur_done)
+    return {"from": a, "to": b, "frames_done": done_run, "frames_total": b - a + 1,
+            "frames_left": b - mine[-1]["from"] + 1, "into_chunk_s": int(into), "sec_per_frame": rate}
 
 
 def _only_render(procs):
