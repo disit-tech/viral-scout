@@ -288,7 +288,7 @@ Notes:
 The rest is the normal film flow:
 - `film new <name> --from <reference film>` copies the scene script, textures and compose script.
 - `film words` makes the word times.
-- `film check` and `film render` are for HyperFrames compositions, so a Blender film skips them. Check the composed mp4 with `python -m viral_scout check <profile> <mp4>` instead: loudness, hook, pacing, CTA.
+- `film check` and `film render` are for HyperFrames compositions, so a Blender film skips them. Check the composed mp4 with `python -m viral_scout check <profile> <mp4>` instead: loudness, hook, pacing, CTA. A film with no voice by design (a build or transformation short) adds `--no-voice`: the speech and spoken-CTA checks are skipped, so the next step must be on screen at the end.
 - The method and the build rules (thickness, no pass-through, damage in the surface, camera outside the solid, shots of at least ~2.5 s, usually 3-5 s, with action inside each shot; changes by camera moves and dissolves, never hard cuts) are in the shared vault playbook `3d-explainer-videos.md`.
 
 - Models and textures: CC0 only (Poly Haven, ambientCG). Never the reference's models, voice, music or words: only the format.
