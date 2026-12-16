@@ -1,5 +1,7 @@
 # viral-scout
 
+[![Buy Me a Coffee](https://img.shields.io/badge/Buy%20me%20a%20coffee-disit-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/disit) [![Telegram](https://img.shields.io/badge/Telegram-disit__tech-26A5E4?logo=telegram&logoColor=white)](https://t.me/disit_tech)
+
 Finds what's going viral on a topic right now, for any business. One YAML profile per business; one Markdown report per run (Obsidian-friendly) plus JSON for other tools.
 
 **Content studio** (optional): the same profile also drives the rest of the loop, from ideas rated in Telegram to scripts, videos, a posting plan and unattended daily jobs. Other repos only trigger it. See [docs/studio.md](docs/studio.md).
@@ -145,3 +147,7 @@ web/                the dashboard (Next.js)
 docs/               the docs (also at /docs on the dashboard)
 .claude/skills/     the /viral-scout skill for Claude Code
 ```
+
+## Support and contact
+
+viral-scout is built by DIS IT. If it saves you time, you can [buy us a coffee](https://buymeacoffee.com/disit). News, questions and feedback: [t.me/disit_tech](https://t.me/disit_tech) on Telegram.
