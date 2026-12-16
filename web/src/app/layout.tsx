@@ -5,6 +5,7 @@ import { isLocal } from "@/lib/data";
 import { isPublicDemo } from "@/lib/auth";
 import TopNav from "@/components/TopNav";
 import HashFlash from "@/components/HashFlash";
+import SupportNudge from "@/components/SupportNudge";
 
 export const metadata: Metadata = {
   title: { default: "Viral Scout", template: "%s · Viral Scout" },
@@ -37,13 +38,23 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <a href="https://disit.tech" className="text-rise underline">disit.tech</a>
             {" · "}
             <a href="https://github.com/disit-tech/viral-scout" className="text-rise underline">Source on GitHub</a>
+            {" · "}
+            <a href="https://buymeacoffee.com/disit" className="text-rise underline">☕ Buy me a coffee</a>
+            {" · "}
+            <a href="https://t.me/disit_tech" className="text-rise underline">Telegram</a>
           </div>
         )}
         <main className="mx-auto max-w-7xl px-4 py-6">{children}</main>
         <HashFlash />
+        {isPublicDemo && <SupportNudge />}
         <footer className="mx-auto max-w-7xl px-4 pb-10 pt-4 text-xs text-muted">
           Data from public posts (yt-dlp), official APIs and Apify. Viral posts are references for formats, never footage to reuse.
           {" "}Made by <a href="https://disit.tech" className="text-rise underline">disit.tech</a>.
+          {isPublicDemo && (<>
+            {" "}<a href="https://github.com/disit-tech/viral-scout" className="text-rise underline">GitHub</a>
+            {" · "}<a href="https://buymeacoffee.com/disit" className="text-rise underline">☕ Buy me a coffee</a>
+            {" · "}<a href="https://t.me/disit_tech" className="text-rise underline">Telegram</a>
+          </>)}
         </footer>
       </body>
     </html>
