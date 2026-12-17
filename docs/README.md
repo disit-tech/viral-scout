@@ -8,6 +8,7 @@ New here? Read them in this order: **Setup and keys → Profiles → Marketing w
 |---|---|
 | [Setup and keys](setup.md) | Install, the Obsidian vault, every key (YouTube, Instagram, Apify, ads, Telegram…), scheduling, the MCP server |
 | [Profiles](profiles.md) | Writing a profile for a new business: fields, optional blocks (ads, search demand, performance, alerts), tuning filters |
+| [Updating](updating.md) | Getting a new version without losing your businesses: what git never touches, `scripts/update.ps1`, what to do when it stops |
 | [Marketing workflow](marketing-workflow.md) | Using it every week: from "what's viral" on Monday to a filmed video |
 
 ## Features

@@ -39,6 +39,8 @@ Without any key it already works on YouTube (hashtag feeds, channels, single pos
 
 Full guide: [setup and keys](docs/setup.md).
 
+**Updating:** `powershell -File scripts\update.ps1`. Your profiles, keys and data are git-ignored, so `git pull` never touches them. The script also backs them up first, reinstalls what changed and restarts the dashboard. See [updating](docs/updating.md).
+
 ## Features
 
 ### Find what's viral
@@ -178,7 +180,7 @@ tests/              tests (python tests/test_perf.py runs without pytest)
 profiles/           one YAML per business
 data/               SQLite history + latest JSON (git-ignored)
 reports/            default report folder when a profile has no output_dir (git-ignored)
-scripts/            run-daily.ps1 (one weekly run), schedule.ps1 / tasks.ps1 (Task Scheduler), publish.ps1 (Vercel), mcp_server.py
+scripts/            update.ps1 (safe update), run-daily.ps1 (one weekly run), schedule.ps1 / tasks.ps1 (Task Scheduler), publish.ps1 (Vercel), mcp_server.py
 web/                the dashboard (Next.js)
 docs/               the docs (also at /docs on the dashboard)
 .claude/skills/     the /viral-scout skill for Claude Code
@@ -188,7 +190,7 @@ docs/               the docs (also at /docs on the dashboard)
 
 Full index: [docs/README.md](docs/README.md).
 
-- **Get started:** [setup and keys](docs/setup.md) · [profiles](docs/profiles.md) · [marketing workflow](docs/marketing-workflow.md)
+- **Get started:** [setup and keys](docs/setup.md) · [profiles](docs/profiles.md) · [updating](docs/updating.md) · [marketing workflow](docs/marketing-workflow.md)
 - **Features:** [dashboard](docs/dashboard.md) · [ads scout](docs/ads-scout.md) · [search demand](docs/search-demand.md) · [your performance](docs/performance.md) · [paid ads](docs/paid-ads.md)
 - **Better videos:** [video quality framework](docs/video-quality-framework.md) · [originality and duplicate detection](docs/originality-and-duplicate-detection.md)
 - **Content studio:** [overview](docs/studio.md) · [ideas](docs/ideas.md) · [video](docs/video.md) · [Telegram service](docs/telegram-service.md) · [publishing and jobs](docs/publish-and-jobs.md)
