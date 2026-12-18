@@ -165,7 +165,10 @@ def _render(d: Path, opts: dict, wait) -> None:
                 wait(30)
             _log(d, f"render {frm}-{to} of {total}" + (" (eevee)" if extra else "") + f", GPU {_gpu_temp()} C")
             try:
-                _run(d, [BLENDER, "-b", "-P", "scene_full.py", "--", "out/full", "--from", str(frm), "--to", str(to), *extra], "render")
+                why = _chunk(d, [BLENDER, "-b", "-P", "scene_full.py", "--", "out/full", "--from", str(frm), "--to", str(to), *extra],
+                             full, frm, wait)
+                if why:                                 # stopped early to save the GPU: cool down, go on from the next frame
+                    _log(d, f"chunk stopped early: {why}; cooling down")
                 break
             except RuntimeError as e:
                 if attempt == 2:
@@ -177,6 +180,63 @@ def _render(d: Path, opts: dict, wait) -> None:
         if nxt <= frm:
             raise RuntimeError(f"no new frames from {frm} (does scene_full.py write f_####.png to out/full?)")
         frm = nxt
+
+
+# The crash guard. Each chunk starts at ~2 s a frame and slows to 6-8 s as the laptop GPU heats up (normal throttling).
+# On 2026-12-18 frames then jumped to 22-28 s, the NVIDIA driver logged errors (nvlddmkm 13) and 5 min later the whole PC
+# crashed (kitchen-remodel-stages-v2-3d, frame 601). So a chunk is stopped when frames get much slower than the chunk's
+# own start, or the GPU gets very hot; the loop then waits for HOT_C and goes on from the next frame.
+SLOW_X = 4.0            # a frame this many times slower than the chunk's first frames…
+SLOW_MIN_S = 12.0       # …and at least this slow (normal throttling tops out at ~8 s)
+STOP_C = 87             # GPU temperature that stops a chunk at once
+HUNG_S = 300            # no new frame this long after the chunk's first one = hung
+
+
+def _throttled(gaps: list, temp) -> str:
+    """Why a running chunk should stop ("" = keep going). gaps: seconds between this chunk's frames, in order."""
+    if temp is not None and temp >= STOP_C:
+        return f"GPU {temp} C"
+    if len(gaps) >= 13:
+        base = sorted(gaps[:10])[5]
+        now = sorted(gaps[-3:])[1]
+        if now >= max(SLOW_X * base, SLOW_MIN_S):
+            return f"frames slowed to {now:.0f} s from {base:.1f} s (GPU trouble)"
+    return ""
+
+
+def _chunk(d: Path, cmd: list, full: Path, frm: int, wait=time.sleep) -> str:
+    """Run one Blender chunk, watching its frames and the GPU every 10 s. Returns "" when the chunk finished, or why
+    it was stopped early (its newest frame is deleted: the kill may have cut it mid-write)."""
+    gaps, last, seen = [], None, set()
+    with open(d / "work" / "render.log", "w", encoding="utf-8") as fh:
+        p = subprocess.Popen(cmd, cwd=d, stdout=fh, stderr=subprocess.STDOUT, env=dict(os.environ, PYTHONIOENCODING="utf-8"))
+        while p.poll() is None:
+            wait(10)
+            new = sorted((f.stat().st_mtime, f) for f in full.glob("f_*.png")
+                         if f not in seen and int(re.sub(r"\D", "", f.stem)) >= frm)
+            for t, f in new:
+                seen.add(f)
+                if last is not None:
+                    gaps.append(t - last)
+                last = t
+            why = _throttled(gaps, _gpu_temp())
+            if not why and last is not None and time.time() - last > HUNG_S:
+                why = f"no new frame for {HUNG_S // 60} min (Blender hung)"
+            if why:
+                p.terminate()
+                try:
+                    p.wait(60)
+                except subprocess.TimeoutExpired:
+                    p.kill()
+                    p.wait()
+                if new:
+                    new[-1][1].unlink(missing_ok=True)
+                elif seen:
+                    max(seen, key=lambda f: f.stat().st_mtime if f.exists() else 0).unlink(missing_ok=True)
+                return why
+    if p.returncode:
+        raise RuntimeError(f"render exit {p.returncode} (see work/render.log)")
+    return ""
 
 
 def _run(d: Path, cmd: list, name: str) -> None:

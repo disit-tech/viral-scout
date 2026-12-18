@@ -6,7 +6,7 @@ from viral_scout.paid import pacing
 
 CFG = {"name": "acme", "display_name": "Acme Agency", "publish": {"timezone": "UTC"},
        "economics": {"avg_order_value": 500, "lead_to_customer_rate": 0.25},
-       "paid": {"monthly_cap_usd": 310,
+       "paid": {"monthly_cap_usd": 310, "accounts": {"meta": "act_1"},
                 "plan": {"revenue_usd": 6200}}}
 
 

@@ -84,6 +84,7 @@ def test_chunked_eevee_render_resumes_in_chunks_and_keeps_options(tmp_path, monk
             blender3d.master(d).write_bytes(b"x")
         return subprocess.CompletedProcess(cmd, 0, stdout="✅ ok\n" if "check" in cmd else "", stderr="")
     monkeypatch.setattr(blender3d.subprocess, "run", fake_run)
+    monkeypatch.setattr(blender3d, "_chunk", lambda d, cmd, full, frm, wait: fake_run(cmd) and "")
     monkeypatch.setattr(blender3d, "_blender_running", lambda: False)
     monkeypatch.setattr(blender3d, "_gpu_temp", lambda: next(temps, 60))
     monkeypatch.setattr(core, "settings", lambda cfg: {"queue": str(q), "approval": "auto"})
@@ -206,3 +207,12 @@ def test_a_later_chain_waits_for_an_earlier_live_one(tmp_path, monkeypatch):
         dict(blender3d.chain_state(x), profile=p, dir=x, alive=True) for p, x in [("p", first), ("q", second)]])
     assert [c["dir"] for c in blender3d._earlier_chains(second)] == [first]
     assert blender3d._earlier_chains(first) == []
+
+
+def test_crash_guard_stops_a_chunk_before_the_gpu_gives_out():
+    normal = [1.7, 1.8, 1.9, 2.0, 2.2, 2.5, 3.0, 3.5, 4.0, 4.5] + [6.0, 7.0, 7.5]   # the usual heat throttling
+    assert blender3d._throttled(normal, 82) == ""
+    failing = normal[:10] + [22.0, 26.0, 27.7]                                     # the night of 2026-12-18
+    assert "slowed to 26 s" in blender3d._throttled(failing, 82)
+    assert blender3d._throttled([2.0] * 3, 88) == "GPU 88 C"
+    assert blender3d._throttled([2.0] * 5 + [30.0], 70) == ""                       # too few frames to judge
