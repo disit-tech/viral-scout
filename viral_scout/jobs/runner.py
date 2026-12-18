@@ -69,6 +69,12 @@ def run(cfg, job, now=None, force=False, dry=False, execute=None, pending=None, 
     """Returns (exit code, message). execute(cmd, prompt, log_path, cwd), pending(cfg) and sleep are injectable for tests."""
     if job not in S.JOBS:
         return 2, f"unknown job {job!r} (jobs: {', '.join(S.JOBS)})"
+    if job == "notes" and not dry and execute is None and pending is None:
+        try:                        # every 15 min: resume a 3D render chain that died with the PC (blender3d.watch)
+            from ..video import blender3d
+            blender3d.watch_once()
+        except Exception:  # noqa: BLE001 (the watchdog must never break the notes job)
+            pass
     s = S.settings(cfg)
     j = s[job]
     now = now or datetime.now()

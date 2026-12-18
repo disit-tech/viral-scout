@@ -197,7 +197,9 @@ def chain(cfg: dict, profile: str, d: Path, wait=time.sleep, eevee=None, chunk=N
     try:
         with activity.keep_awake():          # held until the master is sent: the PC must not sleep mid-chain
             waited = 0
-            while _blender_running():          # one GPU: wait for any other render (or a still) to finish
+            # One GPU: wait for any other render (or a still), and for every chain started before this one, so two
+            # chains don't take turns chunk by chunk (first come, first served; a later chain never blocks an earlier one).
+            while _blender_running() or _earlier_chains(d):
                 wait(60)
                 waited += 1
             if waited:
@@ -241,6 +243,134 @@ def chain(cfg: dict, profile: str, d: Path, wait=time.sleep, eevee=None, chunk=N
         except Exception:  # noqa: BLE001
             pass
         return 1
+
+
+# ── the watchdog: a chain that dies with the PC (driver crash, power cut, forced restart) logs nothing and sends no
+#    alert. The notes job (every 15 min, and right after a reboot: StartWhenAvailable) calls watch(): it finds a chain
+#    whose log says it's still working but whose process is gone, resumes it (one at a time, oldest first) and tells
+#    the business's bot. Kitchen v2 died this way at frame 601 on 2026-12-18 and sat unnoticed for 16 h. ──
+STALE_DAYS = 14         # older unfinished chains are left alone (abandoned films)
+MAX_RESUMES = 2         # resumes at the same frame count before the watchdog gives up and asks the owner
+GAVE_UP = "watchdog: gave up"
+_START = re.compile(r"^(\S+) chain started \(pid (\d+)\)")
+
+
+def chain_state(d: Path):
+    """The last chain run of a film folder: {"state": running|done|failed, "pid", "started", "resumes": [frames]},
+    or None when no chain ever ran there."""
+    log = d / "work" / "chain.log"
+    if not log.exists():
+        return None
+    lines = log.read_text(encoding="utf-8", errors="replace").splitlines()
+    starts = [i for i, l in enumerate(lines) if _START.match(l)]
+    if not starts:
+        return None
+    m = _START.match(lines[starts[-1]])
+    tail = lines[starts[-1] + 1:]
+    if any("sent to the review group" in l or re.search(r"\sdone(;|$)", l) for l in tail):
+        state = "done"
+    elif any(" FAILED: " in l or GAVE_UP in l for l in tail):
+        state = "failed"
+    else:
+        state = "running"
+    resumes = [int(x.group(1)) for x in (re.search(r"watchdog: .* gone at (\d+) frames", l) for l in lines) if x]
+    return {"state": state, "pid": int(m.group(2)), "started": m.group(1), "resumes": resumes}
+
+
+def _pid_alive(pid: int) -> bool:
+    """A python process with this pid exists (the chain runs as python -m viral_scout … film3d chain)."""
+    if sys.platform != "win32":
+        try:
+            os.kill(pid, 0)
+            return True
+        except OSError:
+            return False
+    r = subprocess.run(["tasklist", "/FI", f"PID eq {pid}", "/FO", "CSV", "/NH"], capture_output=True, text=True)
+    return "python" in (r.stdout or "").lower()
+
+
+def film_dirs():
+    """[(profile, film dir)] across every profile's films_dir with a chain log touched in the last STALE_DAYS."""
+    from .. import config
+    from . import settings as VS
+    out, cutoff = [], time.time() - STALE_DAYS * 86400
+    for p in sorted(config.PROFILES.glob("*.yaml")):
+        try:
+            fd = VS.load(p.stem)["films_dir"]
+        except Exception:  # noqa: BLE001 (one broken profile mustn't stop the watchdog)
+            continue
+        if not fd or not Path(fd).is_dir():
+            continue
+        for d in sorted(Path(fd).iterdir()):
+            log = d / "work" / "chain.log"
+            if log.exists() and log.stat().st_mtime >= cutoff:
+                out.append((p.stem, d))
+    return out
+
+
+def chains(dirs=None, alive=_pid_alive):
+    """Unfinished chains: [{"profile", "dir", "pid", "started", "resumes", "alive"}], oldest first."""
+    out = []
+    for prof, d in (film_dirs() if dirs is None else dirs):
+        st = chain_state(d)
+        if st and st["state"] == "running":
+            out.append(dict(st, profile=prof, dir=d, alive=alive(st["pid"])))
+    return sorted(out, key=lambda c: c["started"])
+
+
+def _earlier_chains(d: Path) -> list:
+    """Live chains that started before this film's chain (it waits for them)."""
+    me = chain_state(d)
+    if not me:
+        return []
+    return [c for c in chains() if c["alive"] and c["dir"].resolve() != d.resolve() and c["started"] < me["started"]]
+
+
+def watch(dirs=None, alive=_pid_alive, start_fn=None, alert=None) -> list:
+    """Resume the oldest dead chain (only when no chain is alive) and tell the business's bot. Returns what it did."""
+    from .. import config
+    from ..publish import notify
+    start_fn = start_fn or start
+    alert = alert or notify.alert
+    cs = chains(dirs, alive)
+    dead = [c for c in cs if not c["alive"]]
+    if not dead or any(c["alive"] for c in cs):        # a live chain renders: the dead ones go after it
+        return []
+    c = dead[0]
+    d, prof = c["dir"], c["profile"]
+    frames = len(list((d / "out" / "full").glob("f_*.png"))) if (d / "out" / "full").exists() else 0
+    cfg = config.load(prof)
+    if c["resumes"].count(frames) >= MAX_RESUMES:
+        _log(d, f"{GAVE_UP}: died {MAX_RESUMES + 1} times at {frames} frames")
+        alert(cfg, "3D film render", [f"{d.name}: the render chain keeps dying at {frames} frames; not resuming again",
+                                      f"log: {d / 'work' / 'chain.log'}",
+                                      f"resume by hand: python -m viral_scout video {prof} film3d render {d}"])
+        return [f"gave up: {d}"]
+    _log(d, f"watchdog: chain pid {c['pid']} gone at {frames} frames (PC crash, restart or shutdown); resuming")
+    start_fn(prof, d)
+    alert(cfg, "3D film render", [f"{d.name}: the render chain had stopped at {frames} frames (PC crash, restart or "
+                                  f"shutdown); resumed automatically", f"log: {d / 'work' / 'chain.log'}"])
+    return [f"resumed: {d}"]
+
+
+def watch_once() -> list:
+    """watch() behind a file lock, so two notes jobs starting together don't both resume the same chain."""
+    from .. import config
+    lock = config.ROOT / "data" / "film3d-watch.lock"
+    try:
+        if lock.exists() and time.time() - lock.stat().st_mtime > 600:
+            lock.unlink()                               # a run that died holding it
+        fd = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+    except OSError:
+        return []
+    try:
+        os.close(fd)
+        return watch()
+    finally:
+        try:
+            lock.unlink()
+        except OSError:
+            pass
 
 
 # ── the Blender library: one saved .blend per film + an index, to reuse rooms, objects and materials ──

@@ -131,3 +131,78 @@ def test_save_refuses_a_scene_without_save(tmp_path):
     d = _film(tmp_path)
     with pytest.raises(RuntimeError, match="--save"):
         blender3d.save(d)
+
+
+# ── the watchdog: a chain that died with the PC is resumed by the notes job ──
+
+def _chain_log(d, *lines):
+    (d / "work").mkdir(exist_ok=True)
+    (d / "work" / "chain.log").write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def test_chain_state_reads_the_last_run(tmp_path):
+    d = _film(tmp_path)
+    _chain_log(d, "2026-12-17T10:00:00 chain started (pid 11)", "2026-12-17T12:00:00 sent to the review group",
+               "2026-12-17T12:00:01 done; sleep allowed again", "2026-12-17T23:05:43 chain started (pid 4356)",
+               "2026-12-18T00:18:15 render 501-1000 of 5544 (eevee), GPU 79 C")
+    st = blender3d.chain_state(d)
+    assert st["state"] == "running" and st["pid"] == 4356 and st["started"] == "2026-12-17T23:05:43"
+    _chain_log(d, "2026-12-14T17:00:00 chain started (pid 5)", "2026-12-14T17:48:30 done")
+    assert blender3d.chain_state(d)["state"] == "done"
+    _chain_log(d, "2026-12-14T17:00:00 chain started (pid 5)", "2026-12-14T17:10:00 FAILED: check failed")
+    assert blender3d.chain_state(d)["state"] == "failed"
+    _chain_log(d, "2026-12-17T23:14:05 saved to the Blender library: x.blend")
+    assert blender3d.chain_state(d) is None
+
+
+def _watch(monkeypatch, dirs, alive):
+    from viral_scout import config
+    monkeypatch.setattr(config, "load", lambda name: {"name": name})
+    started, alerts = [], []
+    out = blender3d.watch(dirs, alive=alive, start_fn=lambda prof, d: started.append((prof, d)),
+                          alert=lambda cfg, title, lines: alerts.append(lines))
+    return out, started, alerts
+
+
+def test_watch_resumes_a_dead_chain_and_alerts(tmp_path, monkeypatch):
+    d = _film(tmp_path)
+    for n in range(1, 602):
+        (d / "out" / "full" / f"f_{n:04d}.png").write_bytes(b"")
+    _chain_log(d, "2026-12-17T23:05:43 chain started (pid 4356)", "2026-12-18T00:18:15 render 501-1000 of 5544")
+    out, started, alerts = _watch(monkeypatch, [("demo", d)], alive=lambda pid: False)
+    assert started == [("demo", d)]
+    assert "601 frames" in alerts[0][0] and "resumed" in alerts[0][0]
+    assert "watchdog: chain pid 4356 gone at 601 frames" in (d / "work" / "chain.log").read_text(encoding="utf-8")
+
+
+def test_watch_waits_while_any_chain_is_alive(tmp_path, monkeypatch):
+    dead, live = _film(tmp_path / "a"), _film(tmp_path / "b")
+    _chain_log(dead, "2026-12-17T23:05:43 chain started (pid 1)")
+    _chain_log(live, "2026-12-18T16:09:48 chain started (pid 2)")
+    out, started, alerts = _watch(monkeypatch, [("p", dead), ("q", live)], alive=lambda pid: pid == 2)
+    assert out == [] and started == [] and alerts == []
+
+
+def test_watch_gives_up_on_a_chain_that_keeps_dying_at_the_same_frame(tmp_path, monkeypatch):
+    d = _film(tmp_path)
+    (d / "out" / "full" / "f_0010.png").write_bytes(b"")
+    _chain_log(d, "2026-12-18T01:00:00 chain started (pid 1)",
+               "2026-12-18T02:00:00 watchdog: chain pid 1 gone at 1 frames (x); resuming",
+               "2026-12-18T02:00:00 chain started (pid 2)",
+               "2026-12-18T03:00:00 watchdog: chain pid 2 gone at 1 frames (x); resuming",
+               "2026-12-18T03:00:00 chain started (pid 3)")
+    out, started, alerts = _watch(monkeypatch, [("p", d)], alive=lambda pid: False)
+    assert started == [] and "not resuming" in alerts[0][0]
+    assert blender3d.chain_state(d)["state"] == "failed"          # the next watch leaves it alone
+
+
+def test_a_later_chain_waits_for_an_earlier_live_one(tmp_path, monkeypatch):
+    first, second = _film(tmp_path / "a"), _film(tmp_path / "b")
+    _chain_log(first, "2026-12-18T16:09:48 chain started (pid 1924)")
+    _chain_log(second, "2026-12-18T16:40:00 chain started (pid 999)")
+    monkeypatch.setattr(blender3d, "film_dirs", lambda: [("p", first), ("q", second)])
+    monkeypatch.setattr(blender3d, "_pid_alive", lambda pid: True)
+    monkeypatch.setattr(blender3d, "chains", lambda dirs=None, alive=None: [
+        dict(blender3d.chain_state(x), profile=p, dir=x, alive=True) for p, x in [("p", first), ("q", second)]])
+    assert [c["dir"] for c in blender3d._earlier_chains(second)] == [first]
+    assert blender3d._earlier_chains(first) == []
