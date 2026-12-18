@@ -216,3 +216,31 @@ def test_crash_guard_stops_a_chunk_before_the_gpu_gives_out():
     assert "slowed to 26 s" in blender3d._throttled(failing, 82)
     assert blender3d._throttled([2.0] * 3, 88) == "GPU 88 C"
     assert blender3d._throttled([2.0] * 5 + [30.0], 70) == ""                       # too few frames to judge
+
+
+def test_paused_chains_wait_for_their_condition(tmp_path, monkeypatch):
+    kitchen, solar = _film(tmp_path / "a"), _film(tmp_path / "b")
+    kitchen = kitchen.rename(tmp_path / "a" / "kitchen-v2")
+    _chain_log(kitchen, "2026-12-18T17:05:36 chain started (pid 1)", "2026-12-18T17:20:00 paused by hand (until driver != 616.92)")
+    _chain_log(solar, "2026-12-18T16:09:48 chain started (pid 2)", "2026-12-18T17:20:00 paused by hand (until after kitchen-v2)")
+    dirs = [("p", kitchen), ("q", solar)]
+    assert blender3d.chain_state(kitchen)["until"] == "driver != 616.92"
+    monkeypatch.setattr(blender3d, "_driver", lambda: "616.92")
+    out, started, _ = _watch(monkeypatch, dirs, alive=lambda pid: False)
+    assert started == []                                           # same driver: both stay paused
+    monkeypatch.setattr(blender3d, "_driver", lambda: "620.10")
+    out, started, alerts = _watch(monkeypatch, dirs, alive=lambda pid: False)
+    assert started == [("p", kitchen)] and "driver != 616.92" in alerts[0][0]   # the solar film waits for kitchen
+    with open(kitchen / "work" / "chain.log", "a", encoding="utf-8") as fh:
+        fh.write("2026-12-18T20:00:00 chain started (pid 3)\n2026-12-19T04:00:00 sent to the review group\n")
+    out, started, _ = _watch(monkeypatch, dirs, alive=lambda pid: False)
+    assert started == [("q", solar)]
+
+
+def test_pause_kills_the_chain_and_logs(tmp_path, monkeypatch):
+    d = _film(tmp_path)
+    _chain_log(d, "2026-12-18T17:05:36 chain started (pid 28160)")
+    monkeypatch.setattr(blender3d, "_pid_alive", lambda pid: True)
+    killed = []
+    assert "until driver != 616.92" in blender3d.pause(d, "driver != 616.92", kill=killed.append)
+    assert killed == [28160] and blender3d.chain_state(d)["state"] == "paused"

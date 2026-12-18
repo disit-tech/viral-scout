@@ -313,6 +313,10 @@ STALE_DAYS = 14         # older unfinished chains are left alone (abandoned film
 MAX_RESUMES = 2         # resumes at the same frame count before the watchdog gives up and asks the owner
 GAVE_UP = "watchdog: gave up"
 _START = re.compile(r"^(\S+) chain started \(pid (\d+)\)")
+# A paused chain stays stopped until its condition holds (no condition: until `film3d render` by hand):
+#   "driver != 616.92"  the NVIDIA driver was updated (owner 2026-12-18: render again once the new driver is in)
+#   "after <slug>"      that film's chain is done (one film first, then this one)
+_PAUSED = re.compile(r"paused by hand(?: \(until (.+?)\))?(?:;|$)")
 
 
 def chain_state(d: Path):
@@ -333,8 +337,12 @@ def chain_state(d: Path):
         state = "failed"
     else:
         state = "running"
+    until = None
+    paused = [p for p in (_PAUSED.search(l) for l in tail) if p]
+    if state == "running" and paused:
+        state, until = "paused", paused[-1].group(1)
     resumes = [int(x.group(1)) for x in (re.search(r"watchdog: .* gone at (\d+) frames", l) for l in lines) if x]
-    return {"state": state, "pid": int(m.group(2)), "started": m.group(1), "resumes": resumes}
+    return {"state": state, "pid": int(m.group(2)), "started": m.group(1), "resumes": resumes, "until": until}
 
 
 def _pid_alive(pid: int) -> bool:
@@ -368,14 +376,61 @@ def film_dirs():
     return out
 
 
-def chains(dirs=None, alive=_pid_alive):
-    """Unfinished chains: [{"profile", "dir", "pid", "started", "resumes", "alive"}], oldest first."""
+def chains(dirs=None, alive=_pid_alive, paused=False):
+    """Unfinished chains: [{"profile", "dir", "pid", "started", "resumes", "alive", "until"}], oldest first.
+    paused=True also lists paused ones."""
     out = []
     for prof, d in (film_dirs() if dirs is None else dirs):
         st = chain_state(d)
-        if st and st["state"] == "running":
+        if st and (st["state"] == "running" or (paused and st["state"] == "paused")):
             out.append(dict(st, profile=prof, dir=d, alive=alive(st["pid"])))
     return sorted(out, key=lambda c: c["started"])
+
+
+def _driver():
+    try:
+        r = subprocess.run(["nvidia-smi", "--query-gpu=driver_version", "--format=csv,noheader"],
+                           capture_output=True, text=True, timeout=20)
+        return r.stdout.split()[0]
+    except (OSError, IndexError, subprocess.SubprocessError):
+        return None
+
+
+def until_met(cond, dirs=None, driver=None) -> bool:
+    """Has a pause condition come true? None (paused with no condition) never does."""
+    if not cond:
+        return False
+    m = re.fullmatch(r"driver != (\S+)", cond.strip())
+    if m:
+        now = (driver or _driver)()
+        return bool(now) and now != m.group(1)
+    m = re.fullmatch(r"after (\S+)", cond.strip())
+    if m:
+        d = next((d for _, d in (film_dirs() if dirs is None else dirs) if d.name == m.group(1)), None)
+        st = chain_state(d) if d else None
+        return bool(st) and st["state"] == "done"
+    return False
+
+
+def pause(d: Path, until=None, kill=None) -> str:
+    """Stop a film's chain and its Blender, and log the pause; the watchdog resumes it once `until` holds."""
+    st = chain_state(d)
+    if not st or st["state"] not in ("running", "paused"):
+        return f"{d.name}: no unfinished chain"
+    if until and not re.fullmatch(r"driver != \S+|after \S+", until.strip()):
+        raise SystemExit('error: --until is "driver != <version>" or "after <film slug>"')
+    if _pid_alive(st["pid"]):
+        (kill or _kill_tree)(st["pid"])
+    _log(d, "paused by hand" + (f" (until {until.strip()})" if until else ""))
+    return f"{d.name}: paused" + (f" until {until.strip()}" if until else " (resume: film3d render)")
+
+
+def _kill_tree(pid: int) -> None:
+    """The chain and the Blender it started (taskkill /T), so no render keeps the GPU busy."""
+    if sys.platform == "win32":
+        subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"], capture_output=True, text=True)
+    else:
+        os.kill(pid, 9)
 
 
 def _earlier_chains(d: Path) -> list:
@@ -392,11 +447,20 @@ def watch(dirs=None, alive=_pid_alive, start_fn=None, alert=None) -> list:
     from ..publish import notify
     start_fn = start_fn or start
     alert = alert or notify.alert
-    cs = chains(dirs, alive)
-    dead = [c for c in cs if not c["alive"]]
-    if not dead or any(c["alive"] for c in cs):        # a live chain renders: the dead ones go after it
+    cs = chains(dirs, alive, paused=True)
+    if any(c["alive"] and c["state"] == "running" for c in cs):   # a live chain renders: the rest go after it
         return []
-    c = dead[0]
+    ready = [c for c in cs if (c["state"] == "running" and not c["alive"])
+             or (c["state"] == "paused" and until_met(c["until"], dirs))]
+    if not ready:
+        return []
+    c = ready[0]
+    if c["state"] == "paused":
+        d, prof = c["dir"], c["profile"]
+        _log(d, f"watchdog: pause over ({c['until']}); resuming")
+        start_fn(prof, d)
+        alert(config.load(prof), "3D film render", [f"{d.name}: resumed ({c['until']})", f"log: {d / 'work' / 'chain.log'}"])
+        return [f"resumed: {d}"]
     d, prof = c["dir"], c["profile"]
     frames = len(list((d / "out" / "full").glob("f_*.png"))) if (d / "out" / "full").exists() else 0
     cfg = config.load(prof)

@@ -10,7 +10,7 @@
   video <profile> voice <ref.wav|profile> <out.wav> <text|script.md|file.txt> [--cfg 0.5 0.3] [--exaggeration 0.5]
   video <profile> film new <name> --from <reference film>   a new film folder seeded from a reference film
   video <profile> film words|captions|check|render <film dir> ...
-  video <profile> film3d stills <dir> --frames 30,240 | render <dir> [--eevee] [--chunk N] | status <dir> | save <dir> | watch   3D (Blender) films: previews, the background render chain
+  video <profile> film3d stills <dir> --frames 30,240 | render <dir> [--eevee] [--chunk N] | status <dir> | save <dir> | pause <dir> [--until ...] | watch   3D (Blender) films: previews, the background render chain
   video <profile> still --top a.png --bottom b.png --top-text ... --bottom-text ... --out still.png [--source ...]
 Missing optional tools exit with code 3 and a message saying how to install them.
 """
@@ -99,6 +99,9 @@ def _parser() -> argparse.ArgumentParser:
     f3t.add_argument("dir")
     f3t.add_argument("--frames", required=True, help="comma list of frame numbers (30 fps)")
     f3s.add_parser("watch", help="resume a render chain that died with the PC (the notes job runs this every 15 min)")
+    f3p = f3s.add_parser("pause", help="stop a film's render chain; the watchdog resumes it once --until holds")
+    f3p.add_argument("dir")
+    f3p.add_argument("--until", help='"driver != <version>" (resume after a driver update) or "after <film slug>"')
     for n in ("render", "chain", "status", "save"):
         f3n = f3s.add_parser(n)
         f3n.add_argument("dir")
@@ -202,6 +205,9 @@ def main(argv: list[str]) -> int:
                 print("\n".join(blender3d.watch_once()) or "no dead render chain (or one is still rendering)")
                 return 0
             d = film.resolve_dir(v, a.dir)
+            if a.f3_action == "pause":
+                print(blender3d.pause(d, a.until))
+                return 0
             if a.f3_action == "stills":
                 return blender3d.stills(d, a.frames)
             if a.f3_action == "render":
