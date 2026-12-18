@@ -1,9 +1,17 @@
 """3D films in Blender for the unattended film job (owner, 2026-12-12: whole films are 3D, 2D only inside them).
 
   film3d stills <dir> --frames 30,240,600     preview stills of the film's scene_full.py → <dir>/work/stills/
-  film3d render <dir>                         start the render chain in the background (returns at once)
-  film3d chain  <dir>                         the chain itself: render (resumes) → smooth_cuts → compose → check →
+  film3d render <dir> [--eevee] [--chunk N]   start the render chain in the background (returns at once)
+  film3d chain  <dir> [--eevee] [--chunk N]   the chain itself: render (resumes) → smooth_cuts → compose → check →
                                               transcribe → send to the review group → queue row ✅
+
+The PC stays awake for the whole chain, until the master is sent (owner, 2026-12-17: "only if video is done and
+sent to telegram you can sleep the pc"); only then do the normal sleep rules apply again. Nothing shuts the PC down.
+--eevee passes --eevee to scene_full.py (a scene that supports it: ~1.8 s a frame against ~14.5 s in Cycles on the
+laptop GPU, kitchen-remodel-stages-3d, 2026-12-17). --chunk N renders N frames per Blender session and waits for the
+GPU to cool below 80 C before each chunk, with 3 tries per chunk: one long session on this GPU slowed to minutes a frame
+at 97 C and then crashed (2026-12-13). Long films want both. The options are kept in work/render.json, so a plain
+`film3d render <dir>` resumes with them.
   film3d status <dir>                         the chain's log
 
 <dir> is a 3D film folder made with `film new <slug> --from <a 3D film>`: scene_full.py (Blender, writes labels.json),
@@ -11,6 +19,7 @@ smooth_cuts.py (dissolves at the cuts), compose.py (overlay, captions, sound →
 A render takes hours: the job queues the film as "⏳ rendering" and the chain flips the row to ✅ when the master is
 checked and sent. One GPU: the chain waits while any other Blender runs.
 """
+import json
 import os
 import re
 import subprocess
@@ -21,6 +30,7 @@ from pathlib import Path
 
 BLENDER = os.environ.get("VIRAL_SCOUT_BLENDER") or r"C:\Program Files\Blender Foundation\Blender 5.3\blender.exe"
 RENDERING = "⏳ rendering (3D)"
+HOT_C = 80
 
 
 def _log(d: Path, msg: str) -> None:
@@ -56,9 +66,22 @@ def stills(d: Path, frames: str) -> int:
     return 0
 
 
-def start(profile: str, d: Path) -> int:
+def options(d: Path, eevee=None, chunk=None) -> dict:
+    """Render options for this film: given ones are saved to work/render.json, missing ones come from it."""
+    f = d / "work" / "render.json"
+    saved = json.loads(f.read_text(encoding="utf-8")) if f.exists() else {}
+    opts = {"eevee": bool(saved.get("eevee", False)) if eevee is None else bool(eevee),
+            "chunk": int(saved.get("chunk", 0)) if chunk is None else int(chunk)}
+    if opts != saved:
+        f.parent.mkdir(exist_ok=True)
+        f.write_text(json.dumps(opts), encoding="utf-8")
+    return opts
+
+
+def start(profile: str, d: Path, eevee=None, chunk=None) -> int:
     """The chain in its own process, outside the job's process tree, so it outlives the job (hours)."""
     _need(d)
+    options(d, eevee, chunk)
     flags = 0
     if sys.platform == "win32":
         # CREATE_NO_WINDOW, not DETACHED_PROCESS: a detached python gives every child (blender, ffmpeg) a new visible console.
@@ -92,6 +115,62 @@ def _blender_running() -> bool:
     return "blender.exe" in r.stdout.lower()
 
 
+def _gpu_temp():
+    """The GPU temperature in C from nvidia-smi, or None (no NVIDIA tool)."""
+    try:
+        r = subprocess.run(["nvidia-smi", "--query-gpu=temperature.gpu", "--format=csv,noheader"],
+                           capture_output=True, text=True, timeout=20)
+        return int(r.stdout.split()[0])
+    except (OSError, ValueError, IndexError, subprocess.SubprocessError):
+        return None
+
+
+def _frames_on_disk(full: Path) -> list:
+    return [int(re.sub(r"\D", "", p.stem)) for p in full.glob("f_*.png")]
+
+
+def _total_frames(d: Path, extra: list) -> int:
+    """Build the scene once (--check) and read its "frames N" line."""
+    r = subprocess.run([BLENDER, "-b", "-P", "scene_full.py", "--", "out/full", "--check", *extra], cwd=d,
+                       capture_output=True, text=True, encoding="utf-8", errors="replace")
+    m = re.search(r"\bframes (\d+)", r.stdout or "")
+    if not m:
+        raise RuntimeError("scene_full.py --check printed no 'frames N' line (see its output)")
+    return int(m.group(1))
+
+
+def _render(d: Path, opts: dict, wait) -> None:
+    full = d / "out" / "full"
+    full.mkdir(parents=True, exist_ok=True)
+    extra = ["--eevee"] if opts["eevee"] else []
+    done = _frames_on_disk(full)
+    frm = max(done) + 1 if done else 1
+    if not opts["chunk"]:
+        _log(d, f"render from frame {frm}" + (" (eevee)" if extra else ""))
+        _run(d, [BLENDER, "-b", "-P", "scene_full.py", "--", "out/full", "--from", str(frm), *extra], "render")
+        return
+    total = _total_frames(d, extra)
+    while frm <= total:
+        to = min(frm + opts["chunk"] - 1, total)
+        for attempt in range(3):
+            while _blender_running() or (_gpu_temp() or 0) >= HOT_C:   # one GPU, and let it cool between chunks
+                wait(30)
+            _log(d, f"render {frm}-{to} of {total}" + (" (eevee)" if extra else "") + f", GPU {_gpu_temp()} C")
+            try:
+                _run(d, [BLENDER, "-b", "-P", "scene_full.py", "--", "out/full", "--from", str(frm), "--to", str(to), *extra], "render")
+                break
+            except RuntimeError as e:
+                if attempt == 2:
+                    raise RuntimeError(f"blender failed 3 times on {frm}-{to}: {e}")
+                _log(d, f"{e}; retry after a cool-down")
+                wait(120)
+        done = _frames_on_disk(full)
+        nxt = max(done) + 1 if done else 1
+        if nxt <= frm:
+            raise RuntimeError(f"no new frames from {frm} (does scene_full.py write f_####.png to out/full?)")
+        frm = nxt
+
+
 def _run(d: Path, cmd: list, name: str) -> None:
     with open(d / "work" / f"{name}.log", "w", encoding="utf-8") as fh:
         code = subprocess.run(cmd, cwd=d, stdout=fh, stderr=subprocess.STDOUT,
@@ -100,27 +179,23 @@ def _run(d: Path, cmd: list, name: str) -> None:
         raise RuntimeError(f"{name} exit {code} (see work/{name}.log)")
 
 
-def chain(cfg: dict, profile: str, d: Path, wait=time.sleep) -> int:
+def chain(cfg: dict, profile: str, d: Path, wait=time.sleep, eevee=None, chunk=None) -> int:
     from .. import activity
     from ..publish import auto, core, notify
     _need(d)
     py = [sys.executable, "-m", "viral_scout"]
     mp4 = master(d)
+    opts = options(d, eevee, chunk)
     try:
-        with activity.keep_awake():
+        with activity.keep_awake():          # held until the master is sent: the PC must not sleep mid-chain
             waited = 0
             while _blender_running():          # one GPU: wait for any other render (or a still) to finish
                 wait(60)
                 waited += 1
             if waited:
                 _log(d, f"GPU free after {waited} min")
-            full = d / "out" / "full"
-            full.mkdir(parents=True, exist_ok=True)
-            done = [int(re.sub(r"\D", "", p.stem)) for p in full.glob("f_*.png")]
-            frm = max(done) + 1 if done else 1
-            _log(d, f"render from frame {frm}")
-            _run(d, [BLENDER, "-b", "-P", "scene_full.py", "--", "out/full", "--from", str(frm)], "render")
-            _log(d, f"render done, {len(list(full.glob('f_*.png')))} frames")
+            _render(d, opts, wait)
+            _log(d, f"render done, {len(list((d / 'out' / 'full').glob('f_*.png')))} frames")
             if (d / "smooth_cuts.py").exists():
                 _run(d, [sys.executable, "smooth_cuts.py"], "smooth")
                 _log(d, "transitions smoothed")
@@ -144,7 +219,7 @@ def chain(cfg: dict, profile: str, d: Path, wait=time.sleep) -> int:
             if row and RENDERING in row.get("status", ""):
                 auto.set_status(s["queue"], mp4.name, "✅ auto" if s["approval"] == "auto" else "👀 rendered, waiting for ✅")
                 _log(d, "queue row ready")
-            _log(d, "done")
+            _log(d, "done; sleep allowed again")
             return 0
     except Exception as e:  # noqa: BLE001 (the owner hears about every failed chain)
         _log(d, f"FAILED: {e}")

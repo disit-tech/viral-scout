@@ -236,7 +236,9 @@ The same 3D tools serve different goals, so pick one per video:
 2. It runs `smooth_cuts.py` and `compose.py`, then `check`. Any ❌ line fails the chain.
 3. It writes the final transcript, sends the master with `notes send` (caption from `work/send-caption.txt`), and flips the queue row to `✅ auto`.
 
-A failure leaves the row at `⏳ rendering` and alerts the business's bot. Run `film3d render` again to resume. `film3d status <dir>` prints `work/chain.log` and the frame count. Blender's path is `VIRAL_SCOUT_BLENDER`, or the default 5.3 install.
+A failure leaves the row at `⏳ rendering` and alerts the business's bot. Run `film3d render` again to resume. `film3d status <dir>` prints `work/chain.log` and the frame count. The PC stays awake for the whole chain, render through send, and may sleep again only once the master is sent (the owner's rule, 2026-12-17). Nothing in the chain shuts the PC down.
+
+Long films: `film3d render <dir> --eevee --chunk 500`. `--eevee` passes `--eevee` to `scene_full.py`, for scenes that support it. On the laptop GPU a kitchen frame took 1.8 s in Eevee and 14.5 s in Cycles, so a 2:20 film renders in about 2 h instead of 17+ h. Use Cycles when water, glass or glow carry the shot. `--chunk N` renders N frames per Blender session, waits for the GPU to cool below 80 °C before each chunk and tries each chunk 3 times. It needs a scene that accepts `--to` and prints `frames N` on `--check`. Both options are saved to `work/render.json`, so a plain `film3d render <dir>` resumes with them. Blender's path is `VIRAL_SCOUT_BLENDER`, or the default 5.3 install.
 
 **Build it in Blender.** Blender is free and GPL; install it from blender.org, because winget's download gets a 403 from download.blender.org. The 3D is rendered there, and the text, captions and sound go on top. Browser 3D (Three.js inside a HyperFrames composition) was tried first and dropped. With box geometry and no collision it looked like an old video game, with objects passing through walls.
 
