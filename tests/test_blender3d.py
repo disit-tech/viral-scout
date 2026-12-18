@@ -96,3 +96,38 @@ def test_chunked_eevee_render_resumes_in_chunks_and_keeps_options(tmp_path, monk
     assert blender3d.options(d) == {"eevee": True, "chunk": 5}   # a plain resume keeps the options
     log = (d / "work" / "chain.log").read_text(encoding="utf-8")
     assert "sent to the review group" in log and log.rstrip().endswith("sleep allowed again")
+
+
+def test_save_keeps_the_scene_in_the_blender_library(tmp_path, monkeypatch):
+    import json
+    import subprocess
+    films = tmp_path / "films"
+    d = films / "my-film"
+    (d / "out" / "full").mkdir(parents=True)
+    (d / "scene_full.py").write_text("if '--save' in ARGS: save()", encoding="utf-8")
+    (d / "compose.py").write_text("", encoding="utf-8")
+    calls = []
+
+    def fake_run(cmd, cwd=None, **kw):
+        cmd = [str(c) for c in cmd]
+        calls.append(cmd)
+        if "--save" in cmd:
+            (d / "work").mkdir(exist_ok=True)
+            (d / "work" / "scene.blend").write_bytes(b"BLENDER")
+        if "--python-expr" in cmd:
+            Path(cmd[-1]).write_text(json.dumps({"objects": 3, "frames": 90, "groups": {"carcass": ["carcass -1.6"]},
+                                                 "materials": ["cabinet paint"]}), encoding="utf-8")
+        return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+    monkeypatch.setattr(blender3d.subprocess, "run", fake_run)
+    dst = blender3d.save(d)
+    assert dst == tmp_path / "blender-library" / "my-film.blend" and dst.read_bytes() == b"BLENDER"
+    assert any("--check" in c and "--save" in c for c in calls)            # built once, not rendered
+    idx = (tmp_path / "blender-library" / "README.md").read_text(encoding="utf-8")
+    assert "## my-film" in idx and "**carcass** (1)" in idx and "cabinet paint" in idx and "libraries.load" in idx
+
+
+def test_save_refuses_a_scene_without_save(tmp_path):
+    import pytest
+    d = _film(tmp_path)
+    with pytest.raises(RuntimeError, match="--save"):
+        blender3d.save(d)

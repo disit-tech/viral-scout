@@ -10,7 +10,7 @@
   video <profile> voice <ref.wav|profile> <out.wav> <text|script.md|file.txt> [--cfg 0.5 0.3] [--exaggeration 0.5]
   video <profile> film new <name> --from <reference film>   a new film folder seeded from a reference film
   video <profile> film words|captions|check|render <film dir> ...
-  video <profile> film3d stills <dir> --frames 30,240 | render <dir> [--eevee] [--chunk N] | status <dir>   3D (Blender) films: previews, the background render chain
+  video <profile> film3d stills <dir> --frames 30,240 | render <dir> [--eevee] [--chunk N] | status <dir> | save <dir>   3D (Blender) films: previews, the background render chain
   video <profile> still --top a.png --bottom b.png --top-text ... --bottom-text ... --out still.png [--source ...]
 Missing optional tools exit with code 3 and a message saying how to install them.
 """
@@ -98,10 +98,10 @@ def _parser() -> argparse.ArgumentParser:
     f3t = f3s.add_parser("stills")
     f3t.add_argument("dir")
     f3t.add_argument("--frames", required=True, help="comma list of frame numbers (30 fps)")
-    for n in ("render", "chain", "status"):
+    for n in ("render", "chain", "status", "save"):
         f3n = f3s.add_parser(n)
         f3n.add_argument("dir")
-        if n != "status":
+        if n not in ("status", "save"):
             f3n.add_argument("--eevee", action="store_true", default=None, help="render with Eevee (scene_full.py --eevee)")
             f3n.add_argument("--chunk", type=int, help="frames per Blender session, GPU cools below 80 C between chunks (0 = one session)")
     st = sub.add_parser("still")
@@ -204,6 +204,10 @@ def main(argv: list[str]) -> int:
                 return blender3d.start(profile, d, a.eevee, a.chunk)
             if a.f3_action == "status":
                 return blender3d.status(d)
+            if a.f3_action == "save":
+                print(f"saved: {blender3d.save(d, eevee=bool(blender3d.options(d, None, None).get('eevee')))}")
+                print(f"index: {blender3d.library_dir(d) / 'README.md'}")
+                return 0
             from .. import config
             return blender3d.chain(config.load(profile), profile, d, eevee=a.eevee, chunk=a.chunk)   # missing options: work/render.json
         if a.action == "still":

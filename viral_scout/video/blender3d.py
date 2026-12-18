@@ -13,6 +13,13 @@ GPU to cool below 80 C before each chunk, with 3 tries per chunk: one long sessi
 at 97 C and then crashed (2026-12-13). Long films want both. The options are kept in work/render.json, so a plain
 `film3d render <dir>` resumes with them.
   film3d status <dir>                         the chain's log
+  film3d save <dir>                           save the film's scene as a .blend in the business's Blender library
+
+Blender library (owner, 2026-12-17: "are you saving blender projects to reuse in future? i recommend you to do so"):
+every film's built scene is saved to <films_dir>/../blender-library/<slug>.blend with an inventory (<slug>.json) and
+an index (README.md: rooms, objects by group, materials, how to append them). The chain saves it after the send, so
+each finished film lands there; `film3d save` does it by hand. A new film appends what it needs from there
+(bpy.data.libraries.load) instead of coding the room again.
 
 <dir> is a 3D film folder made with `film new <slug> --from <a 3D film>`: scene_full.py (Blender, writes labels.json),
 smooth_cuts.py (dissolves at the cuts), compose.py (overlay, captions, sound → out/<slug>-film.mp4). docs/video.md#3d-cutaway-films.
@@ -22,6 +29,7 @@ checked and sent. One GPU: the chain waits while any other Blender runs.
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -219,6 +227,10 @@ def chain(cfg: dict, profile: str, d: Path, wait=time.sleep, eevee=None, chunk=N
             if row and RENDERING in row.get("status", ""):
                 auto.set_status(s["queue"], mp4.name, "✅ auto" if s["approval"] == "auto" else "👀 rendered, waiting for ✅")
                 _log(d, "queue row ready")
+            try:                                # the owner wants every film's scene kept for reuse; never fails the chain
+                save(d, eevee=bool(opts.get("eevee")))
+            except Exception as e:  # noqa: BLE001
+                _log(d, f"not saved to the Blender library: {e}")
             _log(d, "done; sleep allowed again")
             return 0
     except Exception as e:  # noqa: BLE001 (the owner hears about every failed chain)
@@ -229,3 +241,74 @@ def chain(cfg: dict, profile: str, d: Path, wait=time.sleep, eevee=None, chunk=N
         except Exception:  # noqa: BLE001
             pass
         return 1
+
+
+# ── the Blender library: one saved .blend per film + an index, to reuse rooms, objects and materials ──
+_INVENTORY = r"""
+import bpy, json, re, sys
+out = sys.argv[sys.argv.index("--") + 1]
+groups = {}
+for o in bpy.data.objects:
+    if o.type not in ("MESH", "EMPTY", "LIGHT", "CAMERA") or o.name.endswith("_root"):
+        continue
+    g = re.split(r"[ .0-9_-]", o.name.strip())[0].lower() or o.name.lower()
+    groups.setdefault(g, []).append(o.name)
+json.dump({"objects": len(bpy.data.objects), "frames": bpy.context.scene.frame_end,
+           "groups": {k: sorted(v)[:12] + ([f"... {len(v) - 12} more"] if len(v) > 12 else []) for k, v in sorted(groups.items())},
+           "materials": sorted(m.name for m in bpy.data.materials if m.users),
+           "images": sorted(i.name for i in bpy.data.images if i.users and i.source == "FILE")},
+          open(out, "w", encoding="utf-8"), indent=1)
+"""
+
+
+def library_dir(d: Path) -> Path:
+    return d.parent.parent / "blender-library"
+
+
+def save(d: Path, eevee: bool = False) -> Path:
+    """Build the film's scene once and keep it as a .blend in the library, with its inventory and the index."""
+    _need(d)
+    if "--save" not in (d / "scene_full.py").read_text(encoding="utf-8", errors="replace"):
+        raise RuntimeError("scene_full.py has no --save option (it must end with bpy.ops.wm.save_as_mainfile on --save)")
+    (d / "work").mkdir(exist_ok=True)
+    _run(d, [BLENDER, "-b", "-P", "scene_full.py", "--", "out/full", "--check", "--save", *(["--eevee"] if eevee else [])], "save")
+    src = d / "work" / "scene.blend"
+    if not src.exists():
+        raise RuntimeError("scene_full.py --save wrote no work/scene.blend")
+    lib = library_dir(d)
+    lib.mkdir(parents=True, exist_ok=True)
+    dst = lib / f"{d.name}.blend"
+    shutil.copy2(src, dst)
+    _run(d, [BLENDER, "-b", str(dst), "--python-expr", _INVENTORY, "--", str(lib / f"{d.name}.json")], "inventory")
+    write_index(lib)
+    _log(d, f"saved to the Blender library: {dst}")
+    return dst
+
+
+def write_index(lib: Path) -> Path:
+    lines = ["# Blender library", "",
+             "One built scene per 3D film (saved by `film3d save` and after every render chain). Reuse a room, an object or a",
+             "material in a new film's scene_full.py instead of coding it again:", "",
+             "```python",
+             'with bpy.data.libraries.load(r"<library>/<film>.blend", link=False) as (src, dst):',
+             '    dst.objects = [n for n in src.objects if n.startswith(("carcass", "upper", "door"))]   # or dst.materials = [...]',
+             "for o in dst.objects:",
+             "    bpy.context.collection.objects.link(o)",
+             "```", "",
+             "Animation keys come along with the objects: clear them (`o.animation_data_clear()`) before keying your own.", ""]
+    for inv in sorted(lib.glob("*.json")):
+        try:
+            data = json.loads(inv.read_text(encoding="utf-8"))
+        except ValueError:
+            continue
+        blend = inv.with_suffix(".blend")
+        if not blend.exists():
+            continue
+        lines += [f"## {inv.stem}", "",
+                  f"`{blend.name}` · {blend.stat().st_size / 2**20:.0f} MB · {data.get('objects', '?')} objects · {data.get('frames', '?')} frames · "
+                  f"saved {datetime.fromtimestamp(blend.stat().st_mtime):%Y-%m-%d}", "",
+                  "Objects by group: " + "; ".join(f"**{g}** ({len(v)})" for g, v in data.get("groups", {}).items()), "",
+                  "Materials: " + ", ".join(data.get("materials", [])), ""]
+    idx = lib / "README.md"
+    idx.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return idx
