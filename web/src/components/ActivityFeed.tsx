@@ -41,25 +41,33 @@ function dur(s: number) {
 }
 const usd = (n?: number) => (n == null ? "–" : `$${n.toFixed(2)}`);
 
+type QuickJob = { id: string; profile: string; kind: string; status: string; elapsed_s: number };
+type Quick = { jobs: QuickJob[]; renders?: number };
+
 export default function ActivityFeed() {
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [updated, setUpdated] = useState<Date | null>(null);
+  const [quick, setQuick] = useState<Quick | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let stop = false;
+    // The full read asks Apify and Meta and lists this PC's processes: it can take a while on a cold start.
+    // The jobs-only read is local files only, so the skeleton can show what's running in the meantime.
+    fetch("/api/activity?jobs=1").then((x) => x.json()).then((r) => !stop && r?.ok && setQuick(r)).catch(() => {});
     async function poll() {
       const r: Data | null = await fetch("/api/activity").then((x) => x.json()).catch(() => null);
       if (stop) return;
       if (r?.ok) { setData(r); setError(null); setUpdated(new Date()); }
-      else setError(r?.output ?? "Could not read activity");
+      else setError(r?.output?.trim() || "The dashboard server did not answer (is `npm run dev` still running?)");
     }
     poll();
     const t = setInterval(() => document.visibilityState === "visible" && poll(), 3000);
     return () => { stop = true; clearInterval(t); };
-  }, []);
+  }, [attempt]);
 
-  if (!data) return <p className="mt-6 text-muted">{error ?? "Loading…"}</p>;
+  if (!data) return <LoadingActivity error={error} quick={quick} retry={() => { setError(null); setAttempt((n) => n + 1); }} key={attempt} />;
   const running = data.jobs.filter((j) => j.status === "running");
   const recent = data.jobs.filter((j) => j.status !== "running");
 
@@ -87,6 +95,90 @@ export default function ActivityFeed() {
         <section>
           <h2 className="mb-2 font-semibold">Recent runs</h2>
           <div className="space-y-2">{recent.map((j) => <JobCard key={j.id} j={j} />)}</div>
+        </section>
+      )}
+    </div>
+  );
+}
+
+/** Before the first full read: the page's own layout, each section saying what it waits on, a seconds counter,
+ *  and the running jobs from the fast jobs-only read. On failure: the error, a hint and a retry. */
+function LoadingActivity({ error, quick, retry }: { error: string | null; quick: Quick | null; retry: () => void }) {
+  const [secs, setSecs] = useState(0);
+  useEffect(() => {
+    const t = setInterval(() => setSecs((s) => s + 1), 1000);
+    return () => clearInterval(t);
+  }, []);
+  const running = quick?.jobs.filter((j) => j.status === "running") ?? [];
+  const recent = quick?.jobs.filter((j) => j.status !== "running").slice(0, 5) ?? [];
+  const parts = [
+    { title: "This PC", what: "reading the graphics card temperature, heavy processes, film renders and scheduled tasks" },
+    { title: "Apify", what: "asking Apify for this cycle's spend and the latest actor runs" },
+    { title: "Meta Marketing API limits", what: "checking each ad account's share of Meta's hourly limit" },
+  ];
+
+  return (
+    <div className="mt-5 space-y-5" aria-busy={!error}>
+      {error ? (
+        <div className="rounded-2xl border border-mega/40 bg-mega/5 p-4 text-sm">
+          <p className="font-semibold text-mega">Could not load activity</p>
+          <pre className="mt-2 max-h-40 overflow-auto whitespace-pre-wrap rounded-lg bg-ink p-2 font-mono text-[12px] text-text">{error}</pre>
+          <p className="mt-2 text-xs text-muted">
+            The page reads <code className="text-text">python -m viral_scout activity</code>. Run it in a terminal to see the full error.
+            The page keeps trying every 3 s.
+          </p>
+          <button onClick={retry} className="mt-3 rounded-lg border border-line px-3 py-1.5 text-sm hover:bg-panel-2">↻ Try again now</button>
+        </div>
+      ) : (
+        <p className="flex items-center gap-2 text-sm text-muted">
+          <span className="h-3 w-3 animate-spin rounded-full border-2 border-line border-t-accent" />
+          Loading activity · {secs} s
+          {secs >= 10 && <span>· the first read after starting the dashboard is slower (it compiles the page and asks Apify and Meta)</span>}
+        </p>
+      )}
+
+      {parts.map((p) => (
+        <section key={p.title} className="rounded-2xl border border-line bg-panel p-4">
+          <h2 className="font-semibold">{p.title}</h2>
+          <p className="mt-1 text-xs text-muted">{error ? "not loaded" : `${p.what}…`}</p>
+          {!error && <div className="mt-3 h-2.5 animate-pulse rounded-full bg-panel-2" />}
+        </section>
+      ))}
+
+      <section>
+        <h2 className="mb-2 font-semibold">Running now {quick && running.length > 0 && <span className="text-muted">({running.length})</span>}</h2>
+        {!quick ? (
+          <div className="h-14 animate-pulse rounded-2xl border border-line bg-panel" />
+        ) : running.length === 0 && !quick.renders ? (
+          <div className="rounded-2xl border border-dashed border-line p-4 text-sm text-muted">Nothing is running.</div>
+        ) : (
+          <div className="space-y-2">
+            {running.map((j) => (
+              <div key={j.id} className="flex flex-wrap items-center gap-2 rounded-2xl border border-above/40 bg-panel px-4 py-3">
+                <span className="font-semibold">{j.profile}</span>
+                <span className="text-sm text-muted">{KIND[j.kind] ?? j.kind}</span>
+                <StatusPill s={j.status} />
+                <span className="text-xs text-muted">running for {dur(j.elapsed_s)} · log and progress load with the rest</span>
+              </div>
+            ))}
+            {!!quick.renders && <p className="text-sm text-muted">{quick.renders} film render{quick.renders > 1 ? "s" : ""} in progress (details under This PC).</p>}
+          </div>
+        )}
+      </section>
+
+      {recent.length > 0 && (
+        <section>
+          <h2 className="mb-2 font-semibold">Recent runs</h2>
+          <div className="space-y-2">
+            {recent.map((j) => (
+              <div key={j.id} className="flex flex-wrap items-center gap-2 rounded-2xl border border-line bg-panel px-4 py-2 text-sm">
+                <span className="font-semibold">{j.profile}</span>
+                <span className="text-muted">{KIND[j.kind] ?? j.kind}</span>
+                <StatusPill s={j.status} />
+                <span className="text-xs text-muted">took {dur(j.elapsed_s)}</span>
+              </div>
+            ))}
+          </div>
         </section>
       )}
     </div>
