@@ -277,16 +277,14 @@ def renders(hours=36, procs=None):
             if m:
                 chunks.append({"t": m.group(1), "from": int(m.group(2)), "to": int(m.group(3)),
                                "gpu_c": int(m.group(4)) if m.group(4) else None})
-        total = None
-        for s in sorted(film.glob("*.ps1")):
-            m = re.search(r"\$total\s*=\s*(\d+)", s.read_text(encoding="utf-8", errors="replace"))
-            if m:
-                total = int(m.group(1))
-                break
+        # A film folder keeps old scripts from shorter cuts (render_and_send.ps1 "$total = 831" next to
+        # resume_and_send.ps1 "$total = 4197"): the film's length is the largest total any script or chunk names.
+        totals = [int(m) for s in film.glob("*.ps1")
+                  for m in re.findall(r"\$total\s*=\s*(\d+)", s.read_text(encoding="utf-8", errors="replace"))]
+        totals += [c["to"] for c in chunks]
+        total = max(totals) if totals else None
         frames_dir = film / "out" / "full"
         done = len(list(frames_dir.glob("f_*.png"))) if frames_dir.exists() else 0
-        if total is None and chunks:
-            total = max(c["to"] for c in chunks)
         last = next((ln.lstrip("\ufeff") for ln in reversed(lines) if ln.strip()), "")
         name = film.name
         alive = [p for p in procs if name in p.get("cmd", "") or (p["name"].lower() == "blender.exe" and p["kind"] == "render"

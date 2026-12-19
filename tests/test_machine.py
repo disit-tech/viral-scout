@@ -54,3 +54,12 @@ def test_render_progress_and_states(tmp_path, monkeypatch):
     assert machine.renders(procs=[])[0]["state"] == "done"
     log.write_text("2026-12-14T21:07:21 FAILED: blender exit 1\n", encoding="utf-8")
     assert machine.renders(procs=[])[0]["state"] == "failed"
+
+
+def test_render_total_ignores_stale_shorter_script(tmp_path, monkeypatch):
+    # an old script from a shorter cut sorts first; the film's length is the largest total
+    monkeypatch.setattr(machine.config, "ROOT", tmp_path)
+    film = _film(tmp_path, ["2026-12-14T21:06:58 render done", "sent: message 596, 14.7 MB"], 120, total=50)
+    (film / "resume_and_send.ps1").write_text("$total = 120\n", encoding="utf-8")
+    r = machine.renders(procs=[])[0]
+    assert (r["frames_done"], r["frames_total"]) == (120, 120)
