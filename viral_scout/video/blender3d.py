@@ -441,6 +441,22 @@ def _earlier_chains(d: Path) -> list:
     return [c for c in chains() if c["alive"] and c["dir"].resolve() != d.resolve() and c["started"] < me["started"]]
 
 
+def _crash_line(d: Path) -> str:
+    """'the PC crashed at 18:51 (graphics driver crash (blue screen 0x113))' from the Windows event log, for the
+    owner's alert (2026-12-18: "i want to see that it crashed!"); a plain line when Windows logged no crash."""
+    try:
+        from .. import machine
+        lines = (d / "work" / "chain.log").read_text(encoding="utf-8", errors="replace").splitlines()
+        last = next((m.group(1) for m in (re.match(r"^\ufeff?(\d{4}-\d\d-\d\dT[\d:]{8})", l) for l in reversed(lines)) if m), None)
+        c = next((x for x in machine.pc_crashes() if last is None or x["back"] > last), None)
+        if c:
+            at = (c["at"] or c["back"]).replace("T", " ")[:16]
+            return f"the PC crashed at {at} ({c['cause']})"
+    except Exception:  # noqa: BLE001 (the alert must go out even when the event log can't be read)
+        pass
+    return "the render chain stopped (PC restart, shutdown or crash)"
+
+
 def watch(dirs=None, alive=_pid_alive, start_fn=None, alert=None) -> list:
     """Resume the oldest dead chain (only when no chain is alive) and tell the business's bot. Returns what it did."""
     from .. import config
@@ -470,10 +486,12 @@ def watch(dirs=None, alive=_pid_alive, start_fn=None, alert=None) -> list:
                                       f"log: {d / 'work' / 'chain.log'}",
                                       f"resume by hand: python -m viral_scout video {prof} film3d render {d}"])
         return [f"gave up: {d}"]
+    why = _crash_line(d)
     _log(d, f"watchdog: chain pid {c['pid']} gone at {frames} frames (PC crash, restart or shutdown); resuming")
     start_fn(prof, d)
-    alert(cfg, "3D film render", [f"{d.name}: the render chain had stopped at {frames} frames (PC crash, restart or "
-                                  f"shutdown); resumed automatically", f"log: {d / 'work' / 'chain.log'}"])
+    alert(cfg, "💥 3D film render crashed", [f"{d.name}: {why}, at {frames} frames",
+                                             "resumed automatically from there",
+                                             f"log: {d / 'work' / 'chain.log'}"])
     return [f"resumed: {d}"]
 
 

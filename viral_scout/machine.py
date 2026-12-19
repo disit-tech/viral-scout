@@ -2,7 +2,8 @@
 processes that are working right now (Blender, ffmpeg, voice, render scripts), film renders with their progress,
 and the scheduled tasks that are running or due next.
 
-Everything is read locally and for free: nvidia-smi, the process list, the films' work/send.log, scripts/tasks.ps1.
+Everything is read locally and for free: nvidia-smi, the process list, the films' work/send.log or chain.log,
+scripts/tasks.ps1, and the Windows event log for crashes (blue screens, power loss).
 The slow reads are cached (processes 10 s, tasks 30 s) because the page polls every 3 s.
 
   python -m viral_scout activity machine     # JSON of all of it
@@ -247,7 +248,9 @@ def processes():
 # ---- film renders --------------------------------------------------------------------------------------------------
 
 _TS = r"^\ufeff?(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)"
-_CHUNK = re.compile(_TS + r" render (\d+)-(\d+)(?: \(GPU (\d+) C\))?")
+# send.log: "render 1-30 (GPU 77 C)"; chain.log (3D films): "render 602-1101 of 5544 (eevee), GPU 69 C"
+_CHUNK = re.compile(_TS + r" render (\d+)-(\d+)(?: of (\d+))?(?: \(eevee\))?(?:,? \(?GPU (\d+|None) C\)?)?")
+_GONE = re.compile(_TS + r" watchdog: chain pid \d+ gone at (\d+) frames")
 _FROM = re.compile(_TS + r" resume render from frame (\d+)")
 
 
@@ -256,19 +259,81 @@ def _films_dirs():
     return list(vdir.glob("*/films/*")) if vdir.exists() else []
 
 
+def _films():
+    """[(film dir, profile)]: this repo's films plus every profile's 3D films_dir (a business repo's films, too)."""
+    seen = {f.resolve(): (f, f.parent.parent.name) for f in _films_dirs()}
+    try:
+        from .video import blender3d
+        for prof, d in blender3d.film_dirs():
+            seen.setdefault(d.resolve(), (d, prof))
+    except Exception:  # noqa: BLE001 (a broken profile mustn't hide the renders)
+        pass
+    return list(seen.values())
+
+
+def _film_log(film):
+    """The film's log: work/chain.log when a 3D render chain ran there (newer than send.log), else work/send.log."""
+    logs = []
+    for name in ("send.log", "chain.log"):
+        f = film / "work" / name
+        try:
+            if name == "chain.log" and "chain started" not in f.read_text(encoding="utf-8", errors="replace"):
+                continue                    # only `film3d save` wrote there: no chain ever ran
+            logs.append((f.stat().st_mtime, f))
+        except OSError:
+            pass
+    return max(logs) if logs else (None, None)
+
+
+def _chain_crashes(lines, crashes, alive=True):
+    """Every time the chain died with the PC: [{"at", "back", "frames", "cause", "resumed"}]. A Windows crash counts
+    when the PC rebooted between two log lines while the chain was running (6008's "went down" time is the last
+    heartbeat, up to a minute before the last log line, so the reboot time places it). Without a matching Windows
+    crash, a watchdog "gone" line still counts (a restart or shutdown). alive=False: the chain is dead now, so a
+    crash after the last line counts too (resumed None)."""
+    out, prev, running = [], None, False
+    unknown = "the chain stopped (PC restart, shutdown or crash)"
+
+    def hit(after, before):
+        for c in crashes:
+            if (after is None or c["back"] > after) and (before is None or c["back"] <= before):
+                return c
+        return None
+    for ln in lines:
+        ln = ln.lstrip("\ufeff")
+        t = re.match(_TS, ln)
+        if not t:
+            continue
+        g = _GONE.match(ln)
+        c = hit(prev, t.group(1)) if running or g else None
+        if c or g:
+            out.append({"at": c["at"] if c else None, "back": c["back"] if c else None,
+                        "frames": int(g.group(2)) if g else None, "cause": c["cause"] if c else unknown,
+                        "resumed": t.group(1) if (g or "chain started" in ln) else None})
+        if "chain started" in ln:
+            for o in out:                   # a crash followed by a pause gets resumed by this later start
+                o["resumed"] = o["resumed"] or t.group(1)
+            running = True
+        elif "paused by hand" in ln or re.search(r"\sdone(;|$)|FAILED|gave up|sent to the review group", ln):
+            running = False
+        prev = t.group(1)
+    if running and not alive:
+        c = hit(prev, None)
+        out.append({"at": c["at"] if c else prev, "back": c["back"] if c else None, "frames": None,
+                    "cause": c["cause"] if c else unknown, "resumed": None})
+    return out
+
+
 def renders(hours=36, procs=None):
     """Film renders whose work/send.log changed in the last `hours`: frames done of total, chunk temperatures,
     seconds a frame, ETA, and whether a Blender or the render script is still alive for it."""
     procs = procs if procs is not None else processes().get("rows", [])
     cut = time.time() - hours * 3600
     out = []
-    for film in _films_dirs():
-        log = film / "work" / "send.log"
-        try:
-            mtime = log.stat().st_mtime
-        except OSError:
-            continue
-        if mtime < cut:
+    crashes = None
+    for film, profile in _films():
+        mtime, log = _film_log(film)
+        if mtime is None or mtime < cut:
             continue
         lines = log.read_text(encoding="utf-8", errors="replace").splitlines()
         chunks = []
@@ -276,12 +341,13 @@ def renders(hours=36, procs=None):
             m = _CHUNK.match(ln)
             if m:
                 chunks.append({"t": m.group(1), "from": int(m.group(2)), "to": int(m.group(3)),
-                               "gpu_c": int(m.group(4)) if m.group(4) else None})
+                               "gpu_c": int(m.group(5)) if (m.group(5) or "").isdigit() else None,
+                               "of": int(m.group(4)) if m.group(4) else None})
         # A film folder keeps old scripts from shorter cuts (render_and_send.ps1 "$total = 831" next to
         # resume_and_send.ps1 "$total = 4197"): the film's length is the largest total any script or chunk names.
         totals = [int(m) for s in film.glob("*.ps1")
                   for m in re.findall(r"\$total\s*=\s*(\d+)", s.read_text(encoding="utf-8", errors="replace"))]
-        totals += [c["to"] for c in chunks]
+        totals += [c["to"] for c in chunks] + [c["of"] for c in chunks if c["of"]]
         total = max(totals) if totals else None
         frames_dir = film / "out" / "full"
         done = len(list(frames_dir.glob("f_*.png"))) if frames_dir.exists() else 0
@@ -304,6 +370,21 @@ def renders(hours=36, procs=None):
             state = "finishing"
         else:
             state = "stopped"
+        crashed = []
+        if log.name == "chain.log":         # 3D render chain: its own states, and every crash it lived through
+            from .video import blender3d
+            crashes = pc_crashes() if crashes is None else crashes
+            st = blender3d.chain_state(film)
+            chain_alive = st["state"] != "running" or blender3d._pid_alive(st["pid"])
+            if st["state"] in ("done", "failed", "paused"):
+                state = st["state"]
+            elif chain_alive:
+                state = "rendering" if any(p["name"].lower() == "blender.exe" for p in procs) else "waiting"
+            else:                           # the chain's process is gone and nothing in the log says why
+                state = "crashed"
+            crashed = _chain_crashes(lines, crashes, chain_alive)
+            if state == "crashed" and crashed:
+                crashed[-1]["frames"] = done
         run = _this_run(lines, chunks, total, done)
         rate, eta, finish = run["sec_per_frame"], None, None
         if rate and state in ("rendering", "waiting"):
@@ -311,7 +392,8 @@ def renders(hours=36, procs=None):
             left_s = run["frames_left"] * rate - run["into_chunk_s"]
             eta = (now + timedelta(seconds=max(0, left_s))).isoformat(timespec="minutes")
             finish = (now + timedelta(seconds=max(0, left_s) + AFTER_RENDER_S)).isoformat(timespec="minutes")
-        out.append({**_after(film, lines), "film": name, "profile": film.parent.parent.name, "state": state, "frames_done": done,
+        out.append({**_after(film, lines, profile), "film": name, "profile": profile, "state": state, "crashes": crashed,
+                    "frames_done": done,
                     "frames_total": total, "sec_per_frame": rate, "eta_local": eta, "finish_local": finish,
                     "run": run, "chunks": chunks[-40:],
                     "log_tail": [ln.lstrip("\ufeff") for ln in lines[-12:]], "log": str(log),
@@ -335,7 +417,7 @@ def _queued(profile, filename):
     return None
 
 
-def _after(film, lines):
+def _after(film, lines, profile=None):
     """What happened after the frames: the finished video, the review message it went out as, the check, the queue."""
     outs = sorted((p for p in (film / "out").glob("*.mp4")
                    if not re.search(r"-(tg|preview|PREVIEW)\b|PREVIEW|-tg\.mp4$", p.name)),
@@ -359,7 +441,7 @@ def _after(film, lines):
                  "warns": [ln.strip()[2:].split(":")[0].strip() for ln in txt.splitlines() if ln.startswith("⚠")],
                  "passes": sum(1 for ln in txt.splitlines() if ln.startswith("✅")),
                  "report": rep.group(1).strip() if rep else None}
-    profile = film.parent.parent.name
+    profile = profile or film.parent.parent.name
     return {"video": video, "sent_message": sent, "check": check,
             "queued": _queued(profile, video["file"]) if video else None}
 
@@ -442,10 +524,83 @@ def tasks(upcoming=6):
     return _cached("tasks", 30, read)
 
 
+# ---- PC crashes ----------------------------------------------------------------------------------------------------
+# The owner wants to SEE every crash (2026-12-18, after two blue screens mid-render): Windows logs the reboot with the
+# blue-screen code (Kernel-Power 41) and the time it went down (EventLog 6008).
+
+_BUGCHECK = {
+    0: "the PC froze or lost power (no blue screen)",
+    0x113: "graphics driver crash (blue screen 0x113)",
+    0x116: "graphics driver stopped responding (blue screen 0x116)",
+    0x117: "graphics driver timeout (0x117)",
+    0x124: "hardware error (blue screen 0x124: CPU, memory or overheating)",
+    0x9F: "power/driver error (blue screen 0x9F)",
+    0x133: "a driver hung the PC (blue screen 0x133)",
+}
+_CRASH_PS = r"""
+$ev = Get-WinEvent -FilterHashtable @{LogName='System';Id=41,6008;StartTime=(Get-Date).AddDays(-%d)} -ErrorAction SilentlyContinue
+@($ev | ForEach-Object { [pscustomobject]@{ id = $_.Id; t = $_.TimeCreated.ToString('s');
+   p = @($_.Properties | Select-Object -First 2 | ForEach-Object { "$($_.Value)" }) } }) | ConvertTo-Json -Compress
+"""
+
+
+def _crash_time(p):
+    """EventLog 6008's own "6:51:46 PM" + "‎12/‎18/‎2026" (with invisible marks) → ISO, or None."""
+    s = re.sub(r"[^0-9/:.\- APMapm]", "", " ".join(p[1:2] + p[:1])).strip()
+    for f in ("%m/%d/%Y %I:%M:%S %p", "%d.%m.%Y %H:%M:%S", "%Y-%m-%d %H:%M:%S", "%m/%d/%Y %H:%M:%S", "%d/%m/%Y %H:%M:%S"):
+        try:
+            return datetime.strptime(s, f).isoformat(timespec="seconds")
+        except ValueError:
+            continue
+    return None
+
+
+def _parse_crashes(events):
+    """Pair each Kernel-Power 41 (reboot, blue-screen code in its first value) with the 6008 written right after it."""
+    k41 = sorted((e for e in events if e["id"] == 41), key=lambda e: e["t"])
+    e6008 = [e for e in events if e["id"] == 6008]
+    out = []
+    for e in k41:
+        back = datetime.fromisoformat(e["t"])
+        code = int((e.get("p") or ["0"])[0] or 0)
+        at = None
+        for x in e6008:
+            if abs((datetime.fromisoformat(x["t"]) - back).total_seconds()) <= 300:
+                at = _crash_time(x.get("p") or [])
+        out.append({"at": at, "back": e["t"], "code": f"0x{code:X}",
+                    "cause": _BUGCHECK.get(code, f"blue screen 0x{code:X}")})
+    return sorted(out, key=lambda c: c["back"], reverse=True)
+
+
+def pc_crashes(days=7):
+    """Unexpected shutdowns, newest first: [{"at": when it went down (local), "back": when it rebooted, "code", "cause"}]."""
+    if os.name != "nt":
+        return []
+
+    def read():
+        try:
+            r = subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", _CRASH_PS % days],
+                               capture_output=True, text=True, timeout=30, creationflags=NOWIN)
+            ev = json.loads(r.stdout or "[]")
+            return _parse_crashes(ev if isinstance(ev, list) else [ev])
+        except (OSError, ValueError, subprocess.SubprocessError):
+            return []
+    return _cached("crashes", 120, read)
+
+
+def crash_between(after, before, crashes=None):
+    """The PC crash that went down after `after` and rebooted by `before` (ISO local times; None = open-ended)."""
+    for c in (pc_crashes() if crashes is None else crashes):
+        down = c["at"] or c["back"]
+        if (after is None or down >= after) and (before is None or c["back"] <= before):
+            return c
+    return None
+
+
 # ---- all of it -----------------------------------------------------------------------------------------------------
 
 def status():
     g = sample()
     pr = processes()
     return {"gpu": g, "gpu_history": gpu_history(6), "hot_c": HOT_C, "processes": pr,
-            "renders": renders(procs=pr.get("rows", [])), "tasks": tasks()}
+            "renders": renders(procs=pr.get("rows", [])), "tasks": tasks(), "pc_crashes": pc_crashes()}

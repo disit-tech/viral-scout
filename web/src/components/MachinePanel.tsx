@@ -12,7 +12,8 @@ type Sample = { t: string; temp: number | null; util: number | null; clock: numb
 type Proc = { pid: number; name: string; kind: string; what: string; running_s: number | null; cmd: string };
 type Chunk = { t: string; from: number; to: number; gpu_c: number | null };
 type Render = {
-  film: string; profile: string; state: "rendering" | "waiting" | "finishing" | "done" | "failed" | "stopped";
+  film: string; profile: string; state: "rendering" | "waiting" | "finishing" | "done" | "failed" | "stopped" | "crashed" | "paused";
+  crashes?: Crash[];
   frames_done: number; frames_total: number | null; sec_per_frame: number | null; eta_local: string | null;
   finish_local: string | null;
   run: { from: number | null; to: number | null; frames_done: number; frames_total: number | null; frames_left: number } | null;
@@ -21,6 +22,8 @@ type Render = {
   check: { fails: string[]; warns: string[]; passes: number; report: string | null } | null;
   queued: { date: string; status: string } | null;
 };
+/** The PC went down (blue screen, freeze or power loss): from the Windows event log. */
+type Crash = { at: string | null; back: string | null; frames?: number | null; cause: string; resumed?: string | null; code?: string };
 type Task = {
   name: string; kind: string; profile: string | null; job: string | null; state: string; next_run: string | null;
   last_run: string | null; last_result: number | null; what: string | null; log_tail: string[];
@@ -28,7 +31,7 @@ type Task = {
 type Tasks = { available: boolean; error?: string; running?: Task[]; next?: Task[]; recent?: Task[]; paused?: number; total?: number };
 export type Machine = {
   error?: string; gpu?: Gpu; gpu_history?: Sample[]; hot_c?: number;
-  processes?: { error?: string; rows: Proc[] }; renders?: Render[]; tasks?: Tasks;
+  processes?: { error?: string; rows: Proc[] }; renders?: Render[]; tasks?: Tasks; pc_crashes?: Crash[];
 };
 
 function dur(s: number | null) {
@@ -63,6 +66,7 @@ export default function MachinePanel({ m, updated }: { m?: Machine; updated: Dat
         <h2 className="font-semibold">This PC</h2>
         <span className="text-xs text-muted">graphics card, heavy work, film renders and scheduled tasks · {updated ? updated.toLocaleTimeString() : ""}</span>
       </div>
+      <CrashBlock c={m.pc_crashes ?? []} />
       <GpuBlock g={m.gpu} hist={m.gpu_history ?? []} hot={hot} />
       {(m.renders ?? []).length > 0 && (
         <div className="space-y-3">
@@ -176,6 +180,8 @@ const RSTATE: Record<Render["state"], [string, string]> = {
   finishing: ["putting the film together", "border-above/40 text-above"],
   done: ["done", "border-line text-muted"],
   failed: ["failed", "border-mega/40 text-mega"],
+  crashed: ["💥 crashed", "border-mega/60 bg-mega/10 text-mega"],
+  paused: ["paused", "border-line text-muted"],
   stopped: ["stopped", "border-mega/30 text-mega"],
 };
 
@@ -226,6 +232,7 @@ function RenderCard({ r, hot }: { r: Render; hot: number }) {
           </div>
         </div>
       )}
+      <CrashList c={r.crashes ?? []} />
       <AfterRender r={r} />
       <button onClick={() => setOpen(!open)} className="mt-2 text-xs text-muted hover:text-text">{open ? "hide log ▲" : "show log ▼"}</button>
       {open && (
@@ -235,6 +242,42 @@ function RenderCard({ r, hot }: { r: Render; hot: number }) {
         </>
       )}
     </div>
+  );
+}
+
+/** The PC crashed in the last 7 days: red, at the top, so a crash is never missed (owner, 2026-12-18). */
+function CrashBlock({ c }: { c: Crash[] }) {
+  if (c.length === 0) return null;
+  const last = c[0];
+  const fresh = Date.now() - new Date(last.back ?? last.at ?? 0).getTime() < 48 * 3600 * 1000;
+  return (
+    <div className={`rounded-xl border p-3 text-sm ${fresh ? "border-mega/60 bg-mega/10" : "border-line"}`}>
+      <div className="font-semibold text-mega">💥 This PC crashed {c.length === 1 ? "once" : `${c.length} times`} in the last 7 days</div>
+      <ul className="mt-1 space-y-0.5 text-xs">
+        {c.map((x) => (
+          <li key={x.back ?? x.at}>
+            <b className="tabular-nums">{when(x.at ?? x.back)}</b>: {x.cause}
+            {x.back && <span className="text-muted"> · back on {when(x.back)}</span>}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** Each time this film's render died with the PC, and when the watchdog picked it up again. */
+function CrashList({ c }: { c: Crash[] }) {
+  if (c.length === 0) return null;
+  return (
+    <ul className="mt-2 space-y-0.5 rounded-lg border border-mega/40 bg-mega/5 p-2 text-xs">
+      {c.map((x, i) => (
+        <li key={i}>
+          <span className="text-mega">💥 crashed {when(x.at ?? x.back)}</span>
+          {x.frames != null && <> at frame {x.frames}</>}: {x.cause}
+          <span className="text-muted"> · {x.resumed ? `resumed ${when(x.resumed)}` : "not resumed yet (the watchdog checks every 15 min once you're signed in)"}</span>
+        </li>
+      ))}
+    </ul>
   );
 }
 

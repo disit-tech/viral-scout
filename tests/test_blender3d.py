@@ -158,7 +158,11 @@ def test_chain_state_reads_the_last_run(tmp_path):
 
 def _watch(monkeypatch, dirs, alive):
     from viral_scout import config
+    from viral_scout import machine
     monkeypatch.setattr(config, "load", lambda name: {"name": name})
+    monkeypatch.setattr(machine, "pc_crashes", lambda days=7: [
+        {"at": "2026-12-18T00:23:36", "back": "2026-12-18T15:31:26", "code": "0x113",
+         "cause": "graphics driver crash (blue screen 0x113)"}])
     started, alerts = [], []
     out = blender3d.watch(dirs, alive=alive, start_fn=lambda prof, d: started.append((prof, d)),
                           alert=lambda cfg, title, lines: alerts.append(lines))
@@ -172,7 +176,8 @@ def test_watch_resumes_a_dead_chain_and_alerts(tmp_path, monkeypatch):
     _chain_log(d, "2026-12-17T23:05:43 chain started (pid 4356)", "2026-12-18T00:18:15 render 501-1000 of 5544")
     out, started, alerts = _watch(monkeypatch, [("demo", d)], alive=lambda pid: False)
     assert started == [("demo", d)]
-    assert "601 frames" in alerts[0][0] and "resumed" in alerts[0][0]
+    msg = " ".join(alerts[0])     # the owner sees that it crashed, when, why, and that it went on
+    assert "crashed at 2026-12-18 00:23" in msg and "0x113" in msg and "601 frames" in msg and "resumed" in msg
     assert "watchdog: chain pid 4356 gone at 601 frames" in (d / "work" / "chain.log").read_text(encoding="utf-8")
 
 
