@@ -24,15 +24,19 @@ DEFAULTS = {
     "brand_label": "",                # small label on top of every card; default: studio.brand in capitals
     "logo": "",                       # PNG/SVG shown instead of the dot next to the label
     "card_template": "",              # your own card.html (same placeholders as the built-in one)
+    # Neutral fallback only. Each business's real colors and fonts come from its own site (video/brand.py,
+    # studio.site_repo / site_url); the old default here was the solar site's night + glow palette, which made
+    # every other business look like the solar brand.
     "colors": {
-        "bg": "#0b1124", "bg_deep": "#070b16", "bg_light": "#121a33",
-        "accent": "#ffc45c", "text": "#fbfaf7", "muted": "#9aa3c0",
+        "bg": "#14171c", "bg_deep": "#0b0d10", "bg_light": "#1e232a",
+        "accent": "#ffffff", "text": "#f5f5f4", "muted": "#a3a8b0",
         "caption": "#ffffff", "caption_outline": "#101010",
         "brand_label": "",            # the card's brand label; default: accent
     },
     "fonts": {
         "display": "Segoe UI Black", "body": "Segoe UI", "caption": "Segoe UI Black",
         "files": [],                  # extra font files for cards: [{family, path, weight}]
+        "dir": "",                    # folder with the caption font file (libass fontsdir); set by the brand layer
         "still_bold": "", "still_regular": "",   # .ttf files for stills; default: a system font
     },
     "vocabulary": {},                 # caption fixes: {regex: text} or a list of words whose spelling to keep
@@ -63,7 +67,10 @@ def load(profile) -> dict:
     cfg = profile if isinstance(profile, dict) else config.load(profile)
     base = Path(cfg.get("_path", config.PROFILES / "x.yaml")).parent
     studio = dict(cfg.get("studio") or {})
-    v = _merge(copy.deepcopy(DEFAULTS), copy.deepcopy(cfg.get("video") or {}))
+    from . import brand
+    look = brand.layer(cfg)            # the business's site: colors + fonts (profile values still win)
+    v = _merge(_merge(copy.deepcopy(DEFAULTS), look), copy.deepcopy(cfg.get("video") or {}))
+    v["brand_source"] = (look and brand.source(cfg) or [None, None])[1]
     v["name"] = cfg.get("name", "profile")
     v["studio"] = studio
     v["brand"] = studio.get("brand") or v["name"]
@@ -74,7 +81,7 @@ def load(profile) -> dict:
     for k in ("script_dir", "footage_dir", "output_dir", "films_dir", "music_dir", "logo", "card_template"):
         v[k] = _path(v[k], base)
     v["voice"]["reference"] = _path(v["voice"].get("reference"), base)
-    for k in ("still_bold", "still_regular"):
+    for k in ("still_bold", "still_regular", "dir"):
         v["fonts"][k] = _path(v["fonts"].get(k), base)
     v["fonts"]["files"] = [dict(f, path=_path(f.get("path"), base)) for f in v["fonts"].get("files") or []]
     if not v["output_dir"]:

@@ -92,6 +92,7 @@ report: {top: 25, hooks: 20, transcripts: 40}   # hooks shown / transcripts fetc
 # Content studio (shared by every studio step: ideas, ratings, script, video, publish, measure). See docs/ideas.md.
 # studio:
 #   brand: "Mybusiness"
+#   site_repo: D:/repo/mybusiness-site    # colors + fonts for every video, still, 3D overlay and ad: read from the site (docs/video.md#brand-look); or site_url: https://example.com
 #   vault_dir: ${OBSIDIAN_VAULT}/projects/mybusiness          # relative note paths below are taken from here
 #   instructions: ${OBSIDIAN_VAULT}/projects/mybusiness/05 Marketing/studio-instructions.md   # per-profile free text; overrides core defaults, never core hard rules
 #   compliance: ${OBSIDIAN_VAULT}/projects/mybusiness/07 Jurisdiction/compliance.md

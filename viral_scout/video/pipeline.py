@@ -193,7 +193,7 @@ def render(v: dict, job: Path, music: str | None = None, still_cards: bool = Fal
     music = music or edit.get("music")
     if music and not Path(music).exists() and v.get("music_dir") and (v["music_dir"] / music).exists():
         music = str(v["music_dir"] / music)
-    media.final_render(picture, voice, ass, master, Path(music) if music else None)
+    media.final_render(picture, voice, ass, master, Path(music) if music else None, v["fonts"].get("dir"))
     if edit["mode"] == "camera":  # cover: a hook frame (platforms let you pick another)
         media.frame_png(master, min(1.0, total / 2), job / "cover.png")
     write_report(v, job, edit, media.probe(master), master, still_cards)

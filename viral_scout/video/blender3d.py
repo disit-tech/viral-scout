@@ -269,6 +269,11 @@ def chain(cfg: dict, profile: str, d: Path, wait=time.sleep, eevee=None, chunk=N
             if (d / "smooth_cuts.py").exists():
                 _run(d, [sys.executable, "smooth_cuts.py"], "smooth")
                 _log(d, "transitions smoothed")
+            try:                              # the business's look (site colors + fonts) right before the overlay
+                from . import brand, settings
+                _log(d, "brand: " + (", ".join(brand.sync_film(settings.load(cfg), d)) or "colors only"))
+            except Exception as e:  # noqa: BLE001
+                _log(d, f"brand sync failed ({e}); compose uses the film's own work/brand.json")
             _run(d, [sys.executable, "compose.py"], "compose")
             if not mp4.exists():
                 raise RuntimeError(f"compose wrote no {mp4.name}")

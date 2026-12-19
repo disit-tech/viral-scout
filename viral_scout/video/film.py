@@ -58,6 +58,9 @@ def new(v: dict, name: str, reference: str) -> int:
 
     shutil.copytree(src, target, ignore=ignore)
     print(f"film: {target} (from {src.name}; renders, word times, voice, REVIEW.md and POST.md left out)")
+    from . import brand
+    done = brand.sync_film(v, target)
+    print(f"brand: work/brand.json ({v['brand']}'s colors) {', '.join(done)}; compose.py reads it, never hardcode a color")
     print("SPEC.md, index.html and compositions/ are the reference's: rewrite them for the new film.")
     return 0
 

@@ -22,6 +22,7 @@ No profile → `python -m viral_scout profiles` and pick the one matching `$OBSI
 ## 0. Read first, every mode
 
 1. `python -m viral_scout video <profile> info`: the resolved `studio:` and `video:` blocks (brand, owner, modes, folders, voice, colors, CTA, AI label).
+   **Look = the business's website, always.** `python -m viral_scout video <profile> brand` prints the colors and fonts read from the site (docs/video.md#brand-look). Every card, caption, overlay, end card and ad image uses exactly those: colors from `video.colors` / `work/brand.json` / `data/brand/<profile>/brand.css`, fonts from the brand font files. Never another business's palette, never a hardcoded hex, never a system font when the site has its own. A profile with no `studio.site_repo` / `site_url` → add one before making anything.
 2. The profile's `business:` and, if set, `taste_note`.
 3. `studio.instructions` (free text per business: voice, offer, pillars, CTA keyword, banned words, platforms, approvals). It **overrides the defaults in this skill**. It never overrides the hard rules below.
 4. `studio.compliance`: the industry rules and the disclosure line. Missing → say so and use only the hard rules; never invent legal rules.

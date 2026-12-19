@@ -109,10 +109,13 @@ def _ass_path(p: Path) -> str:
     return re.sub(r"^([A-Za-z]):", r"\1\\:", p.resolve().as_posix())
 
 
-def final_render(picture: Path, voice: Path, ass: Path, out: Path, music: Path | None = None) -> None:
-    """Burns the captions in, adds the voice (and optional music −20 dB under it), writes the master."""
+def final_render(picture: Path, voice: Path, ass: Path, out: Path, music: Path | None = None,
+                 fonts_dir: Path | None = None) -> None:
+    """Burns the captions in, adds the voice (and optional music −20 dB under it), writes the master.
+    fonts_dir: the brand's font files, so libass finds the site's caption font."""
     inputs = ["-i", str(picture), "-i", str(voice)]
-    vf = f"[0:v]subtitles=filename='{_ass_path(ass)}'[v]"
+    fd = f":fontsdir='{_ass_path(Path(fonts_dir))}'" if fonts_dir and Path(fonts_dir).is_dir() else ""
+    vf = f"[0:v]subtitles=filename='{_ass_path(ass)}'{fd}[v]"
     if music:
         inputs += ["-stream_loop", "-1", "-i", str(music)]
         af = "[2:a]volume=-20dB[m];[1:a][m]amix=inputs=2:duration=first:normalize=0[a]"

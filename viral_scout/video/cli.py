@@ -2,6 +2,7 @@
 
   video doctor                                       which optional tools are installed (also: video <profile> doctor)
   video <profile> info                               the resolved studio: + video: settings
+  video <profile> brand [--refresh] [--film DIR]     the business's colors + fonts, read from its site (studio.site_repo / site_url)
   video <profile> cut <media> <script.md> [--section N] [--slug S] [--broll DIR] [--name X] [--mode auto|voice|camera]
   video <profile> make <media> <script.md> ...      cut + render in one go (--music FILE, --still-cards)
   video <profile> cards <job dir>                    render only the cards (preview the PNGs before the full render)
@@ -39,6 +40,9 @@ def _parser() -> argparse.ArgumentParser:
     sub = ap.add_subparsers(dest="action", required=True)
     sub.add_parser("doctor").add_argument("--deep", action="store_true", help="also import torch to report CUDA")
     sub.add_parser("info")
+    br = sub.add_parser("brand")
+    br.add_argument("--refresh", action="store_true", help="read the site again")
+    br.add_argument("--film", help="also write work/brand.json + fonts into this film folder")
     for name in ("make", "cut"):
         c = sub.add_parser(name)
         c.add_argument("media", help="voice recording (.wav .m4a .mp3) or a phone video")
@@ -154,12 +158,25 @@ def main(argv: list[str]) -> int:
     try:
         from . import settings
         try:
+            if a.action == "brand" and a.refresh:
+                from .. import config
+                from . import brand
+                print(brand.report(config.load(profile), refresh=True))
             v = settings.load(profile)
         except FileNotFoundError:
             print(f"error: no such profile: {profile} (python -m viral_scout profiles)", file=sys.stderr)
             return 2
         if a.action == "doctor":
             return _doctor(v, a.deep)
+        if a.action == "brand":
+            from .. import config
+            from . import brand
+            if not a.refresh:
+                print(brand.report(config.load(profile)))
+            if a.film:
+                from . import film
+                print("film:", ", ".join(brand.sync_film(v, film.resolve_dir(v, a.film))) or "colors only")
+            return 0
         if a.action == "info":
             print(json.dumps(v, indent=1, default=str, ensure_ascii=False))
             return 0

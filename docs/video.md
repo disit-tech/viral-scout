@@ -75,6 +75,23 @@ Two blocks in `profiles/<name>.yaml`. `${ENV}` is expanded everywhere, so `${OBS
 
 ### `video:`
 
+## Brand look
+
+Every video, card, caption, still, 3D film overlay and ad creative uses the business's own colors and fonts, read from its website. Nothing is typed into the profile by hand: `viral_scout/video/brand.py` reads `studio.site_repo` (the site's code: CSS custom properties, the Tailwind theme, `next/font/google` imports, Google Fonts links) or, without a repo, `studio.site_url` / the domain of `studio.cta.link` (the public home page and its stylesheets).
+
+- Colors: the site's tokens become the video roles by how much the site uses them: the main dark brand color → `bg` (its darker and lighter steps → `bg_deep`, `bg_light`), the most-used saturated color → `accent` (lightened in the same hue only when it would not read on `bg`), a second brand color → `accent_2`, the site's paper white → `text`. Status colors (success, error…) are skipped.
+- Fonts: the heading font (`--font-display`/`--font-heading`, else the non-plain one) at 800 for headlines and captions, the body font at 700 and 400. The files come from Google Fonts as static instances in `data/brand/<profile>/fonts/` (unique family names such as "Manrope ExtraBold", so libass, ffmpeg drawtext, Pillow and Chromium all pick the same file).
+- Cache: `data/brand/<profile>/brand.json`, rebuilt when a site CSS or font file changes (a URL source every 14 days, a failed read after a day). `data/brand/<profile>/brand.css` holds `@font-face` rules and `--brand-*` / `--site-*` variables for hand-made HTML creatives (ad images, thumbnails).
+- Precedence: neutral defaults < the site < the profile's explicit `video.colors` / `video.fonts`. `video.brand: off` skips the site.
+- 3D films: `film new` and the render chain (right before `compose.py`) write `work/brand.json` (ffmpeg `0xRRGGBB` colors: `accent`, `accent_2`, `text`, `muted`, `plate`, `bg`) and copy the brand fonts to `work/fb.ttf` (headlines) and `work/fs.ttf` (labels). `compose.py` reads its colors from `work/brand.json`; never hardcode a color in it.
+
+```
+python -m viral_scout video <profile> brand              # what was read, which token became which role, the font files
+python -m viral_scout video <profile> brand --refresh    # read the site again
+python -m viral_scout video <profile> brand --film <dir> # write work/brand.json + fonts into a film
+```
+
+
 | Field | Default | What |
 |---|---|---|
 | `owner` | `""` | fills `[NAME]` in scripts and the AI label line |
@@ -90,8 +107,8 @@ Two blocks in `profiles/<name>.yaml`. `${ENV}` is expanded everywhere, so `${OBS
 | `brand_label` | `studio.brand` in capitals | the small label on top of each card |
 | `logo` | a glowing dot | PNG or SVG next to the label |
 | `card_template` | `viral_scout/video/node/card.html` | your own card page; keep the placeholders and `window.CARD` |
-| `colors` | night blue + warm yellow | `bg`, `bg_deep`, `bg_light`, `accent`, `text`, `muted`, `caption`, `caption_outline` (hex); optional `brand_label`: the label's color on the cards (default: `accent`) |
-| `fonts` | Segoe UI | `display`, `body`, `caption` (installed font names), `files` (`[{family, path, weight}]` loaded into the cards), `still_bold`, `still_regular` (.ttf for stills) |
+| `colors` | the business's site (see [Brand look](#brand-look)), else neutral charcoal | `bg`, `bg_deep`, `bg_light`, `accent`, `text`, `muted`, `caption`, `caption_outline` (hex); optional `brand_label`: the label's color on the cards (default: `accent`) |
+| `fonts` | the site's fonts, else Segoe UI | `display`, `body`, `caption` (installed font names), `files` (`[{family, path, weight}]` loaded into the cards), `still_bold`, `still_regular` (.ttf for stills) |
 | `vocabulary` | none | caption fixes: `{regex: text}` (case-insensitive), or a list of words to keep as written |
 | `stat_units` | none | extra units that make a number a stat card (`kwh`, `homes?`) |
 | `cta_card` | `{big: studio.cta.text, pill: "Link in bio", triggers: [link, comment, dm, check]}` | the auto-drafted CTA card; a CTA line with a trigger word gets it |
