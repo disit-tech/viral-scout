@@ -83,6 +83,7 @@ Every video, card, caption, still, 3D film overlay and ad creative uses the busi
 - Fonts: the heading font (`--font-display`/`--font-heading`, else the non-plain one) at 800 for headlines and captions, the body font at 700 and 400. The files come from Google Fonts as static instances in `data/brand/<profile>/fonts/` (unique family names such as "Manrope ExtraBold", so libass, ffmpeg drawtext, Pillow and Chromium all pick the same file).
 - Cache: `data/brand/<profile>/brand.json`, rebuilt when a site CSS or font file changes (a URL source every 14 days, a failed read after a day). `data/brand/<profile>/brand.css` holds `@font-face` rules and `--brand-*` / `--site-*` variables for hand-made HTML creatives (ad images, thumbnails).
 - Precedence: neutral defaults < the site < the profile's explicit `video.colors` / `video.fonts`. `video.brand: off` skips the site.
+- Dashboard: **Settings → Brand look** (local dashboard) shows it: the website and code folder fields, a preview card, the fonts in their real faces, the site's palette and every color role marked "from the site" or "your color". A color set there is saved as `video.colors.<role>`; "Use the site's" clears it. "Read the site again" = `brand --refresh`.
 - 3D films: `film new` and the render chain (right before `compose.py`) write `work/brand.json` (ffmpeg `0xRRGGBB` colors: `accent`, `accent_2`, `text`, `muted`, `plate`, `bg`) and copy the brand fonts to `work/fb.ttf` (headlines) and `work/fs.ttf` (labels). `compose.py` reads its colors from `work/brand.json`; never hardcode a color in it.
 
 ```

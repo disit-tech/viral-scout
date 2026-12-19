@@ -3,6 +3,7 @@ import { isLocal } from "@/lib/data";
 import { runCli } from "@/lib/cli";
 import type { ProfileFields } from "@/lib/types";
 import SettingsForm from "@/components/SettingsForm";
+import BrandLook, { type Brand } from "@/components/BrandLook";
 import DeleteBusiness from "@/components/DeleteBusiness";
 
 export const dynamic = "force-dynamic";
@@ -31,9 +32,14 @@ export default async function SettingsPage({ params }: { params: Promise<{ name:
       </div>
     );
   }
+  // The brand look (colors + fonts from the business's website): read here so the section shows at once.
+  const br = await runCli(["video", name, "brand", "--json"], undefined, 240_000);
+  let brand: Brand | null = null;
+  try { brand = JSON.parse(br.output.split("\n").filter((l) => l.startsWith("{")).pop() ?? ""); } catch { /* the section shows "no website yet" */ }
   return (
     <div className="space-y-6">
-      <SettingsForm initial={data} />
+      <SettingsForm initial={data} beforeNav={[{ id: "brand", title: "Brand look" }]}
+        before={<BrandLook name={name} initial={brand} fields={data.fields} />} />
       <DeleteBusiness name={name} />
     </div>
   );

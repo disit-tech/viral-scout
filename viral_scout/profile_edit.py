@@ -60,6 +60,11 @@ FIELDS = {
     "publish.challenges.enabled": "bool", "publish.challenges.dm": "bool", "publish.challenges.reply_text": "str",
     "publish.challenges.reply_text_instagram": "str",
     "jobs.film.enabled": "bool", "jobs.posts.enabled": "bool",
+    # Brand look (Settings → Brand look, viral_scout/video/brand.py): where the site's colors + fonts are read from,
+    # and optional per-color overrides ("" = use the site's)
+    "studio.site_url": "url", "studio.site_repo": "str",
+    **{f"video.colors.{k}": "color" for k in ("bg", "bg_deep", "bg_light", "accent", "accent_2", "text", "muted",
+                                              "caption", "caption_outline")},
 }
 MISSING = object()
 
@@ -136,6 +141,16 @@ def _clean(path, kind, v):
 
     if kind == "text":
         return s(v, 4000)
+    if kind == "color":
+        v = s(v, 9).lower()
+        if v and not re.fullmatch(r"#[0-9a-f]{6}", v):
+            raise ValueError(f"{path}: a color like #1c2b3a")
+        return v
+    if kind == "url":
+        v = s(v, 300)
+        if v and not re.fullmatch(r"https?://[^\s/]+\.[^\s]+", v):
+            raise ValueError(f"{path}: a web address like https://example.com")
+        return v
     if kind == "str":
         return s(v, 500)
     if kind == "int":

@@ -69,7 +69,10 @@ def load(profile) -> dict:
     studio = dict(cfg.get("studio") or {})
     from . import brand
     look = brand.layer(cfg)            # the business's site: colors + fonts (profile values still win)
-    v = _merge(_merge(copy.deepcopy(DEFAULTS), look), copy.deepcopy(cfg.get("video") or {}))
+    own = copy.deepcopy(cfg.get("video") or {})
+    if isinstance(own.get("colors"), dict):   # "" in the dashboard = use the site's color
+        own["colors"] = {k: c for k, c in own["colors"].items() if c not in ("", None)}
+    v = _merge(_merge(copy.deepcopy(DEFAULTS), look), own)
     v["brand_source"] = (look and brand.source(cfg) or [None, None])[1]
     v["name"] = cfg.get("name", "profile")
     v["studio"] = studio

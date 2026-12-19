@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { ProfileFields } from "@/lib/types";
@@ -108,7 +108,8 @@ type Vals = Record<string, unknown>;
 const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 const empty = (k: Kind): unknown => (["list", "tags", "regex_list", "adv"].includes(k) ? [] : k === "bool" ? false : "");
 
-export default function SettingsForm({ initial }: { initial: ProfileFields }) {
+/** before: sections rendered above the field sections (Brand look), each listed in the nav by {id, title}. */
+export default function SettingsForm({ initial, before, beforeNav = [] }: { initial: ProfileFields; before?: ReactNode; beforeNav?: { id: string; title: string }[] }) {
   const router = useRouter();
   const [base, setBase] = useState(initial.base);
   const [saved, setSaved] = useState<Vals>(initial.fields);
@@ -148,6 +149,9 @@ export default function SettingsForm({ initial }: { initial: ProfileFields }) {
     <div className="grid gap-6 lg:grid-cols-[200px_1fr]">
       <aside className="lg:sticky lg:top-[72px] lg:self-start">
         <nav className="flex gap-1 overflow-x-auto text-sm lg:flex-col">
+          {beforeNav.map((s) => (
+            <a key={s.id} href={`#${s.id}`} className="whitespace-nowrap rounded-lg px-3 py-1.5 text-muted hover:bg-panel hover:text-text">{s.title}</a>
+          ))}
           {SECTIONS.map((s) => {
             const n = s.fields.filter(dirty).length;
             return (
@@ -165,6 +169,7 @@ export default function SettingsForm({ initial }: { initial: ProfileFields }) {
       </aside>
 
       <div className="min-w-0 space-y-6">
+        {before}
         {SECTIONS.map((s) => {
           const n = s.fields.filter(dirty).length;
           const basic = s.fields.filter((f) => !f.advanced), adv = s.fields.filter((f) => f.advanced);

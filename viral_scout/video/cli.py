@@ -43,6 +43,7 @@ def _parser() -> argparse.ArgumentParser:
     br = sub.add_parser("brand")
     br.add_argument("--refresh", action="store_true", help="read the site again")
     br.add_argument("--film", help="also write work/brand.json + fonts into this film folder")
+    br.add_argument("--json", action="store_true", help="one JSON line for the dashboard (Settings → Brand look)")
     for name in ("make", "cut"):
         c = sub.add_parser(name)
         c.add_argument("media", help="voice recording (.wav .m4a .mp3) or a phone video")
@@ -158,6 +159,14 @@ def main(argv: list[str]) -> int:
     try:
         from . import settings
         try:
+            if a.action == "brand" and a.json:
+                from .. import config
+                from . import brand
+                cfg = config.load(profile)
+                if a.refresh:
+                    brand.build(cfg, refresh=True)
+                print(json.dumps(brand.as_json(cfg, settings.load(cfg)), ensure_ascii=False, default=str))
+                return 0
             if a.action == "brand" and a.refresh:
                 from .. import config
                 from . import brand

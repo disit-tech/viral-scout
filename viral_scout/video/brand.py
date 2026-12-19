@@ -523,3 +523,28 @@ def report(cfg: dict, refresh=False) -> str:
     lines.append(f"css for HTML creatives: {folder(cfg.get('name', '')) / 'brand.css'}")
     lines.append("the profile's own video.colors / video.fonts override any of these")
     return "\n".join(lines)
+
+
+def as_json(cfg: dict, v: dict, refresh=False) -> dict:
+    """What the dashboard's Brand look section shows: the source, the site's colors, the profile's overrides, the
+    colors videos really use, and the font files."""
+    src = source(cfg)
+    data = build(cfg, refresh=refresh) if src else None
+    own = {k: c for k, c in ((cfg.get("video") or {}).get("colors") or {}).items() if c}
+    fonts = []
+    for role, f in ((data or {}).get("fonts") or {}).items():
+        fonts.append({"role": role, "family": f["family"], "base": f["base"], "weight": f["weight"],
+                      "file": Path(f["path"]).name})
+    return {
+        "source": src and {"kind": src[0], "where": src[1]},
+        "error": (data or {}).get("error"),
+        "at": (data or {}).get("at"),
+        "site": (data or {}).get("colors") or {},
+        "roles": (data or {}).get("roles") or {},
+        "site_colors": (data or {}).get("site_colors") or {},
+        "overrides": own,
+        "colors": {k: c for k, c in (v.get("colors") or {}).items() if c},
+        "fonts": fonts,
+        "font_errors": (data or {}).get("font_errors") or [],
+        "fonts_in_use": {k: (v.get("fonts") or {}).get(k) for k in ("display", "body", "caption")},
+    }
