@@ -244,3 +244,11 @@ def test_pause_kills_the_chain_and_logs(tmp_path, monkeypatch):
     killed = []
     assert "until driver != 616.92" in blender3d.pause(d, "driver != 616.92", kill=killed.append)
     assert killed == [28160] and blender3d.chain_state(d)["state"] == "paused"
+
+
+def test_gpu_temp_reads_decimal_driver_output(monkeypatch):
+    # newer NVIDIA drivers print "60.19"; reading None switched the cool-down and the 87 C stop off
+    import subprocess
+    monkeypatch.setattr(blender3d.subprocess, "run",
+                        lambda *a, **k: subprocess.CompletedProcess(a, 0, stdout="86.6\n", stderr=""))
+    assert blender3d._gpu_temp() == 87

@@ -128,7 +128,7 @@ def _gpu_temp():
     try:
         r = subprocess.run(["nvidia-smi", "--query-gpu=temperature.gpu", "--format=csv,noheader"],
                            capture_output=True, text=True, timeout=20)
-        return int(r.stdout.split()[0])
+        return round(float(r.stdout.split()[0]))   # driver 621.47 prints "60.19": int() failed → None → no guard
     except (OSError, ValueError, IndexError, subprocess.SubprocessError):
         return None
 
