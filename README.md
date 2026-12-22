@@ -1,5 +1,7 @@
 # viral-scout
 
+viral-scout is no longer open source. Development continues in a private repository.
+
 [![Telegram](https://img.shields.io/badge/Telegram-disit__tech-26A5E4?logo=telegram&logoColor=white)](https://t.me/disit_tech)
 
 **Try the demo: https://viral-scout-demo.vercel.app** (sample data: one example business, real public YouTube posts, competitor ads with the advertisers renamed).
@@ -14,8 +16,6 @@ viral-scout finds what's going viral on a topic right now, for any business: You
 - **From research to posts:** ideas reviewed in Telegram, scripts, videos, scheduled posting and per-video performance.
 
 ## Availability
-
-viral-scout is no longer open source. Development continues in a private repository.
 
 Copies made while the project was public stay under the MIT license they were released with. New versions are not published here.
 
